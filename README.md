@@ -30,6 +30,10 @@ Apple Pencil 입력이 실제로 잡히는지를 확인하는 점검용 화면�
 | `claude/toddler-drawing-game-79y5h3` 등 작업 브랜치 | 커밋마다 새 **Preview** URL |
 | 기본 브랜치 | **Production** URL |
 
+> 지금은 저장소에 브랜치가 `claude/toddler-drawing-game-79y5h3` 하나뿐이라 이 브랜치가
+> GitHub의 기본 브랜치이자 Vercel의 Production 브랜치가 된다. 나중에 `main`을 만들면
+> Vercel 프로젝트 설정 → Git → Production Branch를 `main`으로 바꿔 준다.
+
 프리뷰 URL은 Vercel 대시보드의 Deployments 탭에서 확인한다. iPad에서 열고
 **공유 → 홈 화면에 추가**를 하면 주소창 없는 전체 화면으로 뜬다 (실사용에 가까운 상태로 확인 가능).
 
