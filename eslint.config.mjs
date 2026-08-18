@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees hold full repo copies and must never be linted.
+    ".claude/worktrees/**",
   ]),
 ]);
 
