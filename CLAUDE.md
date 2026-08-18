@@ -24,6 +24,17 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Vitest + 
 | `npm run lint` | ESLint |
 | `npm run check` | 위 세 가지 한 번에 — 커밋 전 기본 게이트 |
 
+## 협업 구조 (멀티 에이전트)
+
+작업은 CTO(Fable급 모델)가 오케스트레이션한다 — 워크플로는 `.claude/skills/cto/SKILL.md`,
+팀 정의는 `.claude/agents/`:
+
+- `ux` — 플로우·인터랙션 설계 (산출물: `Docs/design/` 문서)
+- `ui` — 디자인 토큰·스타일링·시각 검증
+- `coder` — TDD 기능 구현
+
+일반적인 순서는 ux → ui → coder → ui(검증). 브랜치 커밋과 푸시는 CTO만 한다.
+
 ## 작업 규칙
 
 1. **디자인 가이드라인 우선.** 색·타이포·간격·터치 타깃 규격이 `Docs/design/`에 정해지기 전에는 화면을 임의 색상으로 만들지 않는다. 값은 `src/app/globals.css`의 토큰에서만 온다.
