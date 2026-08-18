@@ -71,3 +71,25 @@ Playwright를 별도로 도입한다(아직 안 함).
 005에서 우려한 "느린 네트워크에서 폰트 다운로드 지연"은 이 방식으로 완화된다.
 후보군 중 Google Fonts에서 제공되는 한글 폰트(Jua, Gaegu 등)로 시작하고,
 Cafe24 계열 등 비제공 폰트는 라이선스 확인 후 필요 시 로컬 폰트로 추가한다.
+
+---
+
+## 008. 디자인 토큰은 Tailwind `@theme`에 역할 이름으로 둔다
+**날짜** 2026-08-18 · **상태** 확정
+
+톤앤매너 2·3·6장을 `globals.css`에 옮기면서 세 가지를 정했다.
+
+1. 토큰은 `:root`가 아니라 Tailwind 4의 `@theme` 블록에 정의한다. 커스텀 프로퍼티와
+   유틸리티(`bg-paper`, `text-ink`, `shadow-print`)가 한 번에 생성돼 컴포넌트에 색 리터럴이
+   흘러들 여지가 없다. `env()`를 쓰는 safe-area 값만 `@theme`이 못 다뤄 `:root`에 남는다.
+2. 이름은 역할 기반(`anchor`/`paper`/`card`/`mustard`/`point-*`/`ink`/`ink-soft`).
+   기존 `--background/--foreground/--surface/--border/--muted`는 전부 폐기했다 —
+   `surface`(#fff)와 `border`는 순백·회색이라 무드에 남길 값이 없었다.
+3. 삐뚤빼뚤 라운딩은 한 값이 아니라 4종(`wobbly`, `wobbly-alt`, `wobbly-soft`, `wobbly-pill`).
+   카드가 세로로 쌓일 때 같은 곡률이 반복되면 다시 "기계로 찍은 박스"로 보여서다.
+   극단적인 `255px 15px …` 조합은 큰 카드에서 종이가 접힌 것처럼 과해져, 큰 면적에는
+   완만한 변형을, 점선 프레임 같은 작은 요소에만 극단값을 쓴다.
+
+폰트는 007에 따라 Jua(디스플레이) + Baloo 2(라틴 디스플레이 폴백) + Gaegu(본문)로 확정.
+Jua는 Google Fonts의 한글 서체 중 가장 굵고 둥근 축이고, Gaegu는 손글씨이면서 속공간이
+고르게 남아 있어 보호자용 안내문에서도 읽힌다.

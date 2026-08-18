@@ -32,23 +32,23 @@ export function PencilProbe() {
   }, [])
 
   return (
-    <section className="rounded-2xl border border-border bg-surface p-5">
-      <h2 className="text-lg font-semibold">{t('setup.probe.heading')}</h2>
-      <p className="mt-1 text-sm text-muted">{t('setup.probe.hint')}</p>
+    <section className="paper-card-alt p-6">
+      <h2 className="font-display text-2xl text-anchor">{t('setup.probe.heading')}</h2>
+      <p className="mt-2 text-base text-ink-soft">{t('setup.probe.hint')}</p>
 
       <div
         onPointerDown={record}
         onPointerMove={record}
-        className="mt-4 grid h-40 place-items-center rounded-xl border-2 border-dashed border-border text-sm text-muted"
+        className="hand-frame mt-4 grid h-40 place-items-center bg-paper text-base text-ink-soft"
         style={{ touchAction: 'none' }}
       >
         {reading ? (
-          <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-foreground tabular-nums">
-            <dt className="text-muted">{t('setup.probe.pointerType')}</dt>
+          <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-ink tabular-nums">
+            <dt className="text-ink-soft">{t('setup.probe.pointerType')}</dt>
             <dd>{reading.pointerType}</dd>
-            <dt className="text-muted">{t('setup.probe.pressure')}</dt>
+            <dt className="text-ink-soft">{t('setup.probe.pressure')}</dt>
             <dd>{reading.pressure.toFixed(3)}</dd>
-            <dt className="text-muted">{t('setup.probe.tilt')}</dt>
+            <dt className="text-ink-soft">{t('setup.probe.tilt')}</dt>
             <dd>
               {reading.tiltX}° / {reading.tiltY}°
             </dd>
