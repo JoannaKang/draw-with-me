@@ -5,6 +5,7 @@
 | [tone-and-manner.md](./tone-and-manner.md) | 시각 언어 — 무드, 컬러 팔레트, 선 스타일, 타이포, 모티프, 레이아웃·모션 원칙 |
 | [screen-map.md](./screen-map.md) | MVP 화면 목록과 전이, 아이/보호자 영역 분리 원칙, MVP에서 뺀 것 |
 | [flows/session-setup-and-subject.md](./flows/session-setup-and-subject.md) | `[0]` 세션 시간 설정 · `[1]` 소재 선택 상세 — 레이아웃, 타이머 바, 일시정지, 상태표, 문구 톤, i18n 키 초안 |
+| [flows/free-prompt.md](./flows/free-prompt.md) | `[1]` 모드 B 자유 프롬프트(SX) 상세 — 보호자 진입 게이트, 소프트 키보드 레이아웃, 생성 대기 연출, 부드러운 유도 수렴 경로, 도안 난이도 계약 |
 
 역할 분담:
 
