@@ -1,0 +1,34 @@
+@AGENTS.md
+
+# 그려봐 (Draw With Me)
+
+만 2세 아이가 외출 상황에서 5~15분 몰입할 수 있는 웹 기반 따라 그리기 · 색칠하기 놀이.
+제품 요구사항은 `Docs/PRD.md`, 결정 기록은 `Docs/records/decision-log.md`에 있다.
+
+## 실행 환경
+
+- 대상: **iPadOS Safari + Apple Pencil**. 데스크톱은 개발 편의용일 뿐 타깃이 아니다.
+- 확인 경로: 로컬 개발 서버가 아니라 **Vercel 프리뷰 배포**. 브랜치에 푸시하면 프리뷰 URL이 생긴다.
+
+## 스택
+
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Vitest + Testing Library.
+
+## 명령어
+
+| 명령 | 용도 |
+|---|---|
+| `npm run dev` | 개발 서버 |
+| `npm run test` | 단위/컴포넌트 테스트 (감시 모드는 `test:watch`) |
+| `npm run typecheck` | 타입 검사 |
+| `npm run lint` | ESLint |
+| `npm run check` | 위 세 가지 한 번에 — 커밋 전 기본 게이트 |
+
+## 작업 규칙
+
+1. **디자인 가이드라인 우선.** 색·타이포·간격·터치 타깃 규격이 `Docs/design/`에 정해지기 전에는 화면을 임의 색상으로 만들지 않는다. 값은 `src/app/globals.css`의 토큰에서만 온다.
+2. **TDD.** 기능은 실패하는 테스트 → 구현 → 정리 순으로. 한 번에 여러 기능을 얹지 않는다.
+3. **문자열 하드코딩 금지.** 사용자에게 보이는 모든 텍스트는 `src/lib/i18n/dictionaries/`를 거친다. ko가 키의 기준이고, en-GB는 타입으로 강제된다(영국식 철자).
+4. **실패 상태를 만들지 않는다.** PRD의 핵심 원칙 — 경고·감점·"다시 하세요"류 피드백은 어떤 형태로도 넣지 않는다.
+5. **아이 손가락 기준.** 터치 타깃은 넉넉하게, 확대/선택/콜아웃은 막는다(`globals.css`에 기본 처리됨).
+6. 설계에 영향을 주는 판단을 했다면 `Docs/records/decision-log.md`에 번호를 붙여 남긴다.
