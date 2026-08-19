@@ -185,9 +185,7 @@ export const ko = {
   'summary.unit.times': '번',
   'summary.again': '한 번 더 정하기',
 
-  // ── 개발용 임시 화면 (다음 단계에서 실제 화면으로 교체) ──
-  'dev.picked.pending': '도안 화면은 다음 단계에서 생겨요',
-
+  // ── 개발용 임시 화면 ─────────────────────────────
   'dev.probe.heading': '펜슬 입력 확인',
   'dev.probe.hint': '이 칸에 애플펜슬이나 손가락으로 그어 보세요.',
   'dev.probe.waiting': '아직 입력이 없어요',

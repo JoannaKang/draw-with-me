@@ -7,10 +7,10 @@ import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
 import { THEMES } from '@/lib/subjects/themes'
 
-function renderBoards() {
+function renderBoards(onConfirm: () => void = () => undefined) {
   return render(
     <LocaleProvider>
-      <SubjectBoards />
+      <SubjectBoards onConfirm={onConfirm} />
     </LocaleProvider>,
   )
 }
@@ -313,43 +313,52 @@ describe('SubjectBoards — the variations board (S1b)', () => {
 
 describe('SubjectBoards — choosing a card (§6.10)', () => {
   it('takes the plain card as the theme itself', () => {
-    renderBoards()
+    const onConfirm = vi.fn()
+    renderBoards(onConfirm)
 
     tapTheme('cat')
     tapCard('plain')
 
-    const picked = screen.getByTestId('picked')
-    expect(within(picked).getByText('고양이')).toBeInTheDocument()
-    expect(within(picked).getByTestId('theme-art-cat')).toBeInTheDocument()
-    expect(screen.getByText('도안 화면은 다음 단계에서 생겨요')).toBeInTheDocument()
+    // 그냥 카드는 테마 자신이다 (§6.7 P4) — 변주가 아니라 `plain`으로 건너간다.
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('cat', 'plain')
   })
 
   it('takes a variation as that variation', () => {
-    renderBoards()
+    const onConfirm = vi.fn()
+    renderBoards(onConfirm)
 
     tapTheme('cat')
     tapCard('spaceSuit')
 
-    const picked = screen.getByTestId('picked')
-    expect(within(picked).getByText('우주복 입은 고양이')).toBeInTheDocument()
-    expect(within(picked).getByTestId('prop-art-helmet')).toBeInTheDocument()
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('cat', 'spaceSuit')
   })
 
-  it('stamps the chosen card before the screen changes', () => {
-    renderBoards()
+  it('stamps the chosen card first, and only then hands the choice on (§6.6)', () => {
+    const onConfirm = vi.fn()
+    renderBoards(onConfirm)
     tapTheme('cat')
 
     fireEvent.click(screen.getByTestId('variation-card-hat'))
 
     // The cards that were not chosen stay put — nothing flies away (§6.10).
     expect(screen.getByTestId('variation-card-plain')).toBeInTheDocument()
-    expect(screen.queryByTestId('picked')).toBeNull()
+    expect(onConfirm).not.toHaveBeenCalled()
 
     act(() => {
       vi.advanceTimersByTime(POP_MS)
     })
 
-    expect(screen.getByTestId('picked')).toBeInTheDocument()
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('cat', 'hat')
+  })
+
+  it('keeps no stand-in of its own — S2 is the screen after this one', () => {
+    renderBoards()
+
+    tapTheme('cat')
+    tapCard('plain')
+
+    // 확정 뒤에 무엇이 오는지는 놀이 루프가 정한다. 이 화면에는 대기 판이 없다.
+    expect(screen.queryByTestId('picked')).toBeNull()
   })
 })
 
@@ -362,12 +371,13 @@ describe('SubjectBoards — "모두 보기" (§6.9)', () => {
     tapTheme('dog')
     expect(screen.getByRole('button', { name: '모두 보기' })).toBeInTheDocument()
 
-    tapCard('plain')
+    fireEvent.click(screen.getByRole('button', { name: '말하기' }))
     expect(screen.queryByRole('button', { name: '모두 보기' })).toBeNull()
   })
 
   it('widens the question back out, with nothing undone', () => {
-    renderBoards()
+    const onConfirm = vi.fn()
+    renderBoards(onConfirm)
     tapTheme('dog')
 
     fireEvent.click(screen.getByRole('button', { name: '모두 보기' }))
@@ -376,7 +386,7 @@ describe('SubjectBoards — "모두 보기" (§6.9)', () => {
     expect(screen.getByTestId('theme-card-dog')).toBeInTheDocument()
     expect(screen.queryByTestId('variation-card-plain')).toBeNull()
     // Nothing was decided, so nothing is being reset (§6.6).
-    expect(screen.queryByTestId('picked')).toBeNull()
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })
 

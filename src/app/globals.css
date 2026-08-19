@@ -105,6 +105,28 @@
   --play-stage-gutter: 1.5rem;
 
   /*
+   * 도안 만드는 중 (play-loop §3.2 · 결정 038 / D-41).
+   *
+   * 1.2초는 S2-A의 전체 길이이자 S2-B 대기 루프의 첫 박자다. 그래서 이 값은 연출의
+   * 취향이 아니라 계약이고, `MakingScene`의 `MAKING_MS`와 반드시 같아야 한다 — 하나가
+   * 길면 크레용이 사라진 빈 종이가 잠깐 서 있고, 짧으면 크레용을 자르고 공개한다.
+   *
+   * 반짝이는 획이 반쯤 그어졌을 때 튄다 (1.2초의 절반을 조금 넘긴 자리).
+   */
+  --play-making: 1200ms;
+  --play-making-sparkle-delay: 640ms;
+
+  /*
+   * 공개 (play-loop §3.3 / D-42) — **0.6초 이하**. 상한 그대로 쓴다: 가이드가 한 번에
+   * 떠오르는 연출이라 더 짧으면 나타난 것이 아니라 켜진 것이 된다.
+   *
+   * `rise`는 획들이 종이 위로 떠오르는 거리다. 아래에서 올라오는 것이 "놓였다"로 읽히는
+   * 최소한이고, 이보다 크면 획이 움직인 것으로 보여 S3의 자리가 흔들린다.
+   */
+  --play-reveal: 600ms;
+  --play-reveal-rise: 1.25rem;
+
+  /*
    * 이어 그리기 (play-loop §5.3 ② · §5.8) — 한 획이 완성될 때 0.3초, 도안 전체가
    * 완성될 때 0.5초. Both are the length of a line still being drawn, which is
    * the whole point: the child sees the after-image of their own hand, not a
@@ -458,6 +480,141 @@ textarea {
 /* Empty on S3, full of crayons on S4, and exactly this tall on both (§2.2). */
 @utility play-tool-strip {
   block-size: var(--play-tools-height);
+}
+
+/*
+ * 커버 아래에서는 무대가 멈춘다 (play-loop §8.2 / D-60).
+ *
+ * 정지는 되감기가 아니다 — 멈춘 지점부터 이어지는 것이 규칙이라, 애니메이션을 걷어 내지
+ * 않고 `animation-play-state`로 세운다. S5는 이 한 줄로 "멈춘 지점부터"가 성립하고
+ * (§8.2 3행), S2의 크레용은 긋다 만 자리에 서 있는다. 자손 전부에 걸리므로 무대 위
+ * 어느 겹이 무엇을 돌리고 있든 함께 선다.
+ */
+@utility play-paused {
+  &,
+  & * {
+    animation-play-state: paused;
+  }
+}
+
+/* --- S2 도안 만드는 중 (play-loop §3) ----------------------------------- */
+
+/*
+ * 크레용이 종이 위에서 한 획을 긋는다 (§3.2 첫 박자).
+ *
+ * 획은 `pathLength="1"`로 정규화해 두고 대시 오프셋을 1 → 0으로 민다. 길이를 재지 않아도
+ * 되고, 사파리에서 `stroke-dasharray` 보간보다 안전하다. 76%에서 획이 끝나고 남은 구간은
+ * 크레용이 종이 밖으로 물러나는 시간이다 — 그래서 1.2초가 지난 순간 무대에는 크레용이
+ * 없고, 곧바로 가이드가 떠오른다 (§3.3의 기대 → 공개).
+ */
+@keyframes making-mark {
+  from {
+    stroke-dashoffset: 1;
+  }
+  76% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility play-making-mark {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-opacity: 0.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  animation: making-mark var(--play-making) linear both;
+}
+
+/*
+ * 크레용의 길 — 획의 마루와 골을 여섯 걸음으로 따라간 뒤, 종이 밖으로 물러난다.
+ *
+ * 좌표는 획(`MakingScene`의 `MARK`)에서 그대로 왔다: 253 단위씩 세 구간, 마루와 골이
+ * 70 단위. `translate`의 px는 SVG 사용자 좌표라 무대가 어떤 크기로 놓이든 획과 붙어 다닌다.
+ */
+@keyframes making-crayon {
+  0% {
+    opacity: 0;
+    transform: translate(-40px, -120px) rotate(-6deg);
+  }
+  8% {
+    opacity: 1;
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  13% {
+    transform: translate(63px, -52px) rotate(-4deg);
+  }
+  25% {
+    transform: translate(127px, -70px) rotate(-5deg);
+  }
+  38% {
+    transform: translate(253px, 0px) rotate(0deg);
+  }
+  51% {
+    transform: translate(380px, 70px) rotate(5deg);
+  }
+  63% {
+    transform: translate(506px, 0px) rotate(0deg);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(759px, 0px) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(940px, -320px) rotate(-18deg);
+  }
+}
+
+@utility play-making-crayon {
+  animation: making-crayon var(--play-making) ease-in-out both;
+}
+
+/*
+ * 반짝이 하나 (§3.1). 획이 반쯤 그어졌을 때 튀고, 튀는 것으로 끝난다 — 파티클이 아니라
+ * 딩벳 하나다 (톤앤매너 §5 ⑥, PRD 4.7 과자극 방지).
+ */
+@utility play-making-sparkle {
+  fill: none;
+  stroke: var(--color-mustard);
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkle-pop 520ms ease-out var(--play-making-sparkle-delay) both;
+}
+
+/*
+ * 공개 (§3.3 / D-42) — 가이드 획들이 **동시에** 떠오른다.
+ *
+ * 스태거가 없는 것이 이 연출의 전부다. 순서대로 나타나면 그것이 곧 "이 순서로 그려라"가
+ * 되고, 획 순서를 강제하지 않기로 한 판단(§5.5 / D-45)을 연출이 뒤에서 뒤집는다. 한 겹을
+ * 통째로 올리므로 획마다 지연을 줄 자리가 없다 — 구조가 규칙을 지킨다.
+ */
+@keyframes guide-reveal {
+  from {
+    opacity: 0;
+    translate: 0 var(--play-reveal-rise);
+  }
+}
+
+@utility play-guide-reveal {
+  animation: guide-reveal var(--play-reveal) ease-out both;
+}
+
+/*
+ * 공개가 끝나면 화면 전환 없이 S3의 화살표가 들어온다 (§3.3 마지막 문단).
+ *
+ * 지연이 공개 시간과 같아서 둘이 겹치지 않는다. JS 타이머가 아니라 지연이라 정지 커버가
+ * 내려오면 이것도 함께 선다 (§8.2).
+ */
+@keyframes arrow-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility play-arrow-enter {
+  animation: arrow-enter var(--play-reveal) ease-out var(--play-reveal) both;
 }
 
 /*

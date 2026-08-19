@@ -29,10 +29,19 @@ export function TracingBoard({
   art,
   onToPaint,
   onArtwork,
+  revealing = false,
 }: {
   art: TracingArt
   /** 한 번만 불린다. 둘 다 일어나면 먼저 온 쪽이다 — 나가는 길은 하나뿐이다. */
   onToPaint: (reason: ToPaintReason) => void
+  /**
+   * S2에서 곧장 넘어왔는가 — 공개 연출을 달고 들어온다 (play-loop §3.3 / D-42).
+   *
+   * 가이드 획들은 **한 겹으로 함께** 떠오르고(스태거 금지 — 순서를 암시하면 §5.5를 연출이
+   * 뒤집는다), 화살표는 그 뒤에 들어온다. 둘 다 CSS 애니메이션이라 새 시계가 생기지 않고,
+   * 정지 커버가 내려오면 함께 선다 (§8.2).
+   */
+  revealing?: boolean
   /**
    * 종이가 바뀔 때마다 그 모습 (play-loop §8.3).
    *
@@ -76,15 +85,28 @@ export function TracingBoard({
 
   return (
     <PlayStage tools={<CrayonTin onOpen={() => leave('door')} />}>
-      <TracingGuide art={art} />
+      {/* 한 겹이라 획마다 지연을 줄 자리가 없다 — 구조가 D-42를 지킨다. */}
+      <div
+        data-testid="guide-layer"
+        className={`play-stage-layer ${revealing ? 'play-guide-reveal' : ''}`}
+      >
+        <TracingGuide art={art} />
+      </div>
+
       <TracingSurface
         art={art}
         onDrawStart={() => setDrawing(true)}
         onPictureComplete={() => leave('complete')}
         onArtwork={onArtwork}
       />
+
       {/* 위에 놓이되 손을 가로채지 않는다 — 그림이기 때문이다 (§5.4). */}
-      <StartArrow art={art} visible={!drawing} />
+      <div
+        data-testid="arrow-layer"
+        className={`play-stage-layer ${revealing ? 'play-arrow-enter' : ''}`}
+      >
+        <StartArrow art={art} visible={!drawing} />
+      </div>
     </PlayStage>
   )
 }

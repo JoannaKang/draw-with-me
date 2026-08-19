@@ -186,8 +186,6 @@ export const enGB: Messages = {
   'summary.again': 'Choose a new time',
 
   // ── Temporary development screens ─────────────────
-  'dev.picked.pending': 'The drawing screen arrives in the next step',
-
   'dev.probe.heading': 'Pencil input check',
   'dev.probe.hint': 'Draw in this box with an Apple Pencil or a finger.',
   'dev.probe.waiting': 'No input yet',

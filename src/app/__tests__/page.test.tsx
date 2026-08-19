@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Home from '../page'
 import { HOLD_MS } from '@/components/HoldButton'
+import { MAKING_MS } from '@/components/play/MakingScene'
 import { FAREWELL_MS } from '@/components/session/SessionEnd'
+import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
@@ -59,6 +61,32 @@ describe('Home', () => {
     expect(screen.queryByText('얼마나 놀까요?')).toBeNull()
     expect(screen.getByText('뭐 그리고 싶어?')).toBeInTheDocument()
     expect(screen.getByTestId('theme-card-dinosaur')).toBeInTheDocument()
+  })
+
+  it('lets a chosen card become paper — the play loop is on the child’s path', () => {
+    renderHome()
+    holdStart()
+
+    fireEvent.click(screen.getByTestId('theme-card-dinosaur'))
+    act(() => {
+      vi.advanceTimersByTime(POP_MS)
+    })
+    fireEvent.click(screen.getByTestId('variation-card-plain'))
+    act(() => {
+      vi.advanceTimersByTime(POP_MS)
+    })
+
+    // S2 — 크레용이 종이 위로 올라온다. 개발용 대기 판은 없다 (play-loop §3).
+    expect(screen.getByTestId('making-scene')).toBeInTheDocument()
+    expect(screen.queryByTestId('picked')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(MAKING_MS)
+    })
+
+    // S3 — 같은 자리, 같은 크기의 무대 위에 도안이 놓인다 (§2.2 / D-43).
+    expect(screen.getByTestId('start-arrow')).toBeInTheDocument()
+    expect(screen.getByTestId('crayon-tin')).toBeInTheDocument()
   })
 
   it('keeps no timer bar on screen before the session starts', () => {

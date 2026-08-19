@@ -59,16 +59,26 @@ function cardOf({ theme, variation }: Choice): Card {
  *  target stays square. Literal classes so Tailwind can see them. */
 const TILT = ['rotate-1', '-rotate-2', 'rotate-2', '-rotate-1'] as const
 
-export function SubjectBoards() {
+export function SubjectBoards({
+  onConfirm,
+}: {
+  /**
+   * 카드가 확정됐다 — 도장이 찍히고 난 뒤에 (§6.6 · §6.10).
+   *
+   * 이 화면이 아는 것은 여기까지다. 확정 뒤에 무엇이 오는지(S2 연출 · 도안)는 놀이 루프가
+   * 알고 있고, 여기서 넘기는 것은 아이가 가리킨 것 그대로 두 값뿐이다 — 테마와, 그 테마의
+   * 어느 카드였는지. 그냥 카드는 테마 자신이라 `'plain'`으로 간다 (§6.7 P4).
+   */
+  onConfirm: (theme: ThemeSlug, variationKey: string) => void
+}) {
   const { t } = useLocale()
   const [mode, setMode] = useState<Mode>('pick')
-  /* The card being stamped, the theme whose board is showing, and the one
-     choice of this turn. Local state on purpose: the mode is not remembered
-     across sessions (decision 030), a theme is not a decision yet (§6.6), and
-     the choice belongs to the drawing screens rather than to the clock. */
+  /* The card being stamped and the theme whose board is showing. Local state on
+     purpose: the mode is not remembered across sessions (decision 030) and a
+     theme is not a decision yet (§6.6). The one decision of this turn does not
+     live here at all — it leaves through `onConfirm`. */
   const [pop, setPop] = useState<Pop | null>(null)
   const [theme, setTheme] = useState<ThemeSlug | null>(null)
-  const [chosen, setChosen] = useState<Choice | null>(null)
   /* Read once, when the board comes up with the session, and held for the
      whole of it: the three cards a theme shows may not change underfoot
      (§6.8). The count itself moves at the S0 start hold. */
@@ -99,8 +109,7 @@ export function SubjectBoards() {
   }
 
   const writing = mode === 'say'
-  /* The variations board proper — not the stand-in that follows a choice. */
-  const onVariations = !writing && theme !== null && chosen === null
+  const onVariations = !writing && theme !== null
 
   return (
     <section data-testid="subject-boards" className="flex w-full flex-col items-center gap-4">
@@ -141,8 +150,6 @@ export function SubjectBoards() {
         <div className="paper-card w-full p-4">
           {writing ? (
             <WritingBoard />
-          ) : chosen !== null ? (
-            <PickedPending choice={chosen} />
           ) : theme === null ? (
             <ThemeGrid
               popping={pop?.card ?? null}
@@ -153,7 +160,10 @@ export function SubjectBoards() {
               theme={theme}
               rotation={rotation}
               popping={pop?.card ?? null}
-              onPick={(choice) => stamp(cardOf(choice).id, () => setChosen(choice))}
+              onPick={(choice) => {
+                const { id } = cardOf(choice)
+                stamp(id, () => onConfirm(choice.theme, id))
+              }}
             />
           )}
         </div>
@@ -338,25 +348,6 @@ function CardFace({
         {t(`${card.key}.nameAlt`)}
       </span>
     </>
-  )
-}
-
-/**
- * Development stand-in for S2 (step 7). The choice is made and the card is on
- * screen with its name; the drawing screen that should follow does not exist
- * yet. No way back from here on purpose — the way back is finishing a drawing.
- */
-function PickedPending({ choice }: { choice: Choice }) {
-  const { t } = useLocale()
-
-  return (
-    <div
-      data-testid="picked"
-      className="flex flex-col items-center gap-3 p-6"
-    >
-      <CardFace theme={choice.theme} card={cardOf(choice)} size="w-28" />
-      <p className="text-base text-ink-soft">{t('dev.picked.pending')}</p>
-    </div>
   )
 }
 

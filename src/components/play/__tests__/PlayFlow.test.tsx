@@ -1,0 +1,274 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ARRIVING_MS } from '../AliveBoard'
+import { MAKING_MS } from '../MakingScene'
+import { PlayFlow, nextStage, type PlayStage } from '../PlayFlow'
+import { POP_MS } from '@/components/subjects/SubjectBoards'
+import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
+import { localeStore } from '@/lib/i18n/localeStore'
+import { regionShapes } from '@/lib/paint/regions'
+import { colouringArtFor, tracingArtFor } from '@/lib/subjects/artRegistry'
+import type { ThemeSlug } from '@/lib/subjects/themes'
+import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import type { StagePoint } from '@/lib/tracing/centreline'
+
+function mountFlow(paused = false) {
+  return render(
+    <LocaleProvider>
+      <PlayFlow paused={paused} />
+    </LocaleProvider>,
+  )
+}
+
+function tick(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms)
+  })
+}
+
+/** S1a → S1b → 확정. 도장 한 박자가 두 번 (§6.6 · §6.10). */
+function confirm(theme: string, card = 'plain') {
+  fireEvent.click(screen.getByTestId(`theme-card-${theme}`))
+  tick(POP_MS)
+  fireEvent.click(screen.getByTestId(`variation-card-${card}`))
+  tick(POP_MS)
+}
+
+/** 무대 한 변이 viewBox 한 칸 — jsdom에는 레이아웃이 없다. */
+function measure(element: HTMLElement) {
+  element.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: STAGE_VIEWBOX.width,
+      bottom: STAGE_VIEWBOX.height,
+      width: STAGE_VIEWBOX.width,
+      height: STAGE_VIEWBOX.height,
+      toJSON: () => ({}),
+    }) as DOMRect
+
+  return element
+}
+
+/** 어느 영역 안의 한 점 — 채움이 일어나는 자리 (§6.2). */
+function insideFirstRegion(theme: ThemeSlug): StagePoint {
+  const region = colouringArtFor(theme).regions[0]!
+  const polygon = regionShapes([region])[0]!.polygon
+  return {
+    x: polygon.reduce((sum, point) => sum + point.x, 0) / polygon.length,
+    y: polygon.reduce((sum, point) => sum + point.y, 0) / polygon.length,
+  }
+}
+
+/** 크레용을 한 번 댄다 — 그래야 「움직여 봐!」 모서리가 나타난다 (§6.7). */
+function paintOne(theme: ThemeSlug) {
+  const paint = measure(screen.getByTestId('paint-surface'))
+  const at = insideFirstRegion(theme)
+
+  fireEvent.pointerDown(paint, {
+    pointerId: 1,
+    pointerType: 'pen',
+    clientX: at.x,
+    clientY: at.y,
+  })
+  fireEvent.pointerUp(paint, { pointerId: 1, pointerType: 'pen', clientX: at.x, clientY: at.y })
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  window.localStorage.clear()
+  localeStore.reset()
+  localeStore.set('ko')
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('PlayFlow — 한 바퀴 (play-loop §2.2 · 결정 038)', () => {
+  it('S1에서 시작한다 — 아직 종이가 없다', () => {
+    mountFlow()
+
+    expect(screen.getByTestId('subject-boards')).toBeInTheDocument()
+    expect(screen.queryByTestId('play-stage')).toBeNull()
+  })
+
+  it('카드가 확정되면 크레용이 종이 위로 올라온다 (S2)', () => {
+    mountFlow()
+
+    confirm('dinosaur')
+
+    expect(screen.getByTestId('making-scene')).toBeInTheDocument()
+    expect(screen.queryByTestId('subject-boards')).toBeNull()
+    // 아직 도안은 보이지 않는다 — 기대 구간이다 (§3.3).
+    expect(screen.queryByTestId(/^tracing-guide-/)).toBeNull()
+  })
+
+  it('1.2초가 지나면 가이드가 한꺼번에 떠오르고 화살표가 따라 들어온다 (§3.3 / D-42)', () => {
+    mountFlow()
+    confirm('dinosaur')
+
+    tick(MAKING_MS)
+
+    const guide = screen.getByTestId(`tracing-guide-${tracingArtFor('dinosaur').theme}`)
+    expect(guide).toBeInTheDocument()
+    expect(screen.getByTestId('start-arrow')).toBeInTheDocument()
+    expect(screen.queryByTestId('making-scene')).toBeNull()
+
+    // 획마다 지연이 붙지 않는다 — 한 겹이 통째로 올라온다 (스태거 금지).
+    expect(screen.getByTestId('guide-layer').className).toMatch(/play-guide-reveal/)
+    expect(screen.getByTestId('arrow-layer').className).toMatch(/play-arrow-enter/)
+  })
+
+  it('크레용 통을 열면 색칠로 넘어간다 (§5.7)', () => {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+
+    expect(screen.getByTestId('paint-surface')).toBeInTheDocument()
+    expect(screen.getByTestId('crayon-red')).toBeInTheDocument()
+    // 같은 종이다 — S3의 가이드가 그대로 서 있다 (§2.2).
+    expect(screen.getByTestId(/^tracing-guide-/)).toBeInTheDocument()
+  })
+
+  it('세 겹이 그대로 무대에 오른다 (§7.2 · 결정 044)', () => {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+
+    // S3에서 한 획 긋고 통을 연다.
+    const surface = measure(screen.getByTestId('tracing-surface'))
+    fireEvent.pointerDown(surface, { pointerId: 1, pointerType: 'pen', clientX: 90, clientY: 940 })
+    fireEvent.pointerMove(surface, { pointerId: 1, pointerType: 'pen', clientX: 240, clientY: 960 })
+    fireEvent.pointerUp(surface, { pointerId: 1, pointerType: 'pen', clientX: 240, clientY: 960 })
+
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+
+    // S4에서 한 곳 칠하고 모서리를 연다.
+    paintOne('dinosaur')
+    fireEvent.click(screen.getByTestId('paper-corner'))
+
+    expect(screen.getByTestId('alive-artwork')).toBeInTheDocument()
+    // 아이가 그은 선도 칠한 색도 다시 그려지지 않고 그대로 따라왔다.
+    expect(screen.getByTestId('alive-fills').children.length).toBeGreaterThan(0)
+    expect(screen.getByTestId('traced-layer')).toBeInTheDocument()
+  })
+
+  it('「또 그리기」는 고르기 테마판으로 돌아간다 (D-39 · §7.5)', () => {
+    mountFlow()
+    confirm('dinosaur', 'football')
+    tick(MAKING_MS)
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    paintOne('dinosaur')
+    fireEvent.click(screen.getByTestId('paper-corner'))
+    tick(ARRIVING_MS)
+
+    fireEvent.click(screen.getByTestId('draw-again'))
+
+    // 되돌아오는 기본 판은 언제나 S1a 테마판이고, 모드는 「고르기」다.
+    expect(screen.getByTestId('theme-card-dinosaur')).toBeInTheDocument()
+    expect(screen.queryByTestId('variation-card-plain')).toBeNull()
+    expect(screen.getByRole('button', { name: '고르기' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByTestId('play-stage')).toBeNull()
+  })
+})
+
+describe('PlayFlow — 자산은 언제나 registry를 거친다', () => {
+  it('공룡 밖의 테마도 종이를 편다 (폴백이어도 무대가 선다)', () => {
+    mountFlow()
+
+    confirm('butterfly')
+    tick(MAKING_MS)
+
+    expect(
+      screen.getByTestId(`tracing-guide-${tracingArtFor('butterfly').theme}`),
+    ).toBeInTheDocument()
+  })
+
+  it('살아나는 방식은 테마가 정해 둔 프리셋이다 (계약 10항)', () => {
+    mountFlow()
+    confirm('fish')
+    tick(MAKING_MS)
+
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    paintOne('fish')
+    fireEvent.click(screen.getByTestId('paper-corner'))
+
+    // 물고기는 헤엄친다 — 무대 배경이 그 판단을 그대로 보여준다 (§7.3).
+    expect(screen.getByTestId('alive-backdrop')).toHaveAttribute('data-backdrop', 'water')
+  })
+})
+
+describe('PlayFlow — 일시정지 (§8.2 / D-60)', () => {
+  it('커버가 내려오면 1.2초 시계가 함께 멈춘다', () => {
+    const { rerender } = mountFlow()
+    confirm('dinosaur')
+
+    rerender(
+      <LocaleProvider>
+        <PlayFlow paused />
+      </LocaleProvider>,
+    )
+    tick(10 * MAKING_MS)
+
+    expect(screen.getByTestId('making-scene')).toBeInTheDocument()
+    expect(screen.queryByTestId(/^tracing-guide-/)).toBeNull()
+
+    rerender(
+      <LocaleProvider>
+        <PlayFlow paused={false} />
+      </LocaleProvider>,
+    )
+    tick(MAKING_MS)
+
+    expect(screen.getByTestId(/^tracing-guide-/)).toBeInTheDocument()
+  })
+
+  it('무대 위에서 도는 것들도 함께 선다', () => {
+    mountFlow(true)
+
+    expect(screen.getByTestId('play-flow').className).toMatch(/play-paused/)
+  })
+})
+
+describe('nextStage — 잘못된 전이는 조용한 no-op', () => {
+  const subject: PlayStage = { kind: 'subject' }
+  const making: PlayStage = { kind: 'making', theme: 'cat', variationKey: 'plain' }
+
+  it('고르는 중에는 공개할 것이 없다', () => {
+    expect(nextStage(subject, { kind: 'reveal' })).toBe(subject)
+  })
+
+  it('연출 중에는 색칠로 갈 길이 없다', () => {
+    expect(
+      nextStage(making, {
+        kind: 'toPaint',
+        traced: { art: tracingArtFor('cat'), trails: [], strokes: [] },
+      }),
+    ).toBe(making)
+  })
+
+  it('공개는 한 번뿐이다 — 같은 사건이 두 번 와도 무대는 움직이지 않는다', () => {
+    const tracing = nextStage(making, { kind: 'reveal' })
+
+    expect(tracing.kind).toBe('tracing')
+    expect(nextStage(tracing, { kind: 'reveal' })).toBe(tracing)
+  })
+
+  it('확정은 고르는 판에서만 받는다', () => {
+    expect(
+      nextStage(making, { kind: 'confirm', theme: 'dog', variationKey: 'plain' }),
+    ).toBe(making)
+    expect(
+      nextStage(subject, { kind: 'confirm', theme: 'dog', variationKey: 'plain' }),
+    ).toEqual({ kind: 'making', theme: 'dog', variationKey: 'plain' })
+  })
+})
