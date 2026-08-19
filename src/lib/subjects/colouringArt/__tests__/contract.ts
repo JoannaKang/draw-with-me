@@ -1,16 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 
-import { DINOSAUR_COLOURING } from '../dinosaur'
 import { regionAt, regionPolygon, regionShapes } from '@/lib/paint/regions'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import type { ColouringArt } from '@/lib/subjects/colouring'
 import type { StagePoint } from '@/lib/tracing/centreline'
 
 /**
- * 색칠 자산 계약 (play-loop §9.2, 도안 계약 8·9항).
+ * 색칠 자산의 공통 계약 검사 — 여덟 테마가 같은 잣대를 지난다 (play-loop §9.2, 계약 8·9항).
  *
- * 제작 시점에 사람이 검수하는 것들(색을 정하지 않는다·선보다 넉넉하다)은 여기서 재지
- * 못한다. What a test can hold is the geometry the screen breaks without: areas
- * that close, areas that stay on the paper, and areas big enough for a
+ * 제작 시점에 사람이 검수하는 것들(색을 정하지 않는다·선보다 넉넉하다·실루엣과 맞는다)은
+ * 여기서 재지 못한다. What a test can hold is the geometry the screen breaks without:
+ * areas that close, areas that stay on the paper, and areas big enough for a
  * two-year-old to hit.
  */
 
@@ -24,18 +24,15 @@ const bounds = (polygon: readonly StagePoint[]) => ({
   bottom: Math.max(...polygon.map((point) => point.y)),
 })
 
-/** 폴리곤의 무게중심 — 이 자산의 영역은 전부 볼록에 가까워 안쪽 한 점으로 쓸 수 있다. */
+/** 폴리곤의 무게중심 — 자산의 칸은 전부 볼록에 가까워 안쪽 한 점으로 쓸 수 있다. */
 const centre = (polygon: readonly StagePoint[]): StagePoint => ({
   x: polygon.reduce((sum, point) => sum + point.x, 0) / polygon.length,
   y: polygon.reduce((sum, point) => sum + point.y, 0) / polygon.length,
 })
 
-describe('DINOSAUR_COLOURING — 색칠 레이어 계약', () => {
-  const regions = DINOSAUR_COLOURING.regions
-
-  it('belongs to the dinosaur theme', () => {
-    expect(DINOSAUR_COLOURING.theme).toBe('dinosaur')
-  })
+/** 한 테마의 색칠 자산이 계약을 지키는지 — `describe` 안에서 부른다. */
+export function itKeepsTheColouringContract(art: ColouringArt) {
+  const regions = art.regions
 
   it('has between three and six areas (계약 8항)', () => {
     expect(regions.length).toBeGreaterThanOrEqual(3)
@@ -91,4 +88,4 @@ describe('DINOSAUR_COLOURING — 색칠 레이어 계약', () => {
     expect(regionAt(shapes, { x: STAGE_VIEWBOX.width - 40, y: STAGE_VIEWBOX.height - 40 }))
       .toBeNull()
   })
-})
+}
