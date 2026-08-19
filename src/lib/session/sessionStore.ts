@@ -1,4 +1,4 @@
-import { DEFAULT_MINUTES, clampCustomMinutes } from './durations'
+import { DEFAULT_MINUTES, MS_PER_MINUTE, clampCustomMinutes } from './durations'
 import {
   createSession,
   pause,
@@ -6,8 +6,6 @@ import {
   start,
   type SessionState,
 } from './sessionClock'
-
-const MS_PER_MINUTE = 60_000
 
 const INITIAL: SessionState = createSession(DEFAULT_MINUTES * MS_PER_MINUTE)
 

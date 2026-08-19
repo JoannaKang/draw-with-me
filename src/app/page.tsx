@@ -1,42 +1,40 @@
 'use client'
 
-import { ColourfulTitle } from '@/components/ColourfulTitle'
+import { useSyncExternalStore } from 'react'
+
 import { LanguageToggle } from '@/components/LanguageToggle'
-import { PencilProbe } from '@/components/PencilProbe'
-import { useLocale } from '@/lib/i18n/LocaleProvider'
+import { SessionRunningDev } from '@/components/session/SessionRunningDev'
+import { SessionSetup } from '@/components/session/SessionSetup'
+import { sessionStore } from '@/lib/session/sessionStore'
 
 export default function Home() {
-  const { t } = useLocale()
+  const session = useSyncExternalStore(
+    sessionStore.subscribe,
+    sessionStore.getSnapshot,
+    sessionStore.getServerSnapshot,
+  )
+
+  /*
+   * `phaseOf` needs a `now`, but reading the clock during render is impure and
+   * this branch does not need it: `preview` is defined as "not started yet"
+   * (flows §5.5), which the stored state answers on its own.
+   */
+  const inPreview = session.startedAt === null
 
   return (
     <main
-      className="relative z-10 mx-auto flex w-full max-w-2xl flex-col gap-7 px-6 py-10"
+      className="relative z-10 mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-10"
       style={{
         paddingTop: 'calc(2.5rem + var(--safe-top))',
         paddingBottom: 'calc(2.5rem + var(--safe-bottom))',
       }}
     >
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <ColourfulTitle
-            text={t('app.title')}
-            className="font-display text-5xl leading-tight tracking-tight"
-          />
-          <p className="marker-underline mt-2 inline-block text-base text-ink">
-            {t('app.tagline')}
-          </p>
-        </div>
+      {/* Guardian strip: the language toggle is a tap, not a gate (flows §3). */}
+      <header className="flex items-start justify-end">
         <LanguageToggle />
       </header>
 
-      <section className="paper-card p-6">
-        <h2 className="font-display text-2xl text-anchor">{t('setup.status.heading')}</h2>
-        <p className="mt-2 text-base leading-relaxed text-ink-soft">
-          {t('setup.status.body')}
-        </p>
-      </section>
-
-      <PencilProbe />
+      {inPreview ? <SessionSetup /> : <SessionRunningDev />}
     </main>
   )
 }
