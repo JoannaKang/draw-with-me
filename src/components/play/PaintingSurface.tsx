@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 
 import { CRAYON_WIDTH, lineTo, moveTo } from './crayonMarks'
 import { useStagePointer } from '@/lib/play/useStagePointer'
@@ -23,28 +23,42 @@ import type { StagePoint } from '@/lib/tracing/centreline'
  * 팜 리젝션·첫 포인터 규칙은 S3과 같은 한 벌이다 (`useStagePointer`, D-48).
  */
 
-/** 종이에 남은 자국 하나 — 그은 색까지 함께 (§8.3 겹 ②). */
-type Scribble = {
+/**
+ * 종이에 남은 자국 하나 — 그은 색까지 함께 (§8.3 겹 ②).
+ *
+ * S5가 무대에 올리는 것이 이것 그대로다: 밴드 밖이든 여백이든, 아이가 그은 것은 작품의
+ * 한 겹이고 정리되지 않는다 (§7.2).
+ */
+export type PaintedMark = {
   readonly d: string
   readonly colour: CrayonColour
 }
 
 type Marks = {
-  readonly committed: readonly Scribble[]
+  readonly committed: readonly PaintedMark[]
   /** 지금 그리는 중인 자국. 영역에 들어가는 순간 끊긴다. */
-  readonly live: Scribble | null
+  readonly live: PaintedMark | null
 }
 
 export function PaintingSurface({
   shapes,
   colour,
   onPaint,
+  onMarks,
 }: {
   shapes: readonly RegionShape[]
   /** 지금 쥔 크레용. 자국의 색이자 채움의 색이다. */
   colour: CrayonColour
   /** 크레용이 영역에 닿았다 — 닿은 자리와 함께. 샘플마다 불린다. */
   onPaint: (slug: string, at: StagePoint) => void
+  /**
+   * 종이 위 자국 전부 — 바뀔 때마다 (§8.3 겹 ②).
+   *
+   * S3의 `onArtwork`와 같은 자리의 같은 일이다: 다음 화면은 같은 종이의 다음 장면이라
+   * (§2.2), 여기 있는 것이 그대로 넘어가야 한다. 그리는 중인 자국도 포함한다 — 손이
+   * 아직 닿아 있는 채로 모서리를 톡 친 아이도 그 자국을 가지고 간다.
+   */
+  onMarks?: (marks: readonly PaintedMark[]) => void
 }) {
   const [marks, setMarks] = useState<Marks>({ committed: [], live: null })
 
@@ -96,6 +110,16 @@ export function PaintingSurface({
     onExtend: touch,
     onEnd: commit,
   })
+
+  /** 인계 콜백은 ref로 든다 — 부모의 렌더 횟수가 이 보고의 박자가 되지 않게 (S3과 같다). */
+  const report = useRef(onMarks)
+  useEffect(() => {
+    report.current = onMarks
+  }, [onMarks])
+
+  useEffect(() => {
+    report.current?.(marks.live === null ? marks.committed : [...marks.committed, marks.live])
+  }, [marks])
 
   return (
     <svg

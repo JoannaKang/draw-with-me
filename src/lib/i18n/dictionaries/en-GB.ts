@@ -171,6 +171,10 @@ export const enGB: Messages = {
   'colour.brown.name': 'Brown',
   'colour.brown.nameAlt': '갈색',
 
+  // ── Come to life (S5) — play-loop §10.4 ──────────
+  'alive.heading': "It's alive!",
+  'alive.again': 'Draw again',
+
   // ── Goodbye · today's activity (S6) — flows §7 · §9.3 ──
   'session.end.heading': "That's all for today!",
   'session.end.body': 'Your drawings are safely put away',

@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from 'react'
 
-import { PaintingSurface } from './PaintingSurface'
+import { PaintingSurface, type PaintedMark } from './PaintingSurface'
 import { PlayStage } from './PlayStage'
 import { TracedLayer } from './TracedLayer'
 import { TracingGuide } from './TracingGuide'
@@ -53,6 +53,29 @@ type Fill = {
   readonly count: number
 }
 
+/** 칠해진 영역 하나, 작품으로서 — 어디를 무슨 색으로 (§8.3 겹 ③). */
+export type PaintedFill = {
+  readonly slug: string
+  readonly colour: CrayonColour
+}
+
+/**
+ * S4가 S5에 넘기는 종이 한 장 (play-loop §7.2 · §8.3).
+ *
+ * S3 → S4가 `TracedArtwork` 하나로 건너간 것과 같은 계단이다 (결정 043). 세 겹이 전부
+ * 여기 있고, S5는 이것을 다시 그리지 않는다 — 무대에 올리는 것은 이 자료 그대로다.
+ */
+export type PaintedArtwork = {
+  /** 영역 path의 출처 — 채움이 어느 모양이었는지는 자산이 안다. */
+  readonly colouring: ColouringArt
+  /** 겹 ① 도안 선 + 겹 ②의 S3 몫. 빈 종이로 색칠만 했다면 없다. */
+  readonly traced: TracedArtwork | null
+  /** 겹 ③ 색칠. */
+  readonly fills: readonly PaintedFill[]
+  /** 겹 ②의 S4 몫 — 여백에 그은 자국. */
+  readonly marks: readonly PaintedMark[]
+}
+
 export function PaintingBoard({
   colouring,
   traced,
@@ -61,8 +84,8 @@ export function PaintingBoard({
   colouring: ColouringArt
   /** S3에서 온 종이. 없으면 빈 종이에 색칠만 한다. */
   traced?: TracedArtwork | null
-  /** 들린 모서리를 톡 쳤다 — 한 번만 (§6.7). */
-  onComeAlive: () => void
+  /** 들린 모서리를 톡 쳤다 — 한 번만, 그 순간의 종이와 함께 (§6.7 · §8.3). */
+  onComeAlive: (painted: PaintedArtwork) => void
 }) {
   const { t } = useLocale()
 
@@ -82,10 +105,18 @@ export function PaintingBoard({
   /** 어느 종이에서 이미 나갔는가 — 종이가 곧 래치라 리셋할 것이 없다. */
   const left = useRef<ColouringArt | null>(null)
 
+  /** 종이 위 자국 — 렌더에 쓰이지 않고 나갈 때 한 번 읽힌다 (S3의 `latest`와 같은 자리). */
+  const marks = useRef<readonly PaintedMark[]>([])
+
   const comeAlive = () => {
     if (left.current === colouring) return
     left.current = colouring
-    onComeAlive()
+    onComeAlive({
+      colouring,
+      traced: traced ?? null,
+      fills: fills.map((fill) => ({ slug: fill.slug, colour: fill.colour })),
+      marks: marks.current,
+    })
   }
 
   /**
@@ -117,6 +148,13 @@ export function PaintingBoard({
       tools={
         <Palette picked={picked} onPick={setPicked} />
       }
+      /* 모서리 라벨은 종이 밖 여백에 선다 (§6.1 도면 · 결정 043). 무대 위 글자는 아이의
+         그림을 덮는다 — 플랩은 종이 자신의 가장자리라 안에 남고, 이름만 밖으로 나온다. */
+      overlay={
+        fills.length === 0 ? null : (
+          <CornerLabel onTap={comeAlive} label={t('paint.comeAlive')} />
+        )
+      }
     >
       {/* 색은 그림 아래로 간다 — 아이가 그은 선이 칠에 묻히지 않게 (PRD 4.7). */}
       <Blooms regions={colouring.regions} fills={fills} />
@@ -130,7 +168,14 @@ export function PaintingBoard({
         </>
       )}
 
-      <PaintingSurface shapes={shapes} colour={picked} onPaint={paint} />
+      <PaintingSurface
+        shapes={shapes}
+        colour={picked}
+        onPaint={paint}
+        onMarks={(made) => {
+          marks.current = made
+        }}
+      />
 
       {/* 첫 색이 칠해진 뒤에만. 그전에는 문이 없다 (§6.7 · §6.8 `fresh`). */}
       {fills.length === 0 ? null : (
@@ -280,6 +325,9 @@ function CrayonStick({ colour, picked }: { colour: CrayonColour; picked: boolean
  * "움직여 봐!"는 그림에게 하는 말이다. "다 했어요"는 2세가 하지 못하는 선언을 요구하고,
  * 이 아이가 못 하는 일을 탭 라벨로 두지 않는다는 규칙은 「말하기」를 택할 때 이미 섰다
  * (결정 030 / D-38).
+ *
+ * 이름은 종이 밖에 있다 (`CornerLabel`, 결정 043). 둘은 같은 문이고, 두 번 눌러도 한 번
+ * 열린다 — 래치가 부모에 있다 (§6.7). 손이 어디로 가든 무언가는 일어난다 (§2.1).
  */
 function PaperCorner({
   lifted,
@@ -294,6 +342,7 @@ function PaperCorner({
     <button
       type="button"
       data-testid="paper-corner"
+      aria-label={label}
       onClick={onTap}
       className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''}`}
     >
@@ -307,10 +356,26 @@ function PaperCorner({
           strokeLinejoin="round"
         />
       </svg>
-      {/* 조작 요소의 이름. 작게, 상시 — 화면이 하는 말이 아니다 (§10.1). */}
-      <span className="play-paper-corner-label font-display text-lg leading-none text-ink">
-        {label}
-      </span>
+    </button>
+  )
+}
+
+/**
+ * 모서리의 이름, 종이 밖 여백에 (play-loop §6.1 도면 · 결정 043).
+ *
+ * 조작 요소의 이름이지 화면이 하는 말이 아니다 (§10.1) — 그래서 작고, 상시 있고, 플랩과
+ * 나란히 선다. 무대 위가 아닌 이유는 §7.2와 같다: 작품 위에 글자를 얹으면 그만큼 아이의
+ * 그림이 가려진다.
+ */
+function CornerLabel({ label, onTap }: { label: string; onTap: () => void }) {
+  return (
+    <button
+      type="button"
+      data-testid="paper-corner-label"
+      onClick={onTap}
+      className="play-paper-corner-label font-display text-lg leading-none text-ink"
+    >
+      {label}
     </button>
   )
 }

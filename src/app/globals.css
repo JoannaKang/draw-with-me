@@ -144,6 +144,50 @@
 
   /* 마지막 영역이 칠해질 때 모서리가 한 단 더 들리는 데 0.4초. 그뿐이다 (§6.7). */
   --play-corner-lift: 400ms;
+
+  /*
+   * 살아나는 그림 (play-loop §7.3 · §7.4).
+   *
+   * 무대에 오른 작품의 크기와 자리. 아이의 그림을 다시 그리는 것이 아니라 — 세 겹을
+   * 한 덩어리로 놓고 그 덩어리에만 걸리는 값이다 (§7.2) — 무대를 "가로지를" 여지를
+   * 만드는 것이 목적이다: 종이를 꽉 채운 그림은 걸을 자리가 없고, §7.3은 좌우를
+   * 오가라고 요구한다. `ground`는 그 덩어리를 풀밭 쪽으로 내려 세우는 몫이고, 덕분에
+   * 통통 튀어도 무대 위로 빠져나가지 않는다 (§7.3 금지 — 화면 밖으로 나가기).
+   */
+  --play-alive-scale: 0.6;
+  --play-alive-ground: 10%;
+
+  /*
+   * 무대 횡단 시간 (§7.3 속도 상한 — 최소 3초).
+   *
+   * 한 바퀴는 왕복이라 한 번 가로지르는 데 걸리는 시간은 그 46%다: 12s → 5.5초,
+   * 8s → 3.7초. `run`이 빠른 것은 여기가 아니라 바운스 진폭과 스텝 리듬이다.
+   */
+  --play-alive-cross-walk: 12s;
+  --play-alive-cross-run: 8s;
+  --play-alive-cross-swim: 11s;
+  --play-alive-cross-fly: 9s;
+
+  /*
+   * 걸음 한 짝 (§7.3 손맛 · 톤앤매너 8장). 2~3프레임으로 끊어 밟으므로 이 시간은
+   * 프레임 두셋의 길이다 — 부드러운 sine이 아니라 클레이 인형의 박자.
+   */
+  --play-alive-step-walk: 900ms;
+  --play-alive-step-run: 560ms;
+  --play-alive-step-swim: 2400ms;
+  --play-alive-step-fly: 1100ms;
+  --play-alive-step-bounce: 900ms;
+
+  /*
+   * 탭 반응 하나의 길이 (§7.4). 짧다 — 반응은 기본 루프 위에 잠깐 겹치는 것이지
+   * 루프를 대신하는 것이 아니고, 연타는 이것을 처음부터 다시 시작시킨다.
+   */
+  --play-alive-answer: 620ms;
+  /* 빙그르르 한 바퀴만 조금 길다. 급하게 돌면 도는 것으로 보이지 않는다. */
+  --play-alive-answer-turn: 900ms;
+
+  /* 스티커 뱃지가 도장 찍히고 무대가 아이 손에 넘어가기까지 (§7.6 `arriving`). */
+  --play-alive-arriving: 800ms;
 }
 
 html {
@@ -373,12 +417,37 @@ textarea {
   padding-inline: var(--play-stage-gutter);
 }
 
+/*
+ * 종이가 차지하는 자리. The paper and everything pinned to its edges share this
+ * box, which is why the size lives here rather than on the sheet: what hangs in
+ * the margin (`play-stage-overlay`) has to measure itself against the paper, and
+ * the paper itself clips its contents.
+ */
+@utility play-stage-frame {
+  position: relative;
+  inline-size: min(100cqi, calc(100cqb * var(--play-stage-ratio)));
+  aspect-ratio: var(--play-stage-ratio);
+}
+
+/*
+ * 종이 밖 여백 (결정 043 · D-43). 7:5 종이 옆에 남는 폭 그대로 — `100cqi`는 무대 줄
+ * 전체이고 `100%`는 종이라, 그 차의 절반이 한쪽 여백이다. 여백이 없는 좁은 화면에서는
+ * 폭 0으로 접히고 안의 것이 넘칠 뿐, 종이를 밀지 않는다.
+ */
+@utility play-stage-overlay {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 100%;
+  inline-size: max(0px, calc((100cqi - 100%) / 2));
+  block-size: 100%;
+}
+
 /* The sheet itself: a card of paper stock, lifted off the page the same way
    every other card in the app is (§6 — offset solid shadow, never blur). */
 @utility play-stage-paper {
   position: relative;
-  inline-size: min(100cqi, calc(100cqb * var(--play-stage-ratio)));
-  aspect-ratio: var(--play-stage-ratio);
+  inline-size: 100%;
+  block-size: 100%;
   overflow: hidden;
   background-color: var(--color-card);
   border: var(--stroke-hand) solid var(--color-ink);
@@ -605,15 +674,452 @@ textarea {
 }
 
 /*
- * 모서리 옆 문구 (§6.7 라벨). 접힌 종이의 뒷면이 글자 밑까지 보이는 것으로 읽히도록
- * 종이색을 깔았다 — 그림 위 어디에 놓여도 읽히는 것이 조건이다(작품은 무엇이든 될 수
- * 있으므로). 자리와 크기는 ui 라운드에서 다듬는다.
+ * 모서리의 이름 (§6.7 라벨 · 결정 043) — 종이 밖 여백, 플랩과 같은 높이.
+ *
+ * 접힌 종이의 뒷면이 글자 밑까지 이어진 것으로 읽히도록 종이색을 깔았다. 무대 위가
+ * 아니므로 이제 작품을 가릴 일이 없고, 대신 여백 폭 안에서 줄이 접힌다 — 두 언어 모두
+ * 짧은 문구이고, 여백은 무대 짧은 변의 1/3쯤이다. 자리·크기는 ui 라운드 항목.
  */
 @utility play-paper-corner-label {
+  display: block;
+  margin-block-start: 0.35rem;
+  margin-inline-start: 0.5rem;
   padding-inline: 0.4rem;
-  padding-block: 0.1rem;
+  padding-block: 0.15rem;
+  text-align: start;
   background-color: var(--color-paper);
   border-radius: var(--radius-wobbly-pill);
+}
+
+/* --- S5 살아나는 그림 (play-loop §7) ------------------------------------ */
+
+/*
+ * 무대 전체가 판정 영역이다 (§7.4). 움직이는 표적을 조준하는 것은 2세에게 정밀
+ * 과제이므로, 그림을 정확히 맞힐 필요가 없다 — 종이 어디를 눌러도 답이 온다.
+ * 아래 겹들은 전부 `pointer-events: none`이라 탭은 언제나 이 층에서 받는다.
+ */
+@utility play-alive-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+}
+
+/*
+ * 움직이는 겹 하나 (§7.3). 여행(travel) · 걸음(step) · 대답(answer)이 각각 한 겹이고,
+ * 겹쳐서 곱해진다. 나뉘어 있는 이유가 §7.4의 요구다: 탭 반응이 기본 루프를 **끊지 않고**
+ * 그 위에 얹혀야 그림이 순간이동하지 않는다. 걸음이 여행과 다른 주기를 갖는 것도 같은
+ * 이유 — 한 번 가로지르는 동안 몇 발짝을 밟든 자유롭다.
+ */
+@utility play-alive-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+/*
+ * 작품 세 겹이 든 덩어리 (§7.2 · §7.3 소품). 여기 걸린 변형이 전부이고, 겹마다 따로
+ * 걸리는 것은 없다 — 소품이 몸통과 따로 튀면 그것은 아이가 칠한 그림이 아니라 앱이
+ * 조립한 캐릭터다. 색 보정도, 선 다듬기도, 자국 정리도 없다: 여기 있는 것은 S4가
+ * 넘긴 자료 그대로다.
+ */
+@utility play-alive-artwork {
+  position: absolute;
+  inset: 0;
+  translate: 0 var(--play-alive-ground);
+  scale: var(--play-alive-scale);
+  transform-origin: center;
+}
+
+/*
+ * 무대 좌우를 오간다 (§7.3 walk · run).
+ *
+ * 가장자리에서 `scaleX(-1)`로 돌아선다. 그 구간만 `steps(1, end)`라 뒤집기는 한 프레임에
+ * 끝나고 — 사이 값으로 넘어가면 그림이 납작하게 눌렸다 펴지는 것으로 보인다 — 나머지
+ * 구간은 등속이다. 0%와 100%가 같은 상태라 이음매가 보이지 않는다 (§7.3 루프 이음매).
+ */
+@keyframes alive-cross {
+  0% {
+    translate: -18% 0;
+    scale: 1 1;
+    animation-timing-function: linear;
+  }
+  46% {
+    translate: 18% 0;
+    scale: 1 1;
+    animation-timing-function: steps(1, end);
+  }
+  50% {
+    translate: 18% 0;
+    scale: -1 1;
+    animation-timing-function: linear;
+  }
+  96% {
+    translate: -18% 0;
+    scale: -1 1;
+    animation-timing-function: steps(1, end);
+  }
+  100% {
+    translate: -18% 0;
+    scale: 1 1;
+  }
+}
+
+/* 좌우로 오가며 위아래로 완만하게 (§7.3 swim). 같은 왕복에 얕은 산 하나. */
+@keyframes alive-cross-swim {
+  0% {
+    translate: -18% 4%;
+    scale: 1 1;
+    animation-timing-function: ease-in-out;
+  }
+  23% {
+    translate: 0 -2%;
+  }
+  46% {
+    translate: 18% 4%;
+    scale: 1 1;
+    animation-timing-function: steps(1, end);
+  }
+  50% {
+    translate: 18% 4%;
+    scale: -1 1;
+    animation-timing-function: ease-in-out;
+  }
+  73% {
+    translate: 0 -2%;
+  }
+  96% {
+    translate: -18% 4%;
+    scale: -1 1;
+    animation-timing-function: steps(1, end);
+  }
+  100% {
+    translate: -18% 4%;
+    scale: 1 1;
+  }
+}
+
+/*
+ * 무대 위쪽에서 완만한 8자 (§7.3 fly). 뒤집지 않는다 — 나는 것은 돌아서는 대신 돌아
+ * 나가고, 기울기 ±5°가 방향을 대신한다.
+ */
+@keyframes alive-cross-fly {
+  0% {
+    translate: -16% -12%;
+    rotate: -4deg;
+  }
+  25% {
+    translate: 0 -18%;
+    rotate: 3deg;
+  }
+  50% {
+    translate: 16% -12%;
+    rotate: 4deg;
+  }
+  75% {
+    translate: 0 -6%;
+    rotate: -3deg;
+  }
+  100% {
+    translate: -16% -12%;
+    rotate: -4deg;
+  }
+}
+
+@utility play-alive-travel-walk {
+  animation: alive-cross var(--play-alive-cross-walk) infinite;
+}
+
+@utility play-alive-travel-run {
+  animation: alive-cross var(--play-alive-cross-run) infinite;
+}
+
+@utility play-alive-travel-swim {
+  animation: alive-cross-swim var(--play-alive-cross-swim) infinite;
+}
+
+@utility play-alive-travel-fly {
+  animation: alive-cross-fly var(--play-alive-cross-fly) ease-in-out infinite;
+}
+
+/* 제자리에서 통통 (§7.3 bounce) — 가는 곳이 없으므로 여행 겹은 서 있다. */
+@utility play-alive-travel-bounce {
+  animation: none;
+}
+
+/*
+ * 걸음 (§7.3 손맛 · 톤앤매너 8장). 세 프레임을 밟는다: `steps(1, end)`가 구간마다
+ * 값을 붙들고 있다가 끝에서 한 번에 넘기므로, 균일한 ease가 아니라 스톱모션의 박자가
+ * 된다. 클레이/종이인형 감각이 여기서 나온다.
+ */
+@keyframes alive-step-walk {
+  0% {
+    translate: 0 0;
+    rotate: -1deg;
+  }
+  33% {
+    translate: 0 -2.5%;
+    rotate: 1.5deg;
+  }
+  66% {
+    translate: 0 -0.8%;
+    rotate: 0deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: -1deg;
+  }
+}
+
+/* 같은 걸음, 진폭 크게, 살짝 앞으로 기운 채 (§7.3 run). 기울기는 부모의 뒤집기를
+   함께 타므로 방향이 바뀌면 기운 쪽도 바뀐다. */
+@keyframes alive-step-run {
+  0% {
+    translate: 0 0;
+    rotate: -5deg;
+  }
+  30% {
+    translate: 0 -6%;
+    rotate: -8deg;
+  }
+  60% {
+    translate: 0 -1.5%;
+    rotate: -4deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: -5deg;
+  }
+}
+
+/* 완만하게 — 네 프레임이라 같은 스텝도 물속처럼 읽힌다 (§7.3 swim, rotate ±3°). */
+@keyframes alive-step-swim {
+  0% {
+    translate: 0 0;
+    rotate: -3deg;
+  }
+  25% {
+    translate: 0 -1.2%;
+    rotate: -1deg;
+  }
+  50% {
+    translate: 0 0;
+    rotate: 3deg;
+  }
+  75% {
+    translate: 0 1.2%;
+    rotate: 1deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: -3deg;
+  }
+}
+
+/* 날갯짓 한 번 (§7.3 fly). 기울기는 여행 겹이 들고 있으므로 여기는 위아래만. */
+@keyframes alive-step-fly {
+  0% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  33% {
+    translate: 0 -2%;
+    scale: 1 1.04;
+  }
+  66% {
+    translate: 0 1%;
+    scale: 1 0.97;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+}
+
+/* 통통 (§7.3 bounce) — 약한 스쿼시/스트레치. 착지에서 눌리고 정점에서 늘어난다. */
+@keyframes alive-step-bounce {
+  0% {
+    translate: 0 0;
+    scale: 1.03 0.94;
+  }
+  20% {
+    translate: 0 -10%;
+    scale: 0.98 1.05;
+  }
+  55% {
+    translate: 0 -2.5%;
+    scale: 1 1;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1.03 0.94;
+  }
+}
+
+@utility play-alive-step-walk {
+  animation: alive-step-walk var(--play-alive-step-walk) steps(1, end) infinite;
+}
+
+@utility play-alive-step-run {
+  animation: alive-step-run var(--play-alive-step-run) steps(1, end) infinite;
+}
+
+@utility play-alive-step-swim {
+  animation: alive-step-swim var(--play-alive-step-swim) steps(1, end) infinite;
+}
+
+@utility play-alive-step-fly {
+  animation: alive-step-fly var(--play-alive-step-fly) steps(1, end) infinite;
+}
+
+@utility play-alive-step-bounce {
+  animation: alive-step-bounce var(--play-alive-step-bounce) steps(1, end) infinite;
+}
+
+/*
+ * 탭 반응 다섯, 프리셋당 하나 (§7.4).
+ *
+ * 전부 transform뿐이다 — 파티클도, 플래시도, 색조 전환도, 화면 흔들림도 없다
+ * (§7.3 금지 표). 기본 루프와 다른 겹에 걸리므로 반응이 끝나면 그림은 루프가 그동안
+ * 데려다 놓은 자리에 그대로 있다: 되돌아가는 순간이동이 없다.
+ */
+@keyframes alive-answer-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 -14%;
+  }
+}
+
+/* 급히 멈췄다가 한 번 크게 튀며 다시 달린다 (§7.4 run). */
+@keyframes alive-answer-halt {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  25% {
+    translate: -3% 0;
+    rotate: 7deg;
+  }
+  60% {
+    translate: 0 -18%;
+    rotate: -5deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+
+@keyframes alive-answer-turn {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes alive-answer-rise {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  45% {
+    translate: 0 -14%;
+  }
+}
+
+@keyframes alive-answer-leap {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  40% {
+    translate: 0 -22%;
+    scale: 1 1.05;
+  }
+}
+
+@utility play-alive-react-walk {
+  animation: alive-answer-hop var(--play-alive-answer) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@utility play-alive-react-run {
+  animation: alive-answer-halt var(--play-alive-answer) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@utility play-alive-react-swim {
+  animation: alive-answer-turn var(--play-alive-answer-turn) ease-in-out;
+}
+
+@utility play-alive-react-fly {
+  animation: alive-answer-rise var(--play-alive-answer) ease-in-out;
+}
+
+@utility play-alive-react-bounce {
+  animation: alive-answer-leap var(--play-alive-answer) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/*
+ * 손그림 무대 (§7.3 무대 배경 · 톤앤매너 8장). 크림 하늘은 종이가 이미 그 색이라
+ * 그대로 두고, 그 위에 삐뚤빼뚤한 선 몇 개만 얹는다. **정지한다** — 움직이는 배경과
+ * 움직이는 그림이 함께 있으면 무엇이 움직이는지 알 수 없다 (§7.3 금지 표).
+ *
+ * 색은 전부 기존 토큰이다 (결정 033). 선의 모양은 자리표시자이고, 손그림의 결과
+ * 굵기·흔들림은 ui 라운드에서 확정한다.
+ */
+@utility play-alive-grass {
+  fill: none;
+  stroke: var(--color-point-olive);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@utility play-alive-water {
+  fill: none;
+  stroke: var(--color-point-blue);
+  stroke-opacity: 0.7;
+  stroke-linecap: round;
+}
+
+@utility play-alive-cloud {
+  fill: var(--color-paper);
+  stroke: var(--color-point-blue);
+  stroke-opacity: 0.45;
+  stroke-linejoin: round;
+}
+
+/*
+ * ③ 스티커 뱃지 — "살아났다!" (§7.1).
+ *
+ * 도장 찍히듯 한 번 나타나 무대 모서리에 남는다. 작품이 아니므로 움직이는 겹 밖에 있고,
+ * 저장되는 그림에도 들어가지 않는다 (§7.1 · PRD 4.7). 스티커답게 살짝 비뚤다.
+ */
+@utility play-alive-badge {
+  position: absolute;
+  inset-block-start: 6%;
+  inset-inline-start: 4%;
+  padding-inline: 0.9rem;
+  padding-block: 0.35rem;
+  rotate: -4deg;
+  background-color: var(--color-mustard);
+  border: var(--stroke-hand) solid var(--color-ink);
+  border-radius: var(--radius-wobbly-pill);
+  box-shadow: var(--shadow-print);
+}
+
+/*
+ * 「또 그리기」 (§7.5). 도구 띠 가운데, 아이 타깃 규격. 옆에 나란한 것이 없다 — 나가는
+ * 문은 하나뿐이고(D-57), 확인 단계도 없다(결정 014).
+ */
+@utility play-alive-again {
+  min-inline-size: calc(var(--play-child-target) * 1.6);
+  min-block-size: var(--play-child-target);
+  padding-inline: 1.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

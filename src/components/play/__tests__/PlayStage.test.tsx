@@ -14,6 +14,22 @@ describe('PlayStage', () => {
     expect(screen.getByTestId('play-tool-strip')).toBeEmptyDOMElement()
   })
 
+  it('has no slot beside the paper until something is given to it (결정 043)', () => {
+    render(<PlayStage />)
+
+    expect(screen.queryByTestId('play-stage-overlay')).not.toBeInTheDocument()
+  })
+
+  it('holds the overlay outside the paper, in the margin beside it (결정 043)', () => {
+    render(<PlayStage overlay={<span data-testid="beside">움직여 봐!</span>}>
+      <TracingGuide art={DINOSAUR_TRACING} />
+    </PlayStage>)
+
+    const beside = screen.getByTestId('beside')
+    expect(screen.getByTestId('play-stage-overlay')).toContainElement(beside)
+    expect(screen.getByTestId('play-stage')).not.toContainElement(beside)
+  })
+
   it('puts its layers inside the stage, not beside it', () => {
     render(
       <PlayStage>

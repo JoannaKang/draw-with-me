@@ -171,6 +171,10 @@ export const ko = {
   'colour.brown.name': '갈색',
   'colour.brown.nameAlt': 'Brown',
 
+  // ── 살아나는 그림 (S5) — play-loop §10.3 ────────────
+  'alive.heading': '살아났다!',
+  'alive.again': '또 그리기',
+
   // ── 마무리 · 오늘의 활동 (S6) — flows §7 · §9.2 ─────
   'session.end.heading': '오늘은 여기까지!',
   'session.end.body': '그린 그림은 잘 넣어 뒀어요',

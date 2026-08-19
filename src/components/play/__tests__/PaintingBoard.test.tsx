@@ -55,6 +55,18 @@ function middleOf(slug: string): StagePoint {
 /** 무대 안, 어느 영역에도 들지 않는 자리 — 종이의 여백 (§6.5). */
 const BARE_PAPER: StagePoint = { x: 80, y: 930 }
 
+/** S3이 남기고 간 종이 한 장 (§8.3 겹 ①·②). */
+const traced: TracedArtwork = {
+  art: DINOSAUR_TRACING,
+  trails: ['M 200 900 L 400 900'],
+  strokes: [
+    { spans: [{ start: 0, end: 0.5 }], complete: false },
+    { spans: [], complete: false },
+    { spans: [], complete: false },
+    { spans: [], complete: false },
+  ],
+}
+
 const at = (point: StagePoint) => ({
   pointerId: 1,
   pointerType: 'pen',
@@ -318,6 +330,49 @@ describe('PaintingBoard — 들린 종이 모서리 (play-loop §6.7 · D-55)', 
     expect(corner()).toHaveClass('play-paper-corner-lifted')
   })
 
+  it('keeps its label out in the margin, off the drawing (결정 043)', () => {
+    const surface = mountBoard()
+
+    touch(surface, middleOf('back'))
+
+    const label = screen.getByText('움직여 봐!')
+    expect(screen.getByTestId('play-stage-overlay')).toContainElement(label)
+    expect(screen.getByTestId('play-stage')).not.toContainElement(label)
+    // 플랩과 한 덩어리다 — 라벨을 톡 쳐도 같은 문이 열린다.
+    expect(screen.getByTestId('paper-corner')).toHaveAccessibleName('움직여 봐!')
+  })
+
+  it('opens the same one door from the label as from the flap', () => {
+    const onComeAlive = vi.fn()
+    const surface = mountBoard(onComeAlive)
+
+    touch(surface, middleOf('back'))
+    fireEvent.click(screen.getByText('움직여 봐!'))
+    fireEvent.click(screen.getByTestId('paper-corner'))
+
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands the painted paper on to S5 — three layers as they stand (§8.3)', () => {
+    const onComeAlive = vi.fn()
+    const surface = mountBoard(onComeAlive, traced)
+
+    fireEvent.click(crayon('green'))
+    touch(surface, middleOf('back'))
+    drag(surface, BARE_PAPER, { x: BARE_PAPER.x + 200, y: BARE_PAPER.y })
+
+    const flap = corner()
+    if (flap === null) throw new Error('corner missing')
+    fireEvent.click(flap)
+
+    expect(onComeAlive).toHaveBeenCalledWith({
+      colouring: DINOSAUR_COLOURING,
+      traced,
+      fills: [{ slug: 'back', colour: 'green' }],
+      marks: [{ d: expect.stringContaining('M 80 930'), colour: 'green' }],
+    })
+  })
+
   it('takes the drawing to the stage on a single tap, however many follow', () => {
     const onComeAlive = vi.fn()
     const surface = mountBoard(onComeAlive)
@@ -356,17 +411,6 @@ describe('PaintingBoard — 들린 종이 모서리 (play-loop §6.7 · D-55)', 
 })
 
 describe('PaintingBoard — S3에서 온 종이 (play-loop §2.2 · §8.3)', () => {
-  const traced: TracedArtwork = {
-    art: DINOSAUR_TRACING,
-    trails: ['M 200 900 L 400 900'],
-    strokes: [
-      { spans: [{ start: 0, end: 0.5 }], complete: false },
-      { spans: [], complete: false },
-      { spans: [], complete: false },
-      { spans: [], complete: false },
-    ],
-  }
-
   it('shows the guide, the filled-in stretches and the child’s own marks', () => {
     mountBoard(() => undefined, traced)
 
