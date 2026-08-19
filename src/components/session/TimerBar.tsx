@@ -108,7 +108,7 @@ function WavingFriend() {
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="hand-wave absolute -top-5 right-0 h-8 w-8 text-ink"
+      className="hand-wave absolute -top-1 right-0 h-8 w-8 text-ink"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
