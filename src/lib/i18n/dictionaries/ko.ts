@@ -22,9 +22,17 @@ export const ko = {
   'session.setup.start': '시작!',
   'session.setup.start.hold': '길게 눌러 시작',
 
+  // ── 타이머 바 (L1) — flows §4 · §9.2 ──────────────
+  'timer.remaining': '남은 시간',
+  'timer.unit.minutes': '분',
+  'timer.nearEnd.notice': '조금만 더 놀 수 있어요',
+  'timer.wrapUp.three': '셋',
+  'timer.wrapUp.two': '둘',
+  'timer.wrapUp.one': '하나',
+  'timer.wrapUp.farewell': '안녕!',
+
   // ── 개발용 임시 화면 (다음 단계에서 실제 화면으로 교체) ──
   'dev.session.running': '세션 진행 중 — 다음 단계에서 놀이 화면이 생겨요',
-  'dev.session.remaining': '남은 시간',
 
   'dev.probe.heading': '펜슬 입력 확인',
   'dev.probe.hint': '이 칸에 애플펜슬이나 손가락으로 그어 보세요.',

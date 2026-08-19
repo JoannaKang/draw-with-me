@@ -1,0 +1,125 @@
+'use client'
+
+import { useSyncExternalStore, type CSSProperties } from 'react'
+
+import { useLocale } from '@/lib/i18n/LocaleProvider'
+import {
+  phaseOf,
+  remainingFraction,
+  remainingMinutes,
+  warmth,
+  wrapUpBeat,
+} from '@/lib/session/sessionClock'
+import { sessionStore } from '@/lib/session/sessionStore'
+import { TICK_MS, useSessionTick } from '@/lib/session/useSessionTick'
+
+/** Percentages carried into inline styles, kept short so the DOM stays legible. */
+const round = (value: number) => value.toFixed(3)
+
+/**
+ * L1 — the crayon timer bar, on screen for the whole session (flows §4).
+ *
+ * The child reads time as a length: the stick is pinned to the left and its
+ * sharpened tip walks back as the session is used up, which is why the pause
+ * handle (step 4) can sit at a fixed spot. Digits belong to the guardian strip
+ * only — a two-year-old is never shown a countdown (flows §4.1).
+ *
+ * Nothing here is a warning: no red flash at the 20% mark, no alert role on the
+ * closing count, no control disabled or removed (PRD 4.2 · CLAUDE.md rule 4).
+ */
+export function TimerBar() {
+  const { t } = useLocale()
+  const session = useSyncExternalStore(
+    sessionStore.subscribe,
+    sessionStore.getSnapshot,
+    sessionStore.getServerSnapshot,
+  )
+
+  // Only a repaint signal — every value below comes from a pure clock reader.
+  const now = useSessionTick()
+
+  const phase = phaseOf(session, now)
+  const beat = wrapUpBeat(session, now)
+  const closing = phase === 'nearEnd' || phase === 'wrapUp'
+
+  const crayonStyle = {
+    width: `${round(remainingFraction(session, now) * 100)}%`,
+    // Matches the tick, so the steps join into one slide (flows §4.1).
+    transitionDuration: `${TICK_MS}ms`,
+    '--crayon-warmth': round(warmth(session, now)),
+  } as CSSProperties
+
+  return (
+    <div className="relative z-20 w-full">
+      <div
+        className="flex items-center gap-4 border-b-2 border-ink bg-anchor px-4 pb-3"
+        style={{ paddingTop: 'calc(0.75rem + var(--safe-top))' }}
+      >
+        <div className="relative h-10 flex-1">
+          <div
+            data-testid="timer-crayon"
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 flex min-w-6 items-stretch transition-[width] ease-linear"
+            style={crayonStyle}
+          >
+            <span className="crayon-ink flex-1 rounded-l-full border-2 border-r-0 border-ink" />
+            <span className="crayon-ink crayon-tip w-6 shrink-0" />
+
+            {closing ? <WavingFriend /> : null}
+          </div>
+
+          {beat ? (
+            <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-3xl text-paper">
+              {t(`timer.wrapUp.${beat}`)}
+            </p>
+          ) : null}
+
+          {phase === 'ended' ? (
+            <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-4xl text-mustard">
+              {t('timer.wrapUp.farewell')}
+            </p>
+          ) : null}
+        </div>
+
+        {/* The only digits on the screen, at the guardian's end of the strip. */}
+        <p className="flex shrink-0 items-baseline gap-2 text-paper">
+          <span className="text-sm">{t('timer.remaining')}</span>
+          <span className="font-display text-2xl tabular-nums">
+            {remainingMinutes(session, now)}
+          </span>
+          <span className="text-sm">{t('timer.unit.minutes')}</span>
+        </p>
+      </div>
+
+      {/* The child's own heads-up, one line, no countdown and no instruction —
+          drawing carries on underneath it (flows §4.3). */}
+      {closing ? (
+        <p className="mt-3 text-center font-display text-xl text-ink">
+          {t('timer.nearEnd.notice')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** A hand-drawn friend leaning over the tip, waving — no words, no urgency. */
+function WavingFriend() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="hand-wave absolute -top-5 right-0 h-8 w-8 text-ink"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="11" cy="12" r="7" fill="var(--color-card)" />
+      <circle cx="8.6" cy="11" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="13.4" cy="11" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M8.8 14.6c1.4 1.2 3 1.2 4.4 0" />
+      <path d="M17.4 8.6 21 5.4" />
+    </svg>
+  )
+}

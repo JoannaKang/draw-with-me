@@ -139,6 +139,50 @@ textarea {
   background-size: calc(100% + 0.25em) 100%;
 }
 
+/*
+ * Crayon timer bar (flows §4 · tone & manner §10.4 · decision 033).
+ *
+ * No new colour: the stick is olive while there is time and vintage red at the
+ * end, and `--crayon-warmth` (0..1, set by the component) mixes between the two
+ * across the whole last fifth. Nothing steps at the boundary — a colour that
+ * jumps would read as a warning, and we do not make warnings.
+ */
+@utility crayon-ink {
+  /* Guarded so an engine without color-mix keeps the calm colour rather than
+     falling back to the warm one it would otherwise be handed. */
+  background-color: var(--color-point-olive);
+
+  @supports (background-color: color-mix(in oklab, red 50%, blue)) {
+    background-color: color-mix(
+      in oklab,
+      var(--color-point-red) calc(var(--crayon-warmth, 0) * 100%),
+      var(--color-point-olive)
+    );
+  }
+}
+
+/* The sharpened end, kept as its own fixed-width element so the wedge holds
+   its angle while the stick shortens. */
+@utility crayon-tip {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+@keyframes hand-wave {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+/* The friend who leans over the crayon tip for the last minute (flows §4.3). */
+@utility hand-wave {
+  transform-origin: bottom center;
+  animation: hand-wave 1.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

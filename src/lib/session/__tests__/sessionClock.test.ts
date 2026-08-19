@@ -7,9 +7,12 @@ import {
   pause,
   phaseOf,
   remainingFraction,
+  remainingMinutes,
   remainingMs,
   resume,
   start,
+  warmth,
+  wrapUpBeat,
 } from '../sessionClock'
 
 const SECOND = 1_000
@@ -87,6 +90,69 @@ describe('isWarmPhase', () => {
 
   it('is off during preview', () => {
     expect(isWarmPhase(createSession(5 * MINUTE), T0)).toBe(false)
+  })
+})
+
+describe('warmth', () => {
+  // Decision 033: the crayon crosses from olive to vintage red across the whole
+  // last 20%, so no single tick is the moment the colour changes.
+  it('stays cold until the last 20% and then climbs to 1', () => {
+    const session = started()
+    const at = (remaining: number) => T0 + 15 * MINUTE - remaining
+
+    expect(warmth(session, at(15 * MINUTE))).toBe(0)
+    expect(warmth(session, at(4.5 * MINUTE))).toBe(0) // fraction 0.3
+    expect(warmth(session, at(3 * MINUTE))).toBe(0) // fraction 0.2 — the edge
+    expect(warmth(session, at(1.5 * MINUTE))).toBeCloseTo(0.5, 10) // fraction 0.1
+    expect(warmth(session, at(0))).toBe(1)
+  })
+
+  it('never leaves 0..1, even past the end', () => {
+    const session = started()
+
+    expect(warmth(session, T0 + 30 * MINUTE)).toBe(1)
+    expect(warmth(createSession(5 * MINUTE), T0)).toBe(0)
+  })
+})
+
+describe('remainingMinutes', () => {
+  // Rounding up: at 14:59 a guardian who has just started should not be told
+  // "14 minutes" — the figure is generous, never short (flows §4.1).
+  it('rounds up so a part-minute still counts', () => {
+    const session = started()
+
+    expect(remainingMinutes(session, T0)).toBe(15)
+    expect(remainingMinutes(session, T0 + SECOND)).toBe(15)
+    expect(remainingMinutes(session, T0 + 30 * SECOND)).toBe(15)
+    expect(remainingMinutes(session, T0 + MINUTE)).toBe(14)
+    expect(remainingMinutes(session, T0 + 7.5 * MINUTE)).toBe(8)
+    expect(remainingMinutes(session, T0 + 15 * MINUTE)).toBe(0)
+    expect(remainingMinutes(session, T0 + 20 * MINUTE)).toBe(0)
+  })
+})
+
+describe('wrapUpBeat', () => {
+  // The last ten seconds split into three equal beats (flows §4.3).
+  it('counts three, two, one across the last ten seconds', () => {
+    const session = started()
+    const at = (remaining: number) => T0 + 15 * MINUTE - remaining
+
+    expect(wrapUpBeat(session, at(11 * SECOND))).toBeNull()
+    expect(wrapUpBeat(session, at(10 * SECOND))).toBe('three')
+    expect(wrapUpBeat(session, at(7 * SECOND))).toBe('three')
+    expect(wrapUpBeat(session, at(6 * SECOND))).toBe('two')
+    expect(wrapUpBeat(session, at(4 * SECOND))).toBe('two')
+    expect(wrapUpBeat(session, at(3 * SECOND))).toBe('one')
+    expect(wrapUpBeat(session, at(1))).toBe('one')
+  })
+
+  it('goes quiet outside the wrap-up window', () => {
+    const session = started()
+
+    expect(wrapUpBeat(session, T0)).toBeNull()
+    expect(wrapUpBeat(session, T0 + 15 * MINUTE)).toBeNull()
+    expect(wrapUpBeat(createSession(15 * MINUTE), T0)).toBeNull()
+    expect(wrapUpBeat(pause(started(), T0 + 15 * MINUTE - 5 * SECOND), T0 + MINUTE)).toBeNull()
   })
 })
 
