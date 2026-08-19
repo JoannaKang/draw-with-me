@@ -10,6 +10,7 @@ import type { TracedArtwork } from './TracingSurface'
 import { SubjectBoards } from '@/components/subjects/SubjectBoards'
 import { colouringArtFor, tracingArtFor } from '@/lib/subjects/artRegistry'
 import { THEMES, type MotionPreset, type ThemeSlug } from '@/lib/subjects/themes'
+import { VARIATIONS } from '@/lib/subjects/variations'
 import type { TracingArt } from '@/lib/subjects/tracing'
 
 /**
@@ -98,9 +99,15 @@ export function nextStage(stage: PlayStage, event: PlayEvent): PlayStage {
   }
 }
 
-/** 이 그림이 살아나는 방식 (계약 10항 · `MOTION_PRESETS`). */
-function motionOf(theme: ThemeSlug): MotionPreset {
-  return THEMES.find((one) => one.slug === theme)?.motion ?? 'bounce'
+/**
+ * 이 그림이 살아나는 방식 (계약 10항 · `MOTION_PRESETS`).
+ *
+ * 변주가 프리셋을 자체 지정한다 (결정 025 / D-30 — 수영하는 공룡은 `swim`).
+ * `plain`이거나 목록에 없으면 테마 기본 동작이다.
+ */
+function motionOf(theme: ThemeSlug, variationKey: string): MotionPreset {
+  const variation = VARIATIONS[theme].find((one) => one.slug === variationKey)
+  return variation?.motion ?? THEMES.find((one) => one.slug === theme)?.motion ?? 'bounce'
 }
 
 /**
@@ -169,7 +176,7 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
       ) : (
         <AliveBoard
           painted={stage.painted}
-          motion={motionOf(stage.theme)}
+          motion={motionOf(stage.theme, stage.variationKey)}
           onDrawAgain={() => send({ kind: 'drawAgain' })}
         />
       )}

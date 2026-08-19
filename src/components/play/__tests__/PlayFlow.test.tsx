@@ -205,6 +205,19 @@ describe('PlayFlow — 자산은 언제나 registry를 거친다', () => {
     // 물고기는 헤엄친다 — 무대 배경이 그 판단을 그대로 보여준다 (§7.3).
     expect(screen.getByTestId('alive-backdrop')).toHaveAttribute('data-backdrop', 'water')
   })
+
+  it('변주는 동작을 자체 지정한다 — 수영하는 공룡은 헤엄친다 (결정 025 / D-30)', () => {
+    mountFlow()
+    confirm('dinosaur', 'swim')
+    tick(MAKING_MS)
+
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    paintOne('dinosaur')
+    fireEvent.click(screen.getByTestId('paper-corner'))
+
+    // 테마 기본(run)이 아니라 변주의 swim이 무대를 정한다.
+    expect(screen.getByTestId('alive-backdrop')).toHaveAttribute('data-backdrop', 'water')
+  })
 })
 
 describe('PlayFlow — 일시정지 (§8.2 / D-60)', () => {
