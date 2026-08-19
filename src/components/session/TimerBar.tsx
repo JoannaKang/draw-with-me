@@ -27,6 +27,9 @@ const round = (value: number) => value.toFixed(3)
  *
  * Nothing here is a warning: no red flash at the 20% mark, no alert role on the
  * closing count, no control disabled or removed (PRD 4.2 · CLAUDE.md rule 4).
+ *
+ * The bar says no goodbye of its own — at zero the whole layer leaves the
+ * screen and S6 speaks (screen-map §0.3 · flows §7.1).
  */
 export function TimerBar() {
   const { t } = useLocale()
@@ -96,12 +99,6 @@ export function TimerBar() {
           {beat ? (
             <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-3xl text-paper">
               {t(`timer.wrapUp.${beat}`)}
-            </p>
-          ) : null}
-
-          {phase === 'ended' ? (
-            <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-4xl text-mustard">
-              {t('timer.wrapUp.farewell')}
             </p>
           ) : null}
         </div>

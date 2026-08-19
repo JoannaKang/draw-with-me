@@ -28,7 +28,6 @@ export const enGB: Messages = {
   'timer.wrapUp.three': 'Three',
   'timer.wrapUp.two': 'Two',
   'timer.wrapUp.one': 'One',
-  'timer.wrapUp.farewell': 'Bye!',
 
   // ── Pause · resume (L2) — flows §5 · §9.2 ─────────
   'timer.pause.hold': 'Press and hold for a break',
@@ -146,6 +145,16 @@ export const enGB: Messages = {
   'variation.flower.watering.nameAlt': '물 주는 꽃',
   'variation.flower.butterfly.name': 'Flower with a butterfly',
   'variation.flower.butterfly.nameAlt': '나비가 앉은 꽃',
+
+  // ── Goodbye · today's activity (S6) — flows §7 · §9.3 ──
+  'session.end.heading': "That's all for today!",
+  'session.end.body': 'Your drawings are safely put away',
+  'summary.heading': "Today's drawing",
+  'summary.duration': 'Time together',
+  'summary.paused': 'Little breaks',
+  'summary.unit.minutes': 'min',
+  'summary.unit.times': 'times',
+  'summary.again': 'Choose a new time',
 
   // ── Temporary development screens ─────────────────
   'dev.picked.pending': 'The drawing screen arrives in the next step',
