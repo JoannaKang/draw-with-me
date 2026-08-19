@@ -63,6 +63,20 @@ describe('useSessionTick', () => {
     expect(result.current).toBe(T0 + 10 * SECOND + TICK_MS)
   })
 
+  it('catches up the moment it resumes, without waiting for a tick', () => {
+    // Otherwise the first frame after resume still reads the paused `now` while
+    // the store has already credited the pause back, and the crayon grows for a
+    // quarter second before snapping to its real length.
+    sessionStore.startSession(T0)
+    const { result } = renderHook(() => useSessionTick())
+    act(() => sessionStore.pauseSession(T0))
+
+    advance(10 * SECOND)
+    act(() => sessionStore.resumeSession(Date.now()))
+
+    expect(result.current).toBe(T0 + 10 * SECOND)
+  })
+
   it('does not tick before the session starts', () => {
     const { result } = renderHook(() => useSessionTick())
 

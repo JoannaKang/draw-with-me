@@ -30,6 +30,12 @@ export const enGB: Messages = {
   'timer.wrapUp.one': 'One',
   'timer.wrapUp.farewell': 'Bye!',
 
+  // ── Pause · resume (L2) — flows §5 · §9.2 ─────────
+  'timer.pause.hold': 'Press and hold for a break',
+  'timer.resume.hold': 'Press and hold to play again',
+  'timer.paused.heading': 'Taking a break',
+  'timer.paused.body': 'You can carry on playing when a grown-up starts it again',
+
   // ── Temporary development screens ─────────────────
   'dev.session.running': 'Session running — the play screen arrives in the next step',
 

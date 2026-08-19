@@ -99,3 +99,44 @@ describe('Home', () => {
     expect(screen.getByText('5')).toBeInTheDocument()
   })
 })
+
+describe('Home while paused', () => {
+  function holdHandle(name: string) {
+    fireEvent.pointerDown(screen.getByRole('button', { name }))
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS)
+    })
+  }
+
+  it('lays the paper cover over the child’s area, and lifts it on resume', () => {
+    renderHome()
+    holdStart()
+
+    expect(screen.queryByTestId('pause-cover')).toBeNull()
+
+    holdHandle('길게 눌러 잠깐 멈추기')
+
+    expect(screen.getByTestId('pause-cover')).toBeInTheDocument()
+    expect(screen.getByText('잠깐 쉬는 중')).toBeInTheDocument()
+
+    holdHandle('길게 눌러 다시 놀기')
+
+    expect(screen.queryByTestId('pause-cover')).toBeNull()
+    expect(screen.queryByText('잠깐 쉬는 중')).toBeNull()
+  })
+
+  it('keeps the guardian strip working underneath — the crayon and the toggle', () => {
+    renderHome()
+    holdStart()
+    holdHandle('길게 눌러 잠깐 멈추기')
+
+    // flows §5.2: the cover takes the child's area only.
+    expect(screen.getByTestId('timer-crayon')).toBeInTheDocument()
+    expect(screen.getByText('남은 시간')).toBeInTheDocument()
+
+    // A pause is exactly when a guardian reaches for these (flows §5.2).
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+
+    expect(screen.getByText('Taking a break')).toBeInTheDocument()
+  })
+})

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { LanguageToggle } from '@/components/LanguageToggle'
+import { PauseCover } from '@/components/session/PauseCover'
 import { SessionRunningDev } from '@/components/session/SessionRunningDev'
 import { SessionSetup } from '@/components/session/SessionSetup'
 import { TimerBar } from '@/components/session/TimerBar'
@@ -21,6 +22,8 @@ export default function Home() {
    * (flows §5.5), which the stored state answers on its own.
    */
   const inPreview = session.startedAt === null
+  /* Same reasoning: `paused` is a stored fact, not something the clock derives. */
+  const isPaused = session.pausedAt !== null
 
   return (
     <>
@@ -40,7 +43,16 @@ export default function Home() {
           <LanguageToggle />
         </header>
 
-        {inPreview ? <SessionSetup /> : <SessionRunningDev />}
+        {inPreview ? (
+          <SessionSetup />
+        ) : (
+          /* The child's area, and the sheet that covers it during a pause. The
+             guardian strip above is outside this box and stays reachable. */
+          <div className="relative">
+            <SessionRunningDev />
+            {isPaused ? <PauseCover /> : null}
+          </div>
+        )}
       </main>
     </>
   )

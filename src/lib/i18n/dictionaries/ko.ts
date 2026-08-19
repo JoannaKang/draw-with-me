@@ -31,6 +31,12 @@ export const ko = {
   'timer.wrapUp.one': '하나',
   'timer.wrapUp.farewell': '안녕!',
 
+  // ── 일시정지 · 재개 (L2) — flows §5 · §9.2 ─────────
+  'timer.pause.hold': '길게 눌러 잠깐 멈추기',
+  'timer.resume.hold': '길게 눌러 다시 놀기',
+  'timer.paused.heading': '잠깐 쉬는 중',
+  'timer.paused.body': '어른이 다시 시작해 주면 이어서 놀 수 있어요',
+
   // ── 개발용 임시 화면 (다음 단계에서 실제 화면으로 교체) ──
   'dev.session.running': '세션 진행 중 — 다음 단계에서 놀이 화면이 생겨요',
 
