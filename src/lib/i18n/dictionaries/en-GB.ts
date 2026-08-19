@@ -21,9 +21,17 @@ export const enGB: Messages = {
   'session.setup.start': 'Start!',
   'session.setup.start.hold': 'Press and hold to start',
 
+  // ── Timer bar (L1) — flows §4 · §9.3 ──────────────
+  'timer.remaining': 'Time left',
+  'timer.unit.minutes': 'min',
+  'timer.nearEnd.notice': 'A little more time to play',
+  'timer.wrapUp.three': 'Three',
+  'timer.wrapUp.two': 'Two',
+  'timer.wrapUp.one': 'One',
+  'timer.wrapUp.farewell': 'Bye!',
+
   // ── Temporary development screens ─────────────────
   'dev.session.running': 'Session running — the play screen arrives in the next step',
-  'dev.session.remaining': 'Time left',
 
   'dev.probe.heading': 'Pencil input check',
   'dev.probe.hint': 'Draw in this box with an Apple Pencil or a finger.',

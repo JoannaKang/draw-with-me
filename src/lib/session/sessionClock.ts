@@ -10,6 +10,8 @@
  * (PRD 4.2 · CLAUDE.md rule 4) applies to the code layer too.
  */
 
+import { MS_PER_MINUTE } from './durations'
+
 export type SessionPhase =
   | 'preview'
   | 'running'
@@ -33,6 +35,12 @@ export type SessionState = {
 
 const NEAR_END_MS = 60_000
 const WRAP_UP_MS = 10_000
+/** The share of the session over which the crayon drifts warm (flows §4.2). */
+const WARM_FRACTION = 0.2
+
+/** The three beats of the closing count share the wrap-up window evenly. */
+export type WrapUpBeat = 'three' | 'two' | 'one'
+const BEATS: readonly WrapUpBeat[] = ['one', 'two', 'three']
 
 export function createSession(durationMs: number): SessionState {
   return {
@@ -66,7 +74,45 @@ export function remainingFraction(state: SessionState, now: number): number {
 /** The last 20%, where the crayon drifts warm (flows §4.2). */
 export function isWarmPhase(state: SessionState, now: number): boolean {
   if (state.startedAt === null) return false
-  return remainingFraction(state, now) <= 0.2
+  return remainingFraction(state, now) <= WARM_FRACTION
+}
+
+/**
+ * 0..1 along the olive → vintage red crossing (decision 033).
+ *
+ * Continuous by construction: 0 for the first 80% of the session, then climbing
+ * to 1 at the very end. Nothing steps at the 20% mark, because a colour that
+ * jumps reads as a warning and we do not make warnings (PRD 4.2).
+ */
+export function warmth(state: SessionState, now: number): number {
+  const overshoot = WARM_FRACTION - remainingFraction(state, now)
+  if (overshoot <= 0) return 0
+  return Math.min(1, overshoot / WARM_FRACTION)
+}
+
+/**
+ * Whole minutes left for the guardian strip, rounded up (flows §4.1).
+ *
+ * Up, not down: at 14 minutes 59 seconds a guardian who has only just started
+ * should not read "14" and feel a minute was taken. Only a spent session says 0.
+ */
+export function remainingMinutes(state: SessionState, now: number): number {
+  return Math.ceil(remainingMs(state, now) / MS_PER_MINUTE)
+}
+
+/**
+ * Which of "three · two · one" the last ten seconds is on, or null outside it.
+ *
+ * The window splits into three equal beats, so at whole seconds the count reads
+ * 10..7 three, 6..4 two, 3..1 one. A paused session counts nothing — its crayon
+ * is standing still, so the beats stand still with it.
+ */
+export function wrapUpBeat(state: SessionState, now: number): WrapUpBeat | null {
+  if (phaseOf(state, now) !== 'wrapUp') return null
+
+  const beatMs = WRAP_UP_MS / BEATS.length
+  const index = Math.min(BEATS.length - 1, Math.ceil(remainingMs(state, now) / beatMs) - 1)
+  return BEATS[index]
 }
 
 export function phaseOf(state: SessionState, now: number): SessionPhase {

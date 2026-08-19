@@ -58,20 +58,36 @@ describe('Home', () => {
     expect(
       screen.getByText('세션 진행 중 — 다음 단계에서 놀이 화면이 생겨요'),
     ).toBeInTheDocument()
+  })
+
+  it('keeps no timer bar on screen before the session starts', () => {
+    renderHome()
+
+    expect(screen.queryByText('남은 시간')).toBeNull()
+    expect(screen.queryByTestId('timer-crayon')).toBeNull()
+  })
+
+  it('raises the crayon timer bar the moment the session starts', () => {
+    renderHome()
+
+    holdStart()
+
+    expect(screen.getByTestId('timer-crayon')).toBeInTheDocument()
     expect(screen.getByText('남은 시간')).toBeInTheDocument()
+    expect(screen.getByText('15')).toBeInTheDocument()
   })
 
   it('shows the remaining minutes falling as the wall clock moves', () => {
     renderHome()
 
     holdStart()
-    expect(screen.getByText('15분')).toBeInTheDocument()
+    expect(screen.getByText('15')).toBeInTheDocument()
 
     act(() => {
       vi.advanceTimersByTime(60_000)
     })
 
-    expect(screen.getByText('14분')).toBeInTheDocument()
+    expect(screen.getByText('14')).toBeInTheDocument()
   })
 
   it('runs the length the guardian agreed to, not the default', () => {
@@ -80,6 +96,6 @@ describe('Home', () => {
     fireEvent.click(screen.getByRole('button', { name: /^5분/ }))
     holdStart()
 
-    expect(screen.getByText('5분')).toBeInTheDocument()
+    expect(screen.getByText('5')).toBeInTheDocument()
   })
 })
