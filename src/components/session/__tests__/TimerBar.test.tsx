@@ -1,9 +1,11 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TimerBar } from '../TimerBar'
+import { HOLD_MS } from '@/components/HoldButton'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
+import { phaseOf } from '@/lib/session/sessionClock'
 import { sessionStore } from '@/lib/session/sessionStore'
 
 const SECOND = 1_000
@@ -43,6 +45,19 @@ function advance(ms: number) {
 
 function crayon() {
   return screen.getByTestId('timer-crayon')
+}
+
+const PAUSE_LABEL = '길게 눌러 잠깐 멈추기'
+const RESUME_LABEL = '길게 눌러 다시 놀기'
+
+/** Runs a hold on the handle all the way through, the way a guardian would. */
+function holdHandle(name: string) {
+  fireEvent.pointerDown(screen.getByRole('button', { name }))
+  advance(HOLD_MS)
+}
+
+function phase() {
+  return phaseOf(sessionStore.getSnapshot(), Date.now())
 }
 
 describe('TimerBar crayon', () => {
@@ -142,5 +157,79 @@ describe('TimerBar closing notice', () => {
     advance(4 * MINUTE + 55 * SECOND)
 
     expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+})
+
+describe('TimerBar pause handle', () => {
+  it('carries its standing label from the first frame', () => {
+    renderRunning(15)
+
+    // flows §3: the instruction is beside the target from the start, so it can
+    // never read as feedback about a hold that was missed.
+    expect(screen.getByRole('button', { name: PAUSE_LABEL })).toBeInTheDocument()
+    expect(screen.getByText(PAUSE_LABEL)).toBeInTheDocument()
+  })
+
+  it('stops the clock on a full hold, then offers to pick it back up', () => {
+    renderRunning(15)
+
+    holdHandle(PAUSE_LABEL)
+
+    expect(phase()).toBe('paused')
+    expect(screen.getByRole('button', { name: RESUME_LABEL })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: PAUSE_LABEL })).toBeNull()
+  })
+
+  it('gives back every second the session stood still', () => {
+    renderRunning(15)
+    advance(1 * MINUTE)
+
+    holdHandle(PAUSE_LABEL)
+    advance(3 * MINUTE)
+    expect(screen.getByText('14')).toBeInTheDocument()
+
+    holdHandle(RESUME_LABEL)
+
+    expect(phase()).toBe('running')
+    expect(sessionStore.getSnapshot().pausedTotalMs).toBe(3 * MINUTE + HOLD_MS)
+    // The minute that had gone is still gone; the pause cost nothing.
+    expect(screen.getByText('14')).toBeInTheDocument()
+  })
+
+  it('leaves the crayon exactly where it stopped', () => {
+    renderRunning(10)
+    advance(5 * MINUTE)
+
+    holdHandle(PAUSE_LABEL)
+    const stopped = crayon().style.width
+
+    advance(3 * MINUTE)
+
+    expect(crayon().style.width).toBe(stopped)
+  })
+
+  it('lets the closing line stand down while paused, and back up on resume', () => {
+    renderRunning(5)
+    advance(4 * MINUTE + 10 * SECOND)
+    expect(screen.getByText('조금만 더 놀 수 있어요')).toBeInTheDocument()
+
+    holdHandle(PAUSE_LABEL)
+    // Derived from the phase, not replayed: a paused session says nothing about
+    // the last minute, and saying it again on resume is the same state, not a
+    // second signal (flows §5.3).
+    expect(screen.queryByText('조금만 더 놀 수 있어요')).toBeNull()
+
+    holdHandle(RESUME_LABEL)
+
+    expect(screen.getByText('조금만 더 놀 수 있어요')).toBeInTheDocument()
+  })
+
+  it('is gone once the session is spent — there is nothing left to stop', () => {
+    renderRunning(5)
+
+    advance(5 * MINUTE)
+
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByText(PAUSE_LABEL)).toBeNull()
   })
 })

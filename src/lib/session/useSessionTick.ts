@@ -36,6 +36,21 @@ export function useSessionTick(intervalMs: number = TICK_MS): number {
   const phase = phaseOf(session, now)
   const running = phase !== 'preview' && phase !== 'paused' && phase !== 'ended'
 
+  /*
+   * A change in the session's stored facts is itself a moment worth reading the
+   * clock at, and the interval cannot report it: on resume the store has
+   * already credited the whole pause back, so a `now` left over from the pause
+   * would draw the crayon a whole pause longer until the next tick corrected
+   * it. Subscribing is the honest fix — the wall clock is the external system,
+   * and this is its callback.
+   */
+  useEffect(() => {
+    const unsubscribe = sessionStore.subscribe(() => setNow(Date.now()))
+    return () => {
+      unsubscribe()
+    }
+  }, [])
+
   useEffect(() => {
     if (!running) return
 

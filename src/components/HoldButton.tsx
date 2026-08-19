@@ -19,16 +19,27 @@ type HoldButtonProps = {
    * first frame, so it can never read as feedback about a hold that was missed.
    */
   hint?: string
+  /**
+   * Accessible name, for targets whose face is a drawing rather than a word
+   * (the pause handle). Buttons that read as their own label leave this unset.
+   */
+  label?: string
   holdMs?: number
   className?: string
+  /** Replaces the stacked layout — the timer strip wants the hint alongside. */
+  wrapperClassName?: string
+  hintClassName?: string
   children: ReactNode
 }
 
 export function HoldButton({
   onComplete,
   hint,
+  label,
   holdMs = HOLD_MS,
   className,
+  wrapperClassName = 'flex flex-col items-center gap-2',
+  hintClassName = 'text-sm text-ink-soft',
   children,
 }: HoldButtonProps) {
   const [holding, setHolding] = useState(false)
@@ -63,9 +74,10 @@ export function HoldButton({
   }, [clear])
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className={wrapperClassName}>
       <button
         type="button"
+        aria-label={label}
         onPointerDown={begin}
         onPointerUp={cancel}
         onPointerCancel={cancel}
@@ -86,7 +98,7 @@ export function HoldButton({
         <span className="relative">{children}</span>
       </button>
 
-      {hint ? <span className="text-sm text-ink-soft">{hint}</span> : null}
+      {hint ? <span className={hintClassName}>{hint}</span> : null}
     </div>
   )
 }

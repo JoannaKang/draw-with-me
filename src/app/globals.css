@@ -167,6 +167,28 @@ textarea {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
+/*
+ * The paused crayon (flows §5.2): it keeps its place, its length and its
+ * colour, and only breathes — the difference between "stopped" and "frozen".
+ * Deliberately below the threshold of a blink, so it reads as alive rather
+ * than as something asking to be pressed.
+ */
+@keyframes crayon-breath {
+  0%,
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleY(0.94);
+    opacity: 0.86;
+  }
+}
+
+@utility crayon-breath {
+  animation: crayon-breath 3.4s ease-in-out infinite;
+}
+
 @keyframes hand-wave {
   0%,
   100% {

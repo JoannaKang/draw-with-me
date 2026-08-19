@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore, type CSSProperties } from 'react'
 
+import { HoldButton } from '@/components/HoldButton'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import {
   phaseOf,
@@ -41,6 +42,9 @@ export function TimerBar() {
   const phase = phaseOf(session, now)
   const beat = wrapUpBeat(session, now)
   const closing = phase === 'nearEnd' || phase === 'wrapUp'
+  const paused = phase === 'paused'
+  /* The same handle, so the same words describe it and label it (flows §5.3). */
+  const handleLabel = t(paused ? 'timer.resume.hold' : 'timer.pause.hold')
 
   const crayonStyle = {
     width: `${round(remainingFraction(session, now) * 100)}%`,
@@ -55,11 +59,32 @@ export function TimerBar() {
         className="flex items-center gap-4 border-b-2 border-ink bg-anchor px-4 pb-3"
         style={{ paddingTop: 'calc(0.75rem + var(--safe-top))' }}
       >
+        {/* L2 — the pause handle, at the crayon's blunt end. Fixed there so it
+            never moves as the stick shortens (flows §5.1). */}
+        {phase === 'ended' ? null : (
+          <HoldButton
+            onComplete={
+              paused
+                ? () => sessionStore.resumeSession()
+                : () => sessionStore.pauseSession()
+            }
+            label={handleLabel}
+            hint={handleLabel}
+            className="grid h-10 w-10 shrink-0 place-items-center bg-paper text-ink"
+            wrapperClassName="flex shrink-0 items-center gap-2"
+            hintClassName="text-sm whitespace-nowrap text-paper"
+          >
+            <PauseHand />
+          </HoldButton>
+        )}
+
         <div className="relative h-10 flex-1">
           <div
             data-testid="timer-crayon"
             aria-hidden="true"
-            className="absolute inset-y-0 left-0 flex min-w-6 items-stretch transition-[width] ease-linear"
+            className={`absolute inset-y-0 left-0 flex min-w-6 items-stretch transition-[width] ease-linear ${
+              paused ? 'crayon-breath' : ''
+            }`}
             style={crayonStyle}
           >
             <span className="crayon-ink flex-1 rounded-l-full border-2 border-r-0 border-ink" />
@@ -99,6 +124,31 @@ export function TimerBar() {
         </p>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * The hand that holds the crayon still (flows §5.1). Drawn, not iconographic:
+ * an open palm the guardian recognises without reading, at a quarter of a
+ * child's target so a resting palm cannot find it (decision 011).
+ */
+function PauseHand() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9.4 11V5.6a1.3 1.3 0 0 1 2.6 0V11" />
+      <path d="M12 10.6V4.9a1.3 1.3 0 0 1 2.6 0V11" />
+      <path d="M14.6 11.2V6.4a1.3 1.3 0 0 1 2.6 0v6.4" />
+      <path d="M9.4 11.4V9.2a1.3 1.3 0 0 0-2.6 0v5.2l-1.5-1.6a1.3 1.3 0 0 0-1.9 1.8l3.6 4.3c.9 1 2 1.6 3.3 1.6h2.5a5 5 0 0 0 4.4-4.9" />
+    </svg>
   )
 }
 
