@@ -49,15 +49,15 @@ describe('Home', () => {
     expect(screen.getByRole('button', { name: '한국어' })).toBeInTheDocument()
   })
 
-  it('hands the screen over once the start hold completes', () => {
+  it('hands the screen over to the child once the start hold completes', () => {
     renderHome()
 
     holdStart()
 
+    // S0 asked the grown-up; S1 asks the child (flows §6.1).
     expect(screen.queryByText('얼마나 놀까요?')).toBeNull()
-    expect(
-      screen.getByText('세션 진행 중 — 다음 단계에서 놀이 화면이 생겨요'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('뭐 그리고 싶어?')).toBeInTheDocument()
+    expect(screen.getByTestId('theme-card-dinosaur')).toBeInTheDocument()
   })
 
   it('keeps no timer bar on screen before the session starts', () => {
@@ -118,6 +118,9 @@ describe('Home while paused', () => {
 
     expect(screen.getByTestId('pause-cover')).toBeInTheDocument()
     expect(screen.getByText('잠깐 쉬는 중')).toBeInTheDocument()
+    // flows §6.13 `covered`: the boards and the mode toggle go under the sheet
+    // together — the cover absorbs the taps by being there.
+    expect(screen.getByTestId('subject-boards')).toBeInTheDocument()
 
     holdHandle('길게 눌러 다시 놀기')
 
