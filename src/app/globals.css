@@ -43,6 +43,40 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+
+  /*
+   * The artwork stage (play-loop §2.2 · decision 038 / D-43).
+   *
+   * S2's reveal, S3's guide, S4's colouring and S5's animation all happen in
+   * one box of one size at one place, because a line that changes size between
+   * screens stops being the line the child drew (PRD 4.7).
+   *
+   * The vertical budget, measured on the target device — iPad (gen 7)
+   * landscape, 1080 × 810 CSS px, 264 ppi at 2×, i.e. 5.197 CSS px per mm:
+   *
+   *    810  viewport height
+   *   −  66  guardian strip — TimerBar: 12 top + 40 crayon + 12 bottom + 2 rule
+   *   −  20  neutral band, so nothing tappable borders the drawing area
+   *   − 200  tool strip, held at S4's height on S2 and S3 too, so the stage is
+   *          never squeezed by the palette arriving. 200 = a crayon's long side
+   *          (a child target: 20% of the 810px short side = 162px) + the tin
+   *          lip + the single line that names the colour in hand (§6.1).
+   *   = 524  stage height. 524 × 1.4 = 734 wide, inside the 1032px left by the
+   *          gutters, and 524 / 810 = 65% of the screen's short side — clear of
+   *          the 55% floor D-43 sets.
+   *
+   * 7:5 is the sheet-of-paper ratio (A-series is 1.414) rounded to a number a
+   * hand can divide, and the ~173px it leaves either side is not waste: that is
+   * where S4's lifted paper corner and its label sit (§6.1). If the budget ever
+   * gets tight, D-43 says the tool strip gives way, never the stage.
+   *
+   * Drawing coordinates for the same stage live in src/lib/subjects/tracing.ts
+   * (1400 × 1000 viewBox, guide width 100 = 52.4px = 10.1mm on screen).
+   */
+  --play-stage-ratio: 1.4;
+  --play-band-height: 1.25rem;
+  --play-tools-height: 12.5rem;
+  --play-stage-gutter: 1.5rem;
 }
 
 html {
@@ -248,6 +282,72 @@ textarea {
 
 @utility sparkle-pop {
   animation: sparkle-pop 520ms ease-out;
+}
+
+/* --- Play stage skeleton (play-loop §2.2) ------------------------------- */
+
+/* The strip of quiet between the guardian's row and the child's paper. */
+@utility play-neutral-band {
+  block-size: var(--play-band-height);
+}
+
+/*
+ * The row the stage is centred in. A size container so the paper can be the
+ * larger of "as wide as there is room" and "as tall as there is room" in one
+ * expression — the stage keeps its ratio whichever way the space runs out,
+ * instead of letterboxing when the viewport is short.
+ */
+@utility play-stage-fit {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding-inline: var(--play-stage-gutter);
+}
+
+/* The sheet itself: a card of paper stock, lifted off the page the same way
+   every other card in the app is (§6 — offset solid shadow, never blur). */
+@utility play-stage-paper {
+  position: relative;
+  inline-size: min(100cqi, calc(100cqb * var(--play-stage-ratio)));
+  aspect-ratio: var(--play-stage-ratio);
+  overflow: hidden;
+  background-color: var(--color-card);
+  border: var(--stroke-hand) solid var(--color-ink);
+  border-radius: var(--radius-wobbly-soft);
+  box-shadow: var(--shadow-print);
+}
+
+/* Empty on S3, full of crayons on S4, and exactly this tall on both (§2.2). */
+@utility play-tool-strip {
+  block-size: var(--play-tools-height);
+}
+
+/*
+ * The tracing guide (play-loop §4): a soft band of the guide width W with a
+ * dashed spine down its middle. Both are deliberately quiet — the child's own
+ * crayon is going on top of this, and a guide that holds its own against that
+ * line turns the child's mark into the faint one (PRD 4.7). Stroke widths are
+ * geometry and come from the asset; only the colour and the dash live here.
+ *
+ * No new colour (decision 033): olive is already the app's "draw here" green,
+ * and the spine is ink at well under half opacity.
+ */
+@utility play-guide-band {
+  fill: none;
+  stroke: var(--color-point-olive);
+  stroke-opacity: 0.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@utility play-guide-spine {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-opacity: 0.3;
+  stroke-linecap: round;
+  stroke-dasharray: 26 34;
 }
 
 @media (prefers-reduced-motion: reduce) {
