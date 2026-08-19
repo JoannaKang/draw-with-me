@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SessionSetup } from '../SessionSetup'
 import { HOLD_MS } from '@/components/HoldButton'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { MS_PER_MINUTE } from '@/lib/session/durations'
@@ -34,6 +35,7 @@ beforeEach(() => {
   localeStore.reset()
   localeStore.set('ko')
   sessionStore.reset()
+  drawingsStore.beginSession()
 })
 
 describe('SessionSetup presets', () => {
@@ -190,5 +192,18 @@ describe('SessionSetup start hold', () => {
     const state = sessionStore.getSnapshot()
     expect(state.startedAt).not.toBeNull()
     expect(phaseOf(state, state.startedAt ?? 0)).toBe('running')
+  })
+
+  it('opens an empty drawer for the new session (play-loop §8.4)', () => {
+    // 지난 세션의 종이들 — 오늘의 요약이 어제 것을 세지 않는다.
+    drawingsStore.open('cat', 'plain', 'walk')
+    renderSetup()
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: '시작!' }))
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS)
+    })
+
+    expect(drawingsStore.getSnapshot()).toEqual([])
   })
 })

@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from 'react'
 
 import { ColourfulTitle } from '@/components/ColourfulTitle'
 import { HoldButton } from '@/components/HoldButton'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import {
   DEFAULT_MINUTES,
@@ -125,6 +126,9 @@ export function SessionSetup() {
           /* flows §6.8 fixes the variation sets at exactly this moment, so the
              session count moves here rather than when the board mounts. */
           countSessionStart()
+          /* 새 세션의 빈 서랍 — 오늘의 요약이 어제 그린 것을 세지 않는다
+             (play-loop §8.4). 회전 카운터와 같은 자리다 (결정 036). */
+          drawingsStore.beginSession()
           sessionStore.startSession()
         }}
         hint={t('session.setup.start.hold')}

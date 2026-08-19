@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { AliveBoard } from './AliveBoard'
 import { MakingScene } from './MakingScene'
@@ -8,6 +8,7 @@ import { PaintingBoard, type PaintedArtwork } from './PaintingBoard'
 import { TracingBoard } from './TracingBoard'
 import type { TracedArtwork } from './TracingSurface'
 import { SubjectBoards } from '@/components/subjects/SubjectBoards'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { colouringArtFor, tracingArtFor } from '@/lib/subjects/artRegistry'
 import { THEMES, type MotionPreset, type ThemeSlug } from '@/lib/subjects/themes'
 import { VARIATIONS } from '@/lib/subjects/variations'
@@ -24,8 +25,9 @@ import type { TracingArt } from '@/lib/subjects/tracing'
  * 한 바퀴가 끝나면 **언제나 S1a 테마판**으로 돌아간다 (결정 030 / D-39). 되돌아온 판이
  * 직전에 고른 테마의 변주판이면 아이는 같은 것을 다시 고르게 되고, 그건 새 바퀴가 아니다.
  *
- * **여기에는 작품 레코드도 카운트도 없다** (§8.3 · §8.4). 저장은 다음 단계의 일이고, 이
- * 컴포넌트가 아는 것은 지금 무대에 무엇이 서 있는가뿐이다.
+ * **작품 레코드는 전이에서만 쓴다** (§8.3 갱신 시점). 획마다 오는 스냅샷은 ref에 쌓일 뿐,
+ * 서랍에 들어가는 것은 종이가 다음 장면으로 넘어가는 순간과 무대가 걷히는 순간뿐이다 —
+ * 저장이 그리기의 프레임에 끼어들 이유가 없다.
  */
 
 /** 지금 무대에 서 있는 것. `subject`만 종이가 없는 상태다. */
@@ -132,7 +134,28 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
    */
   const latest = useRef<TracedArtwork | null>(null)
 
+  /** 지금 아이 앞에 있는 종이의 레코드 (§8.3). 고르는 판에서는 없다. */
+  const record = useRef<string | null>(null)
+
   const send = (event: PlayEvent) => setStage((current) => nextStage(current, event))
+
+  /*
+   * 시계가 어디서 끝나든 그 시점까지가 담긴다 (§8.1).
+   *
+   * `ended`는 페이지가 판정하고(결정 037), 그 판정의 결과가 이 상자의 언마운트다 — 그래서
+   * 만료를 여기서 다시 세지 않아도 마지막 종이가 서랍에 들어간다. 벽시계를 읽지 않으므로
+   * 시간 계산이 두 곳으로 갈라지지도 않는다. 정지는 언마운트가 아니라 커버라(§8.2) 여기
+   * 걸리지 않는다.
+   *
+   * 담는 것은 `latest` — S3이 획마다 보내 준 마지막 모습이다. 이어 그리지 않고, 그대로.
+   */
+  useEffect(() => {
+    return () => {
+      const id = record.current
+      const paper = latest.current
+      if (id && paper) drawingsStore.update(id, { traced: paper })
+    }
+  }, [])
 
   return (
     /*
@@ -146,12 +169,28 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
       {stage.kind === 'subject' ? (
         <SubjectBoards
           onConfirm={(theme, variationKey) => {
+            /* 새 바퀴 = 새 종이. 앞 장의 것을 하나도 물려받지 않는다. */
             latest.current = null
+            record.current = null
             send({ kind: 'confirm', theme, variationKey })
           }}
         />
       ) : stage.kind === 'making' ? (
-        <MakingScene paused={paused} onReveal={() => send({ kind: 'reveal' })} />
+        <MakingScene
+          paused={paused}
+          onReveal={() => {
+            /* 공개가 끝난 이 순간이 종이가 아이 앞에 놓인 순간이다 (§8.3 생성 시점).
+               S2에서 시계가 끝났다면 여기까지 오지 않는다 — 그래서 레코드도 없다. */
+            if (record.current === null) {
+              record.current = drawingsStore.open(
+                stage.theme,
+                stage.variationKey,
+                motionOf(stage.theme, stage.variationKey),
+              )
+            }
+            send({ kind: 'reveal' })
+          }}
+        />
       ) : stage.kind === 'tracing' ? (
         <TracingBoard
           /* 테마 → 자산은 언제나 이 한 경로다 (`artRegistry`). 빠진 테마는 폴백이 받는다. */
@@ -160,18 +199,24 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
           onArtwork={(artwork) => {
             latest.current = artwork
           }}
-          onToPaint={() =>
-            send({
-              kind: 'toPaint',
-              traced: latest.current ?? blankPaper(tracingArtFor(stage.theme)),
-            })
-          }
+          onToPaint={() => {
+            const traced = latest.current ?? blankPaper(tracingArtFor(stage.theme))
+            if (record.current) {
+              drawingsStore.update(record.current, { stage: 'colouring', traced })
+            }
+            send({ kind: 'toPaint', traced })
+          }}
         />
       ) : stage.kind === 'painting' ? (
         <PaintingBoard
           colouring={colouringArtFor(stage.theme)}
           traced={stage.traced}
-          onComeAlive={(painted) => send({ kind: 'comeAlive', painted })}
+          onComeAlive={(painted) => {
+            if (record.current) {
+              drawingsStore.update(record.current, { stage: 'alive', painted })
+            }
+            send({ kind: 'comeAlive', painted })
+          }}
         />
       ) : (
         <AliveBoard

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FAREWELL_MS, SessionEnd } from '../SessionEnd'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
@@ -17,6 +18,7 @@ beforeEach(() => {
   localeStore.reset()
   localeStore.set('ko')
   sessionStore.reset()
+  drawingsStore.beginSession()
 })
 
 afterEach(() => {
@@ -145,13 +147,38 @@ describe('SessionEnd — the guardian’s summary', () => {
     expect(within(screen.getByTestId('summary-paused')).getByText('6')).toBeInTheDocument()
   })
 
-  it('says nothing about the drawings until there are drawings to count', () => {
+  it('says nothing about the drawings when no paper was ever laid out', () => {
     playSession()
     passTheFarewell()
 
-    // The drawing loop (S2~S5) does not exist yet; an invented number would be
-    // the one thing this card must never carry.
+    // A session spent on S0/S1, or one that ran out during S2, drew nothing —
+    // and "0개" would read as a mark out of ten (decision 037 · §8.4).
+    expect(screen.queryByTestId('summary-drawings')).toBeNull()
     expect(screen.queryByText('그린 그림')).toBeNull()
+  })
+
+  it('counts every sheet of paper the child was given (§8.4 / D-58)', () => {
+    // 그리다 만 종이도 한 장이다 — S3에 놓인 순간 세어진다.
+    drawingsStore.open('dinosaur', 'plain', 'run')
+    drawingsStore.open('cat', 'plain', 'walk')
+    playSession()
+    passTheFarewell()
+
+    const row = within(screen.getByTestId('summary-drawings'))
+    expect(row.getByText('그린 그림')).toBeInTheDocument()
+    // Decision 015 / D-12: the value stands beside its unit, never inside a sentence.
+    expect(row.getByText('2')).toBeInTheDocument()
+    expect(row.getByText('개')).toBeInTheDocument()
+  })
+
+  it('leaves the other rows exactly as they were', () => {
+    drawingsStore.open('fish', 'plain', 'swim')
+    playSession({ minutes: 20, pauses: [{ afterMs: 1 * MINUTE, forMs: 2 * MINUTE }] })
+    passTheFarewell()
+
+    expect(screen.getByTestId('summary-duration')).toBeInTheDocument()
+    expect(screen.getByTestId('summary-paused')).toBeInTheDocument()
+    expect(within(screen.getByTestId('summary-drawings')).getByText('1')).toBeInTheDocument()
   })
 
   it('offers no gallery door while there is no gallery (decision 017)', () => {

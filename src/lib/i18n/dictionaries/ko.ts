@@ -181,8 +181,10 @@ export const ko = {
   'summary.heading': '오늘의 그리기',
   'summary.duration': '함께한 시간',
   'summary.paused': '잠깐 멈춤',
+  'summary.drawings': '그린 그림',
   'summary.unit.minutes': '분',
   'summary.unit.times': '번',
+  'summary.unit.count': '개',
   'summary.again': '한 번 더 정하기',
 
   // ── 개발용 임시 화면 ─────────────────────────────

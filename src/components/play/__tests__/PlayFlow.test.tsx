@@ -5,6 +5,7 @@ import { ARRIVING_MS } from '../AliveBoard'
 import { MAKING_MS } from '../MakingScene'
 import { PlayFlow, nextStage, type PlayStage } from '../PlayFlow'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { regionShapes } from '@/lib/paint/regions'
@@ -77,11 +78,20 @@ function paintOne(theme: ThemeSlug) {
   fireEvent.pointerUp(paint, { pointerId: 1, pointerType: 'pen', clientX: at.x, clientY: at.y })
 }
 
+/** S3에서 한 획 긋는다 — 밴드를 지나든 아니든 종이에는 남는다 (§5.6). */
+function traceOne() {
+  const surface = measure(screen.getByTestId('tracing-surface'))
+  fireEvent.pointerDown(surface, { pointerId: 1, pointerType: 'pen', clientX: 90, clientY: 940 })
+  fireEvent.pointerMove(surface, { pointerId: 1, pointerType: 'pen', clientX: 240, clientY: 960 })
+  fireEvent.pointerUp(surface, { pointerId: 1, pointerType: 'pen', clientX: 240, clientY: 960 })
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   window.localStorage.clear()
   localeStore.reset()
   localeStore.set('ko')
+  drawingsStore.beginSession()
 })
 
 afterEach(() => {
@@ -178,6 +188,111 @@ describe('PlayFlow — 한 바퀴 (play-loop §2.2 · 결정 038)', () => {
       'true',
     )
     expect(screen.queryByTestId('play-stage')).toBeNull()
+  })
+})
+
+describe('PlayFlow — 작품 레코드 (play-loop §8.3 · §8.4)', () => {
+  it('연출 중에는 아직 종이가 아니다 — S2에서는 레코드가 없다 (§8.1 S2 행)', () => {
+    mountFlow()
+
+    confirm('dinosaur')
+
+    expect(drawingsStore.getSnapshot()).toHaveLength(0)
+  })
+
+  it('종이가 아이 앞에 놓이면 레코드 하나가 생긴다 (D-58)', () => {
+    mountFlow()
+    confirm('dinosaur', 'swim')
+
+    tick(MAKING_MS)
+
+    const records = drawingsStore.getSnapshot()
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      theme: 'dinosaur',
+      variationKey: 'swim',
+      /* 변주가 프리셋을 자체 지정한다 — 테마 기본(run)이 아니다 (결정 025). */
+      motion: 'swim',
+      stage: 'tracing',
+      traced: null,
+      painted: null,
+    })
+  })
+
+  it('색칠로 넘어가면 그린 것이 그대로 레코드에 담긴다', () => {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    traceOne()
+
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.stage).toBe('colouring')
+    expect(record.traced?.trails.length).toBeGreaterThan(0)
+    expect(drawingsStore.getSnapshot()).toHaveLength(1)
+  })
+
+  it('살아나면 세 겹이 함께 담긴다 (§8.3 겹 ①②③)', () => {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    paintOne('dinosaur')
+
+    fireEvent.click(screen.getByTestId('paper-corner'))
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.stage).toBe('alive')
+    expect(record.painted?.fills.length).toBeGreaterThan(0)
+  })
+
+  it('새 종이는 새 레코드다 — 한 바퀴에 한 장 (§8.4)', () => {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    paintOne('dinosaur')
+    fireEvent.click(screen.getByTestId('paper-corner'))
+    tick(ARRIVING_MS)
+    fireEvent.click(screen.getByTestId('draw-again'))
+
+    confirm('cat')
+    tick(MAKING_MS)
+
+    const records = drawingsStore.getSnapshot()
+    expect(records).toHaveLength(2)
+    expect(records[0]!.stage).toBe('alive')
+    expect(records[1]).toMatchObject({ theme: 'cat', stage: 'tracing' })
+    expect(records[1]!.id).not.toBe(records[0]!.id)
+  })
+
+  it('시계가 끝나 무대가 걷혀도 그 시점까지가 레코드에 있다 (§8.1 S3 행)', () => {
+    const { unmount } = mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    traceOne()
+
+    // 세션 `ended` — 페이지가 S6으로 넘어가면서 놀이 루프가 걷힌다.
+    unmount()
+
+    const record = drawingsStore.getSnapshot()[0]!
+    // 그리다 만 그대로다 — 남은 가이드를 이어 그리지 않는다.
+    expect(record.stage).toBe('tracing')
+    expect(record.traced?.trails.length).toBeGreaterThan(0)
+  })
+
+  it('한 획도 긋지 않고 끝난 종이도 그대로 한 장이다 (§8.4 반례 검토)', () => {
+    const { unmount } = mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+
+    unmount()
+
+    const records = drawingsStore.getSnapshot()
+    expect(records).toHaveLength(1)
+    // 빈 종이로 담긴다 — 세지 않는 쪽이 오히려 "이건 그림이 아니다"라는 판정이 된다.
+    expect(records[0]!.traced?.trails).toEqual([])
   })
 })
 

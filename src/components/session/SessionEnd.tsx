@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { ColourfulTitle } from '@/components/ColourfulTitle'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import { MS_PER_MINUTE } from '@/lib/session/durations'
 import type { SessionState } from '@/lib/session/sessionClock'
@@ -72,17 +73,25 @@ function Farewell() {
 /**
  * The grown-up's half (flows §7.2).
  *
- * Only rows that stand for something that happened: the drawings row waits for
- * a drawing loop to count, and the pause row is absent from a session that
- * never stopped. A blank or a zero would be a made-up fact.
+ * Only rows that stand for something that happened: a session that laid out no
+ * paper has no drawings row, and one that never stopped has no pause row. A
+ * blank or a zero would be a made-up fact.
  */
 function Summary({ session }: { session: SessionState }) {
   const { t } = useLocale()
+  const drawings = useSyncExternalStore(
+    drawingsStore.subscribe,
+    drawingsStore.getSnapshot,
+    drawingsStore.getServerSnapshot,
+  )
 
   /* Reaching zero is finishing, so the time together is the length that was
      agreed — pauses were time together too, and they have their own row. */
   const minutes = Math.round(session.durationMs / MS_PER_MINUTE)
   const paused = session.pauseCount > 0
+  /* 세션 중 S3에 진입한 횟수 = 저장된 종이 수 (play-loop §8.4 / D-58). 그리다 만 종이도
+     한 장이다 — 세지 않는 쪽이 오히려 "이건 그림이 아니다"라는 판정이 된다. */
+  const drawn = drawings.length
 
   return (
     <div
@@ -94,6 +103,12 @@ function Summary({ session }: { session: SessionState }) {
       </h2>
 
       <dl className="flex w-full max-w-md flex-col gap-4">
+        {drawn > 0 ? (
+          <Row testId="summary-drawings" label={t('summary.drawings')}>
+            <Amount value={drawn} unit={t('summary.unit.count')} />
+          </Row>
+        ) : null}
+
         <Row testId="summary-duration" label={t('summary.duration')}>
           <Amount value={minutes} unit={t('summary.unit.minutes')} />
         </Row>

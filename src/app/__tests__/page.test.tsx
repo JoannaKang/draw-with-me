@@ -6,6 +6,7 @@ import { HOLD_MS } from '@/components/HoldButton'
 import { MAKING_MS } from '@/components/play/MakingScene'
 import { FAREWELL_MS } from '@/components/session/SessionEnd'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
@@ -16,6 +17,21 @@ function renderHome() {
       <Home />
     </LocaleProvider>,
   )
+}
+
+/** S1a → S1b → 확정 → 1.2초. 종이가 아이 앞에 놓인다 (§8.3). */
+function layOutPaper(theme = 'dinosaur') {
+  fireEvent.click(screen.getByTestId(`theme-card-${theme}`))
+  act(() => {
+    vi.advanceTimersByTime(POP_MS)
+  })
+  fireEvent.click(screen.getByTestId('variation-card-plain'))
+  act(() => {
+    vi.advanceTimersByTime(POP_MS)
+  })
+  act(() => {
+    vi.advanceTimersByTime(MAKING_MS)
+  })
 }
 
 function holdStart() {
@@ -32,6 +48,7 @@ beforeEach(() => {
   localeStore.reset()
   localeStore.set('ko')
   sessionStore.reset()
+  drawingsStore.beginSession()
 })
 
 afterEach(() => {
@@ -166,6 +183,68 @@ describe('Home when the session is spent', () => {
     expect(screen.getByText('얼마나 놀까요?')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '시작!' })).toBeInTheDocument()
     expect(screen.queryByText('오늘의 그리기')).toBeNull()
+  })
+})
+
+describe('Home — 오늘 그린 그림 (play-loop §8.4 / D-58)', () => {
+  const MINUTE = 60_000
+
+  it('요약이 세션 중 펼친 종이 수를 그대로 적는다', () => {
+    renderHome()
+    holdStart()
+
+    layOutPaper('dinosaur')
+    // 그리다 말고 새 바퀴로 — 그래도 종이 한 장이다.
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+
+    act(() => {
+      vi.advanceTimersByTime(15 * MINUTE)
+    })
+    act(() => {
+      vi.advanceTimersByTime(FAREWELL_MS)
+    })
+
+    expect(screen.getByText('그린 그림')).toBeInTheDocument()
+    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(screen.getByText('개')).toBeInTheDocument()
+  })
+
+  it('한 장도 펼치지 않은 세션에는 그 행이 없다 (결정 037 — 사실이 없으면 행도 없다)', () => {
+    renderHome()
+    holdStart()
+
+    act(() => {
+      vi.advanceTimersByTime(15 * MINUTE)
+    })
+    act(() => {
+      vi.advanceTimersByTime(FAREWELL_MS)
+    })
+
+    expect(screen.getByTestId('session-summary')).toBeInTheDocument()
+    expect(screen.queryByTestId('summary-drawings')).toBeNull()
+    expect(screen.queryByText('그린 그림')).toBeNull()
+  })
+
+  it('마무리 10초에 펼친 종이도 한 장으로 센다 (§8.1 wrapUp)', () => {
+    renderHome()
+    holdStart()
+
+    act(() => {
+      vi.advanceTimersByTime(15 * MINUTE - 10_000)
+    })
+    layOutPaper('cat')
+
+    expect(drawingsStore.getSnapshot()).toHaveLength(1)
+
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    act(() => {
+      vi.advanceTimersByTime(FAREWELL_MS)
+    })
+
+    expect(screen.getByText('그린 그림')).toBeInTheDocument()
+    expect(screen.getByText('1')).toBeInTheDocument()
   })
 })
 

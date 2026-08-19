@@ -181,8 +181,12 @@ export const enGB: Messages = {
   'summary.heading': "Today's drawing",
   'summary.duration': 'Time together',
   'summary.paused': 'Little breaks',
+  'summary.drawings': 'Drawings',
   'summary.unit.minutes': 'min',
   'summary.unit.times': 'times',
+  /* Not "drawings" again: the label already says it, and the value stands
+     beside its unit rather than inside a sentence (play-loop §10.4). */
+  'summary.unit.count': 'in total',
   'summary.again': 'Choose a new time',
 
   // ── Temporary development screens ─────────────────
