@@ -146,6 +146,10 @@ export const ko = {
   'variation.flower.butterfly.name': '나비가 앉은 꽃',
   'variation.flower.butterfly.nameAlt': 'Flower with a butterfly',
 
+  // ── 따라 그리기 (S3) — play-loop §10.3 ─────────────
+  'trace.start': '여기부터!',
+  'trace.toPaint': '색칠하기',
+
   // ── 마무리 · 오늘의 활동 (S6) — flows §7 · §9.2 ─────
   'session.end.heading': '오늘은 여기까지!',
   'session.end.body': '그린 그림은 잘 넣어 뒀어요',

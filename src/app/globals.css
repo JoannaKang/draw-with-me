@@ -77,6 +77,21 @@
   --play-band-height: 1.25rem;
   --play-tools-height: 12.5rem;
   --play-stage-gutter: 1.5rem;
+
+  /*
+   * 이어 그리기 (play-loop §5.3 ② · §5.8) — 한 획이 완성될 때 0.3초, 도안 전체가
+   * 완성될 때 0.5초. Both are the length of a line still being drawn, which is
+   * the whole point: the child sees the after-image of their own hand, not a
+   * finished result swapped in.
+   */
+  --play-join-stroke: 300ms;
+  --play-join-picture: 500ms;
+
+  /*
+   * 아이 타깃 한 변 — 화면 짧은 변의 20% (play-loop §5.7, 결정 014). `vmin` is
+   * that sentence: 20% of whichever side is shorter, on any device.
+   */
+  --play-child-target: 20vmin;
 }
 
 html {
@@ -379,6 +394,59 @@ textarea {
   stroke: var(--color-ink);
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/*
+ * 닫힌 크레용 통 (play-loop §5.7) — 아이 타깃 규격을 지키는 조용한 물건 하나.
+ *
+ * The size is the rule, not a look: a side of at least 20% of the screen's
+ * short edge (결정 014), which is what makes the tap area wider than the
+ * drawing inside it. No card, no border, no shadow — S4's palette is the loud
+ * one, and this is the tin it comes out of.
+ */
+@utility play-crayon-tin {
+  min-inline-size: var(--play-child-target);
+  min-block-size: var(--play-child-target);
+}
+
+/*
+ * 이어 그리기 (play-loop §5.3 ② · §5.8).
+ *
+ * The keyframe names only its start — an empty dash — so every joined piece
+ * animates to the length it was rendered with, and the pattern grows forward
+ * from the piece's own beginning. That is the difference the design insists on:
+ * a line that carries on being drawn, rather than a result put in its place.
+ *
+ * Two durations, one animation. A stroke joined at 65% keeps the short one even
+ * after the picture is whole, so it is never drawn on twice.
+ */
+@keyframes crayon-join {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+
+@utility play-crayon-join {
+  animation: crayon-join var(--play-join-stroke) ease-out;
+}
+
+@utility play-crayon-join-picture {
+  animation: crayon-join var(--play-join-picture) ease-out;
+}
+
+/*
+ * 무대의 손그림 반짝이 (play-loop §5.3 ② · §5.8 · tone & manner §5 ⑥). The same
+ * `sparkle-pop` beat the listening pencil answers a tap with — the play loop
+ * speaks one motif family, and this is its celebration (§2.4). `both` holds the
+ * last frame so a sparkle that has finished stays gone until it is unmounted.
+ */
+@utility play-sparkle {
+  fill: none;
+  stroke: var(--color-mustard);
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkle-pop 520ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

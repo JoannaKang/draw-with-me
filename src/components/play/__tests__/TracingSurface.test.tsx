@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { TracingSurface } from '../TracingSurface'
+import { PICTURE_HANDOVER_MS, TracingSurface } from '../TracingSurface'
 import { DINOSAUR_TRACING } from '@/lib/subjects/tracingArt/dinosaur'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import { samplePath } from '@/lib/tracing/centreline'
@@ -11,8 +11,14 @@ import { samplePath } from '@/lib/tracing/centreline'
  * can name the coordinates the judgement engine is going to see. jsdom has no
  * layout, so the rect is the one thing that has to be told.
  */
-function mount(rect: Partial<DOMRect> = {}) {
-  render(<TracingSurface art={DINOSAUR_TRACING} />)
+function mount(
+  rect: Partial<DOMRect> = {},
+  hooks: {
+    onDrawStart?: () => void
+    onPictureComplete?: () => void
+  } = {},
+) {
+  render(<TracingSurface art={DINOSAUR_TRACING} {...hooks} />)
   const surface = screen.getByTestId('tracing-surface')
 
   surface.getBoundingClientRect = () =>
@@ -222,5 +228,132 @@ describe('TracingSurface', () => {
     fireEvent.pointerMove(surface, at(300, 900))
 
     expect(trails()).toHaveLength(0)
+  })
+})
+
+/** 획 하나를 처음부터 끝까지 — 커버율이 65%를 넘겨 완성에 닿는다. */
+function traceStroke(surface: HTMLElement, index: number) {
+  const spine = samplePath(DINOSAUR_TRACING.strokes[index].d)
+
+  fireEvent.pointerDown(surface, at(spine[0].x, spine[0].y))
+  for (const point of spine.slice(1)) fireEvent.pointerMove(surface, at(point.x, point.y))
+
+  const last = spine[spine.length - 1]
+  fireEvent.pointerUp(surface, at(last.x, last.y))
+}
+
+const joins = () =>
+  Array.from(screen.getByTestId('tracing-fill').querySelectorAll('path[data-join]'))
+
+describe('TracingSurface — 완성 연출 (play-loop §5.3 ② · §5.8)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('says the drawing has begun once, however many marks follow', () => {
+    const onDrawStart = vi.fn()
+    const surface = mount({}, { onDrawStart })
+
+    expect(onDrawStart).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(surface, at(200, 900))
+    fireEvent.pointerMove(surface, at(300, 900))
+    fireEvent.pointerUp(surface, at(300, 900))
+
+    fireEvent.pointerDown(surface, at(600, 950))
+    fireEvent.pointerMove(surface, at(700, 950))
+
+    expect(onDrawStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('joins up the rest of a stroke the moment that stroke is finished', () => {
+    const surface = mount()
+    const spine = samplePath(DINOSAUR_TRACING.strokes[0].d)
+
+    // A third of the way along: the stroke is being filled, nothing is joined up.
+    fireEvent.pointerDown(surface, at(spine[0].x, spine[0].y))
+    for (const point of spine.slice(1, Math.floor(spine.length / 3))) {
+      fireEvent.pointerMove(surface, at(point.x, point.y))
+    }
+    expect(fills().length).toBeGreaterThan(0)
+    expect(joins()).toHaveLength(0)
+
+    for (const point of spine.slice(Math.floor(spine.length / 3))) {
+      fireEvent.pointerMove(surface, at(point.x, point.y))
+    }
+    fireEvent.pointerUp(surface, at(spine[spine.length - 1].x, spine[spine.length - 1].y))
+
+    // Only the finished stroke is joined up, and it is drawn along, not swapped:
+    // the crayon path carries the join animation rather than a new geometry.
+    const joined = joins()
+    expect(joined.length).toBeGreaterThan(0)
+    expect(joined.every((path) => path.getAttribute('data-stroke') === '0')).toBe(true)
+    expect(joined.every((path) => path.getAttribute('d') === DINOSAUR_TRACING.strokes[0].d)).toBe(
+      true,
+    )
+    expect(joined[0]).toHaveClass('play-crayon-join')
+  })
+
+  it('leaves the strokes the child never touched alone until the picture is whole', () => {
+    const surface = mount()
+
+    traceStroke(surface, 2)
+
+    expect(joins().every((path) => path.getAttribute('data-stroke') === '2')).toBe(true)
+  })
+
+  it('hands over 0.8s after the picture is whole, once (§5.8)', () => {
+    const onPictureComplete = vi.fn()
+    const surface = mount({}, { onPictureComplete })
+
+    traceStroke(surface, 0)
+    expect(onPictureComplete).not.toHaveBeenCalled()
+
+    traceStroke(surface, 1)
+    // The joining-up and the sparkles come first; the screen does not change yet.
+    expect(onPictureComplete).not.toHaveBeenCalled()
+
+    act(() => {
+      vi.advanceTimersByTime(PICTURE_HANDOVER_MS - 1)
+    })
+    expect(onPictureComplete).not.toHaveBeenCalled()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(onPictureComplete).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      vi.advanceTimersByTime(PICTURE_HANDOVER_MS * 4)
+    })
+    expect(onPictureComplete).toHaveBeenCalledTimes(1)
+  })
+
+  it('joins up every remaining stroke when the picture is whole', () => {
+    const surface = mount()
+
+    traceStroke(surface, 0)
+    traceStroke(surface, 1)
+
+    const strokes = new Set(joins().map((path) => path.getAttribute('data-stroke')))
+    expect(strokes).toEqual(new Set(['0', '1', '2', '3']))
+  })
+
+  it('keeps taking the child’s hand all through the finale (결정 012)', () => {
+    const surface = mount({}, { onPictureComplete: () => undefined })
+
+    traceStroke(surface, 0)
+    traceStroke(surface, 1)
+    const before = trails().length
+
+    fireEvent.pointerDown(surface, at(120, 60))
+    fireEvent.pointerMove(surface, at(400, 60))
+
+    expect(trails()).toHaveLength(before + 1)
+    expect(trails()[before].getAttribute('d')).toBe('M 120 60 L 400 60')
   })
 })

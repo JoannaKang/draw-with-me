@@ -146,6 +146,10 @@ export const enGB: Messages = {
   'variation.flower.butterfly.name': 'Flower with a butterfly',
   'variation.flower.butterfly.nameAlt': '나비가 앉은 꽃',
 
+  // ── Tracing (S3) — play-loop §10.4 ────────────────
+  'trace.start': 'Start here!',
+  'trace.toPaint': 'Colour it',
+
   // ── Goodbye · today's activity (S6) — flows §7 · §9.3 ──
   'session.end.heading': "That's all for today!",
   'session.end.body': 'Your drawings are safely put away',
