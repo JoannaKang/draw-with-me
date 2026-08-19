@@ -350,6 +350,37 @@ textarea {
   stroke-dasharray: 26 34;
 }
 
+/*
+ * The layer the child's hand talks to (play-loop §5.6). Over the guide, edge to
+ * edge of the paper, and it swallows the whole gesture: `touch-action: none` is
+ * what stops a drawn line from scrolling or zooming the page instead. No
+ * pointer capture is set on it, so a hand that leaves the paper stops drawing
+ * at the edge rather than dragging the line along outside.
+ */
+@utility play-tracing-surface {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  inline-size: 100%;
+  touch-action: none;
+}
+
+/*
+ * The child's crayon (play-loop §5.3 ①). One mark, whether it landed on a guide
+ * or on the bare paper — the child does not tell the two apart, so neither does
+ * the paper. Full strength, never faded: a faint line reads as "it did not
+ * draw", and that is a failure signal (§4 필압, PRD 4.2).
+ *
+ * No new colour (decision 033): this is the app's ink. Widths are geometry and
+ * come from the asset.
+ */
+@utility play-crayon-stroke {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
