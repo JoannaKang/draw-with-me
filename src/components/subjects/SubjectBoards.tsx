@@ -63,7 +63,7 @@ export function SubjectBoards() {
     <section data-testid="subject-boards" className="flex w-full flex-col items-center gap-4">
       {/* The one message on the screen, shared by every board and never moved
           when the paper turns (§6.15.1). */}
-      <h2 className="marker-underline font-display text-4xl text-anchor">
+      <h2 className="marker-underline font-display text-3xl text-anchor">
         {t('subject.heading')}
       </h2>
 
@@ -79,7 +79,7 @@ export function SubjectBoards() {
       <div className="flex w-full flex-col items-center">
         <ModeTabs mode={mode} onChoose={chooseMode} />
 
-        <div className="paper-card w-full p-5">
+        <div className="paper-card w-full p-4">
           {showPicking ? (
             picked === null ? (
               <ThemeGrid popping={popping} onPick={setPopping} />
@@ -166,7 +166,7 @@ function ThemeGrid({
               TILT[index % TILT.length]
             } ${popping === theme.slug ? 'stamp-pop' : ''}`}
           >
-            <span className="aspect-square w-full">
+            <span className="flex h-24 w-24 items-center justify-center">
               <ThemeArt slug={theme.slug} />
             </span>
             {/* Decision 015: this locale's name above, the other language

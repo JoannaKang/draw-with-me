@@ -32,11 +32,19 @@ export default function Home() {
       {inPreview ? null : <TimerBar />}
 
       <main
-        className="relative z-10 mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-10"
-        style={{
-          paddingTop: inPreview ? 'calc(2.5rem + var(--safe-top))' : '2.5rem',
-          paddingBottom: 'calc(2.5rem + var(--safe-bottom))',
-        }}
+        className={`relative z-10 mx-auto flex w-full max-w-4xl flex-col px-6 ${
+          inPreview ? 'gap-8 py-10' : 'gap-2 py-2'
+        }`}
+        style={
+          inPreview
+            ? {
+                paddingTop: 'calc(2.5rem + var(--safe-top))',
+                paddingBottom: 'calc(2.5rem + var(--safe-bottom))',
+              }
+            : /* The session view must fit the viewport whole: the board is not
+                 scrollable (decision 014), so nothing may push it below the fold. */
+              { paddingBottom: 'var(--safe-bottom)' }
+        }
       >
         {/* Guardian strip: the language toggle is a tap, not a gate (flows §3). */}
         <header className="flex items-start justify-end">
