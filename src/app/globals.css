@@ -17,6 +17,7 @@
   --color-ink: #25332b; /* dark green-black — lines and text */
   --color-ink-soft: #5d6b60; /* secondary copy, still green-leaning */
 
+
   /* Hand-drawn geometry (§3): asymmetric radii so nothing reads machine-cut.
      Three variants let neighbouring cards wobble in different directions. */
   --radius-wobbly: 255px 15px 225px 15px / 15px 225px 15px 255px;
@@ -33,6 +34,31 @@
   --font-display: var(--font-jua), var(--font-baloo), "Apple SD Gothic Neo",
     system-ui, sans-serif;
   --font-body: var(--font-gaegu), "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+
+/*
+ * 크레용 여덟 자루 — 콘텐츠 색 (play-loop §6.3 · 결정 038 / D-52).
+ *
+ * UI 색이 아니고, 결정 033의 팔레트와도 독립이다: 이것은 아이가 쓰는 재료이고, 이름은
+ * PRD 4.6이 가르치라고 지정한 어휘다(빨강 · Red …). 그래서 빨강이 `--color-point-red`와
+ * 따로 여기 있다 — 두 값은 갈라져도 되고, 아이가 칠하는 것은 전부 이 토큰군을 거친다.
+ *
+ * 원색 위주 (PRD 4.3), 검정·흰색 없음: 크림 종이 위에서 흰색은 보이지 않고(= 고장 신호,
+ * §2.1) 검정은 아이의 그림을 덮는다 (§6.3). 값은 잠정이다 — 실기기에서 크레용 질감과
+ * 함께 ui 라운드가 확정한다.
+ *
+ * `static`인 이유: 이 값들은 유틸리티 클래스가 아니라 `var()`로 SVG 속성에 들어가므로,
+ * 쓰이지 않은 테마 변수를 지우는 Tailwind의 기본 동작에 그대로 걸린다.
+ */
+@theme static {
+  --color-crayon-red: #d8452f;
+  --color-crayon-orange: #e2822c;
+  --color-crayon-yellow: #f0c419;
+  --color-crayon-green: #4c9c55;
+  --color-crayon-blue: #3f79bf;
+  --color-crayon-purple: #8b5aa8;
+  --color-crayon-pink: #e78ba8;
+  --color-crayon-brown: #96603c;
 }
 
 :root {
@@ -92,6 +118,32 @@
    * that sentence: 20% of whichever side is shorter, on any device.
    */
   --play-child-target: 20vmin;
+
+  /*
+   * 크레용 한 자루 (play-loop §6.3).
+   *
+   * 길이는 아이 타깃 규격 그대로, 폭은 화면 짧은 변의 8% — the same treatment the
+   * mode toggle got (session-setup §6.14.2): the narrow side is what makes aiming
+   * hard, so the tap area is the slot rather than the stick, and the eight slots
+   * divide the strip between them.
+   *
+   * 솟는 높이(sink)는 집히지 않은 자루가 통 안으로 내려가 있는 깊이다. Picking one up
+   * is that distance travelled, and it is the only "selected" mark on the palette —
+   * a two-year-old does not read, so the state has to be a picture (§6.3 선택 표시).
+   */
+  --play-crayon-width: 8vmin;
+  --play-crayon-sink: 1.5rem;
+
+  /*
+   * 번짐 (play-loop §6.2 / D-51) — 0.3~0.5초의 가운데.
+   *
+   * 즉시 채우면 그것은 버튼을 누른 것이지 칠한 것이 아니고, 더 느리면 아이 손이 이미
+   * 다음 자리에 가 있다. 0.4초가 "내가 하면 반응한다"의 몸통이다 (PRD 2장).
+   */
+  --play-paint-bloom: 420ms;
+
+  /* 마지막 영역이 칠해질 때 모서리가 한 단 더 들리는 데 0.4초. 그뿐이다 (§6.7). */
+  --play-corner-lift: 400ms;
 }
 
 html {
@@ -447,6 +499,121 @@ textarea {
   transform-box: fill-box;
   transform-origin: center;
   animation: sparkle-pop 520ms ease-out both;
+}
+
+/* --- S4 색칠 (play-loop §6) --------------------------------------------- */
+
+/*
+ * 무대 위에 겹쳐 놓이는 한 겹. Everything on the stage after the first layer is
+ * positioned, so the order the layers are written in is the order they are seen
+ * in — colour under the drawing, the drawing under the child's hand. None of them
+ * takes the pointer: only the drawing surface does.
+ */
+@utility play-stage-layer {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  inline-size: 100%;
+  pointer-events: none;
+}
+
+/*
+ * 채움이 닿은 자리에서 번진다 (play-loop §6.2 · D-51).
+ *
+ * `transform: scale`만 쓴다 — SVG의 `r` 애니메이션은 Safari에서 신뢰하기 어렵고,
+ * transform은 합성 단계에서 끝난다. The circle is clipped to the area's own outline,
+ * so what the child sees is the area filling up rather than a dot growing, and the
+ * animation holds its last frame: 손을 떼도 끝까지 채워진다 (§6.2 3항).
+ */
+@keyframes paint-bloom {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* 색의 앞머리가 일정한 속도로 번져 나간다 — 앞이 빠른 곡선을 주면 0.42초가 아니라
+   0.1초로 읽힌다. 곡선은 ui 라운드 튜닝 항목이다. */
+@utility play-paint-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: paint-bloom var(--play-paint-bloom) linear both;
+}
+
+/*
+ * 여백에 그은 자국 (play-loop §6.5 5행). 굵기는 S3과 같은 W이고, 색은 쥔 크레용이라
+ * 여기서 정하지 않는다 — `stroke`는 `--color-crayon-*`를 가리키는 속성으로 들어온다.
+ */
+@utility play-paint-mark {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * 팔레트 줄 (play-loop §6.3). 통 높이만큼만 보이고, 집히지 않은 자루의 아래쪽은 통
+ * 안이라 잘린다 — 그래서 집는 일이 "통에서 솟는" 것으로 보인다.
+ */
+@utility play-palette-row {
+  block-size: var(--play-child-target);
+  overflow: hidden;
+}
+
+/* 탭 판정 영역 — 인접 크레용과의 중간선까지. 여덟 칸이 띠를 나눠 갖는다 (§6.3). */
+@utility play-crayon-slot {
+  block-size: 100%;
+  min-inline-size: var(--play-crayon-width);
+}
+
+@utility play-crayon-stick {
+  inline-size: var(--play-crayon-width);
+  block-size: var(--play-child-target);
+  transform: translateY(var(--play-crayon-sink));
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 집힌 자루 하나만 통에서 한 단 위로 (§6.3 선택 표시). */
+@utility play-crayon-picked {
+  transform: translateY(0);
+}
+
+/*
+ * 들린 종이 모서리 (play-loop §6.7 · D-55).
+ *
+ * 무대 종이 자신의 오른쪽 위 가장자리다 — 새 모티프가 아니다 (§2.4). 아이 타깃 규격
+ * (짧은 변의 20%)이고, 탭 판정은 삼각형보다 넓은 사각 영역 전체다.
+ *
+ * 마지막 영역이 칠해지면 한 단 더 들린다. 재촉이 아니라 방금 한 행동에 대한 반응이라,
+ * 아무것도 하지 않는 아이에게는 아무 일도 일어나지 않는다 (§6.7).
+ */
+@utility play-paper-corner {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  inline-size: var(--play-child-target);
+  block-size: var(--play-child-target);
+  padding: 0.35rem 0.5rem 0 0;
+  transform-origin: top right;
+  transition: transform var(--play-corner-lift) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@utility play-paper-corner-lifted {
+  transform: scale(1.14);
+}
+
+/*
+ * 모서리 옆 문구 (§6.7 라벨). 접힌 종이의 뒷면이 글자 밑까지 보이는 것으로 읽히도록
+ * 종이색을 깔았다 — 그림 위 어디에 놓여도 읽히는 것이 조건이다(작품은 무엇이든 될 수
+ * 있으므로). 자리와 크기는 ui 라운드에서 다듬는다.
+ */
+@utility play-paper-corner-label {
+  padding-inline: 0.4rem;
+  padding-block: 0.1rem;
+  background-color: var(--color-paper);
+  border-radius: var(--radius-wobbly-pill);
 }
 
 @media (prefers-reduced-motion: reduce) {

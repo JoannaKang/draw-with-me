@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { PlayStage } from './PlayStage'
 import { StartArrow } from './StartArrow'
 import { TracingGuide } from './TracingGuide'
-import { TracingSurface } from './TracingSurface'
+import { TracingSurface, type TracedArtwork } from './TracingSurface'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import type { TracingArt } from '@/lib/subjects/tracing'
 
@@ -28,10 +28,20 @@ export type ToPaintReason = 'complete' | 'door'
 export function TracingBoard({
   art,
   onToPaint,
+  onArtwork,
 }: {
   art: TracingArt
   /** 한 번만 불린다. 둘 다 일어나면 먼저 온 쪽이다 — 나가는 길은 하나뿐이다. */
   onToPaint: (reason: ToPaintReason) => void
+  /**
+   * 종이가 바뀔 때마다 그 모습 (play-loop §8.3).
+   *
+   * S4는 같은 종이의 다음 장면이라(§2.2), 여기서 그린 것이 그대로 넘어가야 한다. The
+   * parent keeps the last one and hands it to the colouring screen when `onToPaint`
+   * arrives; the two are separate on purpose, so the way out of S3 stays one
+   * signal with one meaning.
+   */
+  onArtwork?: (artwork: TracedArtwork) => void
 }) {
   /*
    * 화살표가 올라와 있는가 = 아직 한 획도 없는가 (§5.4).
@@ -71,6 +81,7 @@ export function TracingBoard({
         art={art}
         onDrawStart={() => setDrawing(true)}
         onPictureComplete={() => leave('complete')}
+        onArtwork={onArtwork}
       />
       {/* 위에 놓이되 손을 가로채지 않는다 — 그림이기 때문이다 (§5.4). */}
       <StartArrow art={art} visible={!drawing} />

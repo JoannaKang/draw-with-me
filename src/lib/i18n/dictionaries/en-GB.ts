@@ -150,6 +150,27 @@ export const enGB: Messages = {
   'trace.start': 'Start here!',
   'trace.toPaint': 'Colour it',
 
+  // ── Colouring (S4) — play-loop §10.4 ──────────────
+  'paint.comeAlive': 'Make it move!',
+
+  // ── Colour names (S4 palette) — the pair is flipped: name is this locale's ─
+  'colour.red.name': 'Red',
+  'colour.red.nameAlt': '빨강',
+  'colour.orange.name': 'Orange',
+  'colour.orange.nameAlt': '주황',
+  'colour.yellow.name': 'Yellow',
+  'colour.yellow.nameAlt': '노랑',
+  'colour.green.name': 'Green',
+  'colour.green.nameAlt': '초록',
+  'colour.blue.name': 'Blue',
+  'colour.blue.nameAlt': '파랑',
+  'colour.purple.name': 'Purple',
+  'colour.purple.nameAlt': '보라',
+  'colour.pink.name': 'Pink',
+  'colour.pink.nameAlt': '분홍',
+  'colour.brown.name': 'Brown',
+  'colour.brown.nameAlt': '갈색',
+
   // ── Goodbye · today's activity (S6) — flows §7 · §9.3 ──
   'session.end.heading': "That's all for today!",
   'session.end.body': 'Your drawings are safely put away',

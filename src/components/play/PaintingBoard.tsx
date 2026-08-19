@@ -1,0 +1,316 @@
+'use client'
+
+import { useId, useMemo, useRef, useState } from 'react'
+
+import { PaintingSurface } from './PaintingSurface'
+import { PlayStage } from './PlayStage'
+import { TracedLayer } from './TracedLayer'
+import { TracingGuide } from './TracingGuide'
+import type { TracedArtwork } from './TracingSurface'
+import { useLocale } from '@/lib/i18n/LocaleProvider'
+import {
+  CRAYON_COLOURS,
+  DEFAULT_CRAYON,
+  crayonNameAltKey,
+  crayonNameKey,
+  crayonVar,
+  type CrayonColour,
+} from '@/lib/paint/palette'
+import { regionShapes } from '@/lib/paint/regions'
+import type { ColouringArt } from '@/lib/subjects/colouring'
+import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import type { StagePoint } from '@/lib/tracing/centreline'
+
+/**
+ * S4 색칠 — 한 화면 (play-loop §6 · §6.8).
+ *
+ * 무대에는 S3에서 온 종이가 그대로 있고(§2.2), 도구 띠에는 크레용 여덟 자루가 있고,
+ * 그 위 한 자리에 지금 쥔 색의 이름이 있다. That name is the whole message of the
+ * screen (§6.1) — no heading, no instruction, no count of what is left.
+ *
+ * 상태는 둘뿐이다 (§6.8): `fresh` — 아직 아무 색도 없고 모서리도 없다; `painting` —
+ * 첫 색이 칠해졌고 종이 오른쪽 위 모서리가 들려 있다. 그 사이를 넘는 것은 아이의 손이고,
+ * 다음 화면으로 넘어가는 것도 아이의 손이다 (§6.7 — 자동 전이 없음).
+ *
+ * 없는 것들: 되돌리기, 지우개, 완료 조건, 진행 표시, 재촉. 있는 것은 칠하는 일뿐이다.
+ */
+
+/** 칠해진 영역 하나 — 무엇을, 무슨 색으로, 어디서부터 (§6.2). */
+type Fill = {
+  readonly slug: string
+  readonly colour: CrayonColour
+  /** 크레용이 닿은 자리 — 번짐이 여기서 바깥으로 자란다. */
+  readonly at: StagePoint
+  /** 번짐이 영역 끝까지 닿는 반경. */
+  readonly reach: number
+  /**
+   * 이 영역이 몇 번째로 칠해졌는가.
+   *
+   * The number is the element's identity, not a score: a repaint mounts a new
+   * circle so the bloom runs again from where the crayon landed this time
+   * (§6.5 3행 — 덧칠은 다시 번진다). It is never shown to anyone.
+   */
+  readonly count: number
+}
+
+export function PaintingBoard({
+  colouring,
+  traced,
+  onComeAlive,
+}: {
+  colouring: ColouringArt
+  /** S3에서 온 종이. 없으면 빈 종이에 색칠만 한다. */
+  traced?: TracedArtwork | null
+  /** 들린 모서리를 톡 쳤다 — 한 번만 (§6.7). */
+  onComeAlive: () => void
+}) {
+  const { t } = useLocale()
+
+  /** 처음부터 한 자루가 집혀 있다 — 첫 자리, 언제나 (§6.6 1행 · D-54). */
+  const [picked, setPicked] = useState<CrayonColour>(DEFAULT_CRAYON)
+  const [fills, setFills] = useState<readonly Fill[]>([])
+
+  const shapes = useMemo(() => regionShapes(colouring.regions), [colouring])
+
+  /** 새 종이 = 새 S4. 칠한 것도 문도 새로 (결정 042의 종이 래치와 같은 논리). */
+  const [paper, setPaper] = useState(colouring)
+  if (paper !== colouring) {
+    setPaper(colouring)
+    setFills([])
+  }
+
+  /** 어느 종이에서 이미 나갔는가 — 종이가 곧 래치라 리셋할 것이 없다. */
+  const left = useRef<ColouringArt | null>(null)
+
+  const comeAlive = () => {
+    if (left.current === colouring) return
+    left.current = colouring
+    onComeAlive()
+  }
+
+  /**
+   * 크레용이 영역에 닿았다 (§6.2 · §6.5).
+   *
+   * 같은 색이 다시 닿으면 아무 일도 없다 — 문구도, 흔들림도, 다시 번짐도 (§6.5 4행).
+   * That is also what keeps a hand resting inside an area from re-blooming it
+   * sample after sample: the state comes back unchanged and React does nothing.
+   */
+  const paint = (slug: string, at: StagePoint) => {
+    const reach = shapes.find((shape) => shape.slug === slug)?.reach ?? 0
+
+    setFills((current) => {
+      const before = current.find((fill) => fill.slug === slug)
+      if (before?.colour === picked) return current
+
+      return [
+        ...current.filter((fill) => fill.slug !== slug),
+        { slug, colour: picked, at, reach, count: (before?.count ?? 0) + 1 },
+      ]
+    })
+  }
+
+  /** 모든 영역이 한 번 이상 칠해졌는가 — 모서리가 한 단 더 들리는 조건뿐이다 (§6.7). */
+  const everyArea = fills.length >= colouring.regions.length
+
+  return (
+    <PlayStage
+      tools={
+        <Palette picked={picked} onPick={setPicked} />
+      }
+    >
+      {/* 색은 그림 아래로 간다 — 아이가 그은 선이 칠에 묻히지 않게 (PRD 4.7). */}
+      <Blooms regions={colouring.regions} fills={fills} />
+
+      {traced === null || traced === undefined ? null : (
+        <>
+          <div className="play-stage-layer">
+            <TracingGuide art={traced.art} />
+          </div>
+          <TracedLayer artwork={traced} />
+        </>
+      )}
+
+      <PaintingSurface shapes={shapes} colour={picked} onPaint={paint} />
+
+      {/* 첫 색이 칠해진 뒤에만. 그전에는 문이 없다 (§6.7 · §6.8 `fresh`). */}
+      {fills.length === 0 ? null : (
+        <PaperCorner lifted={everyArea} onTap={comeAlive} label={t('paint.comeAlive')} />
+      )}
+    </PlayStage>
+  )
+}
+
+/**
+ * 채움 — 닿은 자리에서 번져 영역을 채운다 (play-loop §6.2 · D-51).
+ *
+ * 영역 path를 clipPath로 걸고 그 안에서 원 하나를 키운다. Growing a circle by
+ * `transform: scale` rather than by its `r` attribute keeps the whole thing on the
+ * compositor and off Safari's slower path for animated SVG geometry; the clip is
+ * what makes it a filled area rather than a growing dot, and it is the asset's own
+ * outline, so the colour lands a few units over the line exactly as §9.2 요구 4
+ * asks.
+ *
+ * 손을 떼도 끝까지 채워진다 (§6.2 3항): the animation is on the element, not on the
+ * pointer, and it holds its last frame — the fill that is left standing is the
+ * settled colour, with nothing to swap in afterwards.
+ */
+function Blooms({
+  regions,
+  fills,
+}: {
+  regions: ColouringArt['regions']
+  fills: readonly Fill[]
+}) {
+  const clip = useId()
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${STAGE_VIEWBOX.width} ${STAGE_VIEWBOX.height}`}
+      className="play-stage-layer"
+    >
+      <defs>
+        {regions.map((region) => (
+          <clipPath key={region.slug} id={`${clip}-${region.slug}`}>
+            <path d={region.d} />
+          </clipPath>
+        ))}
+      </defs>
+
+      {regions.map((region) => {
+        const fill = fills.find((one) => one.slug === region.slug)
+        if (fill === undefined) return null
+
+        return (
+          <g key={region.slug} clipPath={`url(#${clip}-${region.slug})`}>
+            <circle
+              // 덧칠은 새 원이다 — 같은 자리를 고쳐 칠하는 것이 아니라 다시 번진다.
+              key={fill.count}
+              data-testid="paint-fill"
+              data-region={region.slug}
+              data-fill-count={fill.count}
+              className="play-paint-bloom"
+              cx={fill.at.x}
+              cy={fill.at.y}
+              r={fill.reach}
+              fill={crayonVar(fill.colour)}
+            />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+/**
+ * 크레용 여덟 자루와 그 위 한 줄 (play-loop §6.3 · §6.4).
+ *
+ * 가로 한 줄, 스크롤 없음, 전부 한눈에. The tap area of each crayon runs to the
+ * midline between it and its neighbours — the sticks are narrow because eight of
+ * them have to fit, but what a two-year-old aims at is the slot, not the stick
+ * (결정 014의 관대한 판정).
+ *
+ * 집힌 자루만 통에서 한 단 위로 솟는다. 2세는 글자를 읽지 않으므로 어느 색을 쥐었는지는
+ * 그림으로 보여야 하고, 이름은 그 위 한 자리에서 보호자가 읽어 준다 (§6.4).
+ */
+function Palette({
+  picked,
+  onPick,
+}: {
+  picked: CrayonColour
+  onPick: (colour: CrayonColour) => void
+}) {
+  const { t } = useLocale()
+
+  return (
+    <div className="flex h-full flex-col items-center justify-end">
+      {/* 화면의 메시지 하나 — 지금 쥔 색의 이름 (§6.1 · §6.4). */}
+      <p data-testid="paint-colour-name" className="font-display text-2xl leading-none text-ink">
+        <span>{t(crayonNameKey(picked))}</span>
+        <span className="text-ink-soft"> · </span>
+        <span className="text-ink-soft">{t(crayonNameAltKey(picked))}</span>
+      </p>
+
+      <div className="play-palette-row flex w-full items-end justify-center">
+        {CRAYON_COLOURS.map((colour) => (
+          <button
+            key={colour}
+            type="button"
+            data-testid={`crayon-${colour}`}
+            aria-pressed={colour === picked}
+            aria-label={t(crayonNameKey(colour))}
+            onClick={() => onPick(colour)}
+            className="play-crayon-slot flex flex-1 items-end justify-center"
+          >
+            <CrayonStick colour={colour} picked={colour === picked} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 통에서 솟은 크레용 한 자루. 색만 콘텐츠 토큰에서 오고 나머지는 잉크다. */
+function CrayonStick({ colour, picked }: { colour: CrayonColour; picked: boolean }) {
+  return (
+    <svg
+      data-testid={`crayon-stick-${colour}`}
+      aria-hidden="true"
+      viewBox="0 0 24 60"
+      className={`play-crayon-stick ${picked ? 'play-crayon-picked' : ''}`}
+      stroke="var(--color-ink)"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    >
+      <path d="M 12 2 L 21 17 H 3 Z" fill={crayonVar(colour)} />
+      <path d="M 3 15 h 18 v 44 q 0 3 -3 3 H 6 q -3 0 -3 -3 z" fill={crayonVar(colour)} />
+      {/* 종이 띠 — 크레용을 크레용으로 만드는 것 하나. */}
+      <path d="M 3 27 h 18 v 10 H 3 z" fill="var(--color-card)" fillOpacity="0.55" />
+    </svg>
+  )
+}
+
+/**
+ * 들린 종이 모서리 — "움직여 봐!" (play-loop §6.7 · 결정 038 / D-55).
+ *
+ * 새 모티프가 아니라 무대 종이 자신의 가장자리다 (§2.4). 첫 색이 칠해진 뒤 나타나고,
+ * 모든 영역이 한 번씩 칠해지면 한 단 더 들린다 — 그뿐이다. 자동 전이도, 진행 표시도,
+ * 몇 개가 남았다는 말도 없다.
+ *
+ * "움직여 봐!"는 그림에게 하는 말이다. "다 했어요"는 2세가 하지 못하는 선언을 요구하고,
+ * 이 아이가 못 하는 일을 탭 라벨로 두지 않는다는 규칙은 「말하기」를 택할 때 이미 섰다
+ * (결정 030 / D-38).
+ */
+function PaperCorner({
+  lifted,
+  label,
+  onTap,
+}: {
+  lifted: boolean
+  label: string
+  onTap: () => void
+}) {
+  return (
+    <button
+      type="button"
+      data-testid="paper-corner"
+      onClick={onTap}
+      className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''}`}
+    >
+      <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full flex-1">
+        {/* 종이가 접혀 뒤집힌 삼각형 — 뒷면이라 종이색이 한 톤 다르다. */}
+        <path
+          d="M 98 2 L 98 96 L 4 2 Z"
+          fill="var(--color-paper)"
+          stroke="var(--color-ink)"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {/* 조작 요소의 이름. 작게, 상시 — 화면이 하는 말이 아니다 (§10.1). */}
+      <span className="play-paper-corner-label font-display text-lg leading-none text-ink">
+        {label}
+      </span>
+    </button>
+  )
+}

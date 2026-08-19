@@ -1,13 +1,9 @@
 'use client'
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { CRAYON_WIDTH, coord, cutToSpan, gapsOf, lineTo, moveTo } from './crayonMarks'
+import { useStagePointer } from '@/lib/play/useStagePointer'
 import { GUIDE_WIDTH, STAGE_VIEWBOX, type TracingArt } from '@/lib/subjects/tracing'
 import { samplePath, type StagePoint } from '@/lib/tracing/centreline'
 import {
@@ -38,9 +34,6 @@ import {
  * line reads to a two-year-old as "it did not draw" — a failure signal.
  */
 
-/** 아이 획의 굵기 = 가이드 굵기 W (play-loop §4) — 지나가면 밴드가 정확히 덮인다. */
-export const CRAYON_WIDTH = GUIDE_WIDTH
-
 /**
  * 전체 완성 연출에서 인계까지 0.8초 (play-loop §5.8).
  *
@@ -59,72 +52,6 @@ const FINALE_SPARKLES = 4
 
 /** 반짝이가 획 옆으로 비켜 앉는 거리 — 크레용 획(굵기 W) 위에 묻히지 않게. */
 const SPARKLE_LIFT = GUIDE_WIDTH
-
-/** 이 아래로 짧은 구간은 dasharray 반올림에서 사라진다 — 그릴 것이 없다. */
-const GAP_EPSILON = 1e-4
-
-/** 무대 좌표 소수 1자리 = 0.05mm 남짓. 궤적 path 문자열이 길어지는 것만 막는다. */
-const coord = (value: number): string => String(Math.round(value * 10) / 10)
-
-/** dasharray는 pathLength 1 기준의 비율이라 자릿수가 다르다. */
-const ratio = (value: number): string => String(Math.round(value * 1e4) / 1e4)
-
-const moveTo = (point: StagePoint): string => `M ${coord(point.x)} ${coord(point.y)}`
-const lineTo = (point: StagePoint): string => ` L ${coord(point.x)} ${coord(point.y)}`
-
-/**
- * 가이드 path 한 벌을 구간 하나만큼 잘라 크레용으로 다시 그린다 (결정 041).
- *
- * `pathLength=1` makes the dash pattern a fraction of the stroke, so the piece
- * lies on exactly the centre line the judgement measured — there is no second
- * geometry that could drift from it. A join carries the class that draws it on
- * from its own start, which is why joining up looks like a line still being
- * drawn rather than a result being swapped in (§5.3 ②).
- */
-function cutToSpan(
-  d: string | undefined,
-  span: CoverageSpan,
-  key: string,
-  strokeIndex: number,
-  join?: string,
-) {
-  const length = span.end - span.start
-  if (d === undefined || !(length > 0)) return null
-
-  return (
-    <path
-      key={key}
-      data-stroke={strokeIndex}
-      {...(join === undefined ? {} : { 'data-join': strokeIndex })}
-      className={join === undefined ? 'play-crayon-stroke' : `play-crayon-stroke ${join}`}
-      d={d}
-      strokeWidth={CRAYON_WIDTH}
-      pathLength={1}
-      strokeDasharray={`${ratio(length)} ${ratio(1 - length)}`}
-      strokeDashoffset={ratio(-span.start)}
-    />
-  )
-}
-
-/**
- * 아직 채워지지 않은 구간 — `spans`의 여집합 (play-loop §5.3 ②의 "남은 점선").
- *
- * The spans a judge hands back are sorted and disjoint, so the gaps between
- * them are the whole of what is left, and that is precisely what the join
- * animation draws along.
- */
-function gapsOf(spans: readonly CoverageSpan[]): CoverageSpan[] {
-  const gaps: CoverageSpan[] = []
-  let reached = 0
-
-  for (const span of spans) {
-    if (span.start - reached > GAP_EPSILON) gaps.push({ start: reached, end: span.start })
-    reached = Math.max(reached, span.end)
-  }
-  if (1 - reached > GAP_EPSILON) gaps.push({ start: reached, end: 1 })
-
-  return gaps
-}
 
 /**
  * 전체 완성 순간에 얼려 둔 연출 (play-loop §5.8).
@@ -219,24 +146,41 @@ type SurfaceView = {
   readonly progress: TracingProgress
 }
 
+/** 획 하나가 지금까지 받은 것 — 지나간 구간과 완성 여부 (play-loop §8.3 겹 ①). */
+export type TracedStroke = {
+  readonly spans: readonly CoverageSpan[]
+  /** 65%에 닿아 나머지가 이어 그려진 획 (§5.3 ②). */
+  readonly complete: boolean
+}
+
+/**
+ * S3가 S4에 넘기는 종이 한 장 (play-loop §2.2 · §8.3).
+ *
+ * 그림이 아니라 자료다. The colouring screen redraws these on the same stage, in
+ * the same coordinates, at the same size — which is the whole of D-43: a line
+ * that changes size between screens is no longer the line the child drew.
+ */
+export type TracedArtwork = {
+  readonly art: TracingArt
+  /** 아이가 남긴 궤적 전부 — 밴드 밖 자국까지 (겹 ②). */
+  readonly trails: readonly string[]
+  readonly strokes: readonly TracedStroke[]
+}
+
 function openPaper(art: TracingArt): SurfaceView {
   const judge = createTracingJudge(art)
   return { art, judge, committed: [], live: null, progress: judge.progress() }
 }
 
 /**
- * 포인터 장부 — ref다. 렌더에 나타나지 않고, 컴포넌트 수명 동안만 산다.
+ * 그리는 중인 자국 — ref다. 렌더에 나타나지 않고, 컴포넌트 수명 동안만 산다.
  *
- * Module-level state would leak between the tests that check palm rejection, and
- * — more to the point — between two children on two stages.
+ * 포인터 장부(펜슬 관측·첫 포인터)는 `useStagePointer`가 들고 있다 — S4와 나눠 쓰는
+ * 규칙이라 한 곳에만 있다. Here is only what this surface itself is in the middle
+ * of: the mark being drawn, kept in a ref so an event that outruns a render still
+ * appends to the right string.
  */
-type PointerLedger = {
-  /** 펜슬이 한 번이라도 관측됐는가 (D-48). 되돌아가지 않는다. */
-  penSeen: boolean
-  /** 지금 그리고 있는 포인터. 두 번째 포인터는 여기서 걸린다. */
-  activeId: number | null
-  activeType: string | null
-  /** live 궤적의 현재 값 — 이벤트가 렌더보다 빨라도 어긋나지 않게 ref가 원본이다. */
+type LiveTrail = {
   live: string | null
   /** 이 종이에 첫 궤적이 시작됐는가 — 화살표가 나가는 신호 (§5.4). */
   started: boolean
@@ -246,20 +190,23 @@ export function TracingSurface({
   art,
   onDrawStart,
   onPictureComplete,
+  onArtwork,
 }: {
   art: TracingArt
   /** 첫 궤적이 시작될 때 한 번 — 시작점 화살표가 조용히 나간다 (§5.4). */
   onDrawStart?: () => void
   /** 전체 완성 연출이 끝났을 때 한 번, 0.8초 뒤 (§5.8). */
   onPictureComplete?: () => void
+  /**
+   * 종이의 현재 모습 — 바뀔 때마다 (play-loop §8.3 겹 ①·②).
+   *
+   * S4 is the same sheet of paper (§2.2), so what S3 leaves behind has to be
+   * handed on rather than redrawn. The parent keeps the last one and passes it
+   * to the colouring screen; nothing here waits for it or depends on it.
+   */
+  onArtwork?: (artwork: TracedArtwork) => void
 }) {
-  const ledger = useRef<PointerLedger>({
-    penSeen: false,
-    activeId: null,
-    activeType: null,
-    live: null,
-    started: false,
-  })
+  const trail = useRef<LiveTrail>({ live: null, started: false })
 
   /**
    * 판정기는 상태를 들고 있으므로 렌더마다 만들면 아이가 그은 것이 사라진다 — 종이
@@ -313,15 +260,6 @@ export function TracingSurface({
     handover.current = onPictureComplete
   }, [onPictureComplete])
 
-  /** 새 종이에는 반쯤 그리던 궤적도 잡고 있던 포인터도 없다. penSeen만 남는다 — 같은 손이다. */
-  useEffect(() => {
-    ledger.current.activeId = null
-    ledger.current.activeType = null
-    ledger.current.live = null
-    ledger.current.started = false
-    sparkled.current = []
-  }, [art])
-
   /**
    * 획이 완성될 때 그 획을 따라 반짝이 하나 (§5.3 ② 2항).
    *
@@ -359,32 +297,33 @@ export function TracingSurface({
     return () => window.clearTimeout(timer)
   }, [finale])
 
-  /**
-   * 클라이언트 좌표 → 무대 viewBox 좌표.
-   *
-   * The stage is a fixed aspect ratio (globals.css `play-stage-paper`), so the
-   * rect is all the transform there is — no `getScreenCTM`, which jsdom does
-   * not have and which would cost a matrix per move on the device. A stage with
-   * no size yet, or a coordinate that is not a number, yields no point rather
-   * than an exception (CLAUDE.md rule 4).
-   */
-  const toStage = (event: ReactPointerEvent<SVGSVGElement>): StagePoint | null => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (!(rect.width > 0) || !(rect.height > 0)) return null
+  /** 판정 한 점 — 궤적을 잇고, 진행이 실제로 바뀐 경우에만 상태를 갈아 끼운다. */
+  const mark = (point: StagePoint, opening: boolean) => {
+    // 첫 궤적 한 번만 (§5.4). 어느 획이든, 가이드 위든 빈 종이든 — 아이가 그리기
+    // 시작했다는 사실 하나가 화살표를 거두는 조건이다.
+    if (opening && !trail.current.started) {
+      trail.current.started = true
+      onDrawStart?.()
+    }
 
-    const x = (event.clientX - rect.left) * (STAGE_VIEWBOX.width / rect.width)
-    const y = (event.clientY - rect.top) * (STAGE_VIEWBOX.height / rect.height)
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+    // The engine hands back the same object when nothing moved, so a move over
+    // ground already covered costs no render at all.
+    const progress = opening ? judge.beginStroke(point) : judge.extendStroke(point)
 
-    return { x, y }
+    const live = opening ? moveTo(point) : trail.current.live + lineTo(point)
+    trail.current.live = live
+
+    setView((current) =>
+      current.live === live && current.progress === progress
+        ? current
+        : { ...current, live, progress },
+    )
   }
 
   /** 손을 뗀다 — 지금까지 그은 것을 확정하고, 이후 재계산에서 뺀다. */
   const commit = () => {
-    const finished = ledger.current.live
-    ledger.current.activeId = null
-    ledger.current.activeType = null
-    ledger.current.live = null
+    const finished = trail.current.live
+    trail.current.live = null
     if (finished === null) return
 
     setView((current) => ({
@@ -394,86 +333,44 @@ export function TracingSurface({
     }))
   }
 
+  const pointer = useStagePointer({
+    onBegin: (point) => mark(point, true),
+    onExtend: (point) => mark(point, false),
+    onEnd: commit,
+  })
+
+  /** 새 종이에는 반쯤 그리던 궤적도 잡고 있던 포인터도 없다. penSeen만 남는다 — 같은 손이다. */
+  const { reset } = pointer
+  useEffect(() => {
+    reset()
+    trail.current.live = null
+    trail.current.started = false
+    sparkled.current = []
+  }, [art, reset])
+
   /**
-   * 팜 리젝션 (§5.6 / D-48).
+   * 종이의 현재 모습을 위로 (§8.3).
    *
-   * A pen anywhere on the stage retires touch for the rest of the session, and
-   * if the palm got there first it is dropped mid-mark so the pencil can draw —
-   * a stage locked to the heel of a hand would be a stage that never draws.
-   * Until a pen shows up the finger is the pencil, and mouse is always let
-   * through so the stage can be looked at on a desktop.
+   * `view` changes exactly when something on the paper did, so this is the same
+   * beat as the render — no polling, no clock, and nothing recomputed. The live
+   * mark is included: a child whose finger is still down when the tin is tapped
+   * keeps that stroke (§8.2의 "그 지점에서 확정한다"와 같은 논리).
    */
-  const observe = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (event.pointerType !== 'pen' || ledger.current.penSeen) return
-    ledger.current.penSeen = true
-    if (ledger.current.activeType === 'touch') commit()
-  }
+  const report = useRef(onArtwork)
+  useEffect(() => {
+    report.current = onArtwork
+  }, [onArtwork])
 
-  const accepts = (event: ReactPointerEvent<SVGSVGElement>): boolean =>
-    event.pointerType !== 'touch' || !ledger.current.penSeen
-
-  /** 판정 한 점 — 궤적을 잇고, 진행이 실제로 바뀐 경우에만 상태를 갈아 끼운다. */
-  const draw = (point: StagePoint) => {
-    const opening = ledger.current.live === null
-
-    // 첫 궤적 한 번만 (§5.4). 어느 획이든, 가이드 위든 빈 종이든 — 아이가 그리기
-    // 시작했다는 사실 하나가 화살표를 거두는 조건이다.
-    if (opening && !ledger.current.started) {
-      ledger.current.started = true
-      onDrawStart?.()
-    }
-
-    // The engine hands back the same object when nothing moved, so a move over
-    // ground already covered costs no render at all.
-    const progress = opening ? judge.beginStroke(point) : judge.extendStroke(point)
-
-    const live = opening ? moveTo(point) : ledger.current.live + lineTo(point)
-    ledger.current.live = live
-
-    setView((current) =>
-      current.live === live && current.progress === progress
-        ? current
-        : { ...current, live, progress },
-    )
-  }
-
-  const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
-    observe(event)
-    if (!accepts(event)) return
-    // 첫 포인터 하나만 (§5.6 마지막 방어선).
-    if (ledger.current.activeId !== null) return
-
-    ledger.current.activeId = event.pointerId
-    ledger.current.activeType = event.pointerType
-
-    const point = toStage(event)
-    if (point !== null) draw(point)
-  }
-
-  const onPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
-    observe(event)
-    if (!accepts(event)) return
-
-    if (ledger.current.activeId !== event.pointerId) {
-      /*
-       * 무대 밖으로 나갔다 돌아온 손 (§5.6). The pointer was let go of at the
-       * edge, so this is a new mark starting where the hand came back in — the
-       * two are never bridged, which is the phantom line across the stage the
-       * design forbids.
-       */
-      if (ledger.current.activeId !== null || event.buttons === 0) return
-      ledger.current.activeId = event.pointerId
-      ledger.current.activeType = event.pointerType
-    }
-
-    const point = toStage(event)
-    if (point !== null) draw(point)
-  }
-
-  const onPointerEnd = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (ledger.current.activeId !== event.pointerId) return
-    commit()
-  }
+  useEffect(() => {
+    report.current?.({
+      art: view.art,
+      trails: view.live === null ? view.committed : [...view.committed, view.live],
+      strokes: view.progress.strokes.map((stroke) => ({
+        spans: stroke.spans,
+        complete: stroke.complete,
+      })),
+    })
+  }, [view])
 
   return (
     <svg
@@ -481,11 +378,7 @@ export function TracingSurface({
       aria-hidden="true"
       viewBox={`0 0 ${STAGE_VIEWBOX.width} ${STAGE_VIEWBOX.height}`}
       className="play-tracing-surface"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-      onPointerLeave={onPointerEnd}
+      {...pointer.handlers}
     >
       {/*
        * 지나간 구간만 (§5.3 ①). The guide's own path is redrawn in crayon with a

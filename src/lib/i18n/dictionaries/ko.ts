@@ -150,6 +150,27 @@ export const ko = {
   'trace.start': '여기부터!',
   'trace.toPaint': '색칠하기',
 
+  // ── 색칠 (S4) — play-loop §10.3 ────────────────────
+  'paint.comeAlive': '움직여 봐!',
+
+  // ── 색 이름 (S4 팔레트 · 결정 015의 name/nameAlt 쌍) ─
+  'colour.red.name': '빨강',
+  'colour.red.nameAlt': 'Red',
+  'colour.orange.name': '주황',
+  'colour.orange.nameAlt': 'Orange',
+  'colour.yellow.name': '노랑',
+  'colour.yellow.nameAlt': 'Yellow',
+  'colour.green.name': '초록',
+  'colour.green.nameAlt': 'Green',
+  'colour.blue.name': '파랑',
+  'colour.blue.nameAlt': 'Blue',
+  'colour.purple.name': '보라',
+  'colour.purple.nameAlt': 'Purple',
+  'colour.pink.name': '분홍',
+  'colour.pink.nameAlt': 'Pink',
+  'colour.brown.name': '갈색',
+  'colour.brown.nameAlt': 'Brown',
+
   // ── 마무리 · 오늘의 활동 (S6) — flows §7 · §9.2 ─────
   'session.end.heading': '오늘은 여기까지!',
   'session.end.body': '그린 그림은 잘 넣어 뒀어요',
