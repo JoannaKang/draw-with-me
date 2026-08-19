@@ -5,16 +5,32 @@ export const enGB: Messages = {
   'app.title': 'Draw With Me',
   'app.tagline': 'Drawing time for two-year-olds',
 
-  'setup.status.heading': 'Development environment ready',
-  'setup.status.body':
-    'No features yet. We settle the design guidelines first, then add behaviour one test at a time.',
+  // ── Session setup (S0) — flows §2 · §9.3 ──────────
+  'session.setup.heading': 'How long shall we play?',
+  'session.setup.guardianNote': 'A grown-up chooses on this screen',
+  'session.setup.preset.5': '5 min',
+  'session.setup.preset.10': '10 min',
+  'session.setup.preset.15': '15 min',
+  'session.setup.preset.20': '20 min',
+  'session.setup.preset.30': '30 min',
+  'session.setup.preset.default': 'Usual',
+  'session.setup.custom.open': 'Choose your own',
+  'session.setup.custom.unit': 'min',
+  'session.setup.custom.less': 'Less time',
+  'session.setup.custom.more': 'More time',
+  'session.setup.start': 'Start!',
+  'session.setup.start.hold': 'Press and hold to start',
 
-  'setup.probe.heading': 'Pencil input check',
-  'setup.probe.hint': 'Draw in this box with an Apple Pencil or a finger.',
-  'setup.probe.waiting': 'No input yet',
-  'setup.probe.pointerType': 'Input',
-  'setup.probe.pressure': 'Pressure',
-  'setup.probe.tilt': 'Tilt',
+  // ── Temporary development screens ─────────────────
+  'dev.session.running': 'Session running — the play screen arrives in the next step',
+  'dev.session.remaining': 'Time left',
+
+  'dev.probe.heading': 'Pencil input check',
+  'dev.probe.hint': 'Draw in this box with an Apple Pencil or a finger.',
+  'dev.probe.waiting': 'No input yet',
+  'dev.probe.pointerType': 'Input',
+  'dev.probe.pressure': 'Pressure',
+  'dev.probe.tilt': 'Tilt',
 
   'settings.language': 'Language',
 }

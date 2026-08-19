@@ -33,8 +33,8 @@ export function PencilProbe() {
 
   return (
     <section className="paper-card-alt p-6">
-      <h2 className="font-display text-2xl text-anchor">{t('setup.probe.heading')}</h2>
-      <p className="mt-2 text-base text-ink-soft">{t('setup.probe.hint')}</p>
+      <h2 className="font-display text-2xl text-anchor">{t('dev.probe.heading')}</h2>
+      <p className="mt-2 text-base text-ink-soft">{t('dev.probe.hint')}</p>
 
       <div
         onPointerDown={record}
@@ -44,17 +44,17 @@ export function PencilProbe() {
       >
         {reading ? (
           <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-ink tabular-nums">
-            <dt className="text-ink-soft">{t('setup.probe.pointerType')}</dt>
+            <dt className="text-ink-soft">{t('dev.probe.pointerType')}</dt>
             <dd>{reading.pointerType}</dd>
-            <dt className="text-ink-soft">{t('setup.probe.pressure')}</dt>
+            <dt className="text-ink-soft">{t('dev.probe.pressure')}</dt>
             <dd>{reading.pressure.toFixed(3)}</dd>
-            <dt className="text-ink-soft">{t('setup.probe.tilt')}</dt>
+            <dt className="text-ink-soft">{t('dev.probe.tilt')}</dt>
             <dd>
               {reading.tiltX}° / {reading.tiltY}°
             </dd>
           </dl>
         ) : (
-          <span>{t('setup.probe.waiting')}</span>
+          <span>{t('dev.probe.waiting')}</span>
         )}
       </div>
     </section>

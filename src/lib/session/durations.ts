@@ -1,5 +1,7 @@
 /** Guardian-facing session lengths, in minutes (flows §2.2 · §2.3). */
 
+export const MS_PER_MINUTE = 60_000
+
 export const PRESET_MINUTES = [5, 10, 15, 20, 30] as const
 
 export type PresetMinutes = (typeof PRESET_MINUTES)[number]
