@@ -42,6 +42,9 @@ export const enGB: Messages = {
   'subject.mode.pick': 'Pick one',
   'subject.mode.say': 'Say it',
 
+  // ── Theme board (S1a) · variations board (S1b) — flows §9.3 ──
+  'subject.showAll': 'See them all',
+
   // ── Theme board (S1a) — name pairs, this locale first ──
   'subject.dinosaur.name': 'Dinosaur',
   'subject.dinosaur.nameAlt': '공룡',
@@ -60,8 +63,92 @@ export const enGB: Messages = {
   'subject.flower.name': 'Flower',
   'subject.flower.nameAlt': '꽃',
 
+  // ── Variations board questions (S1b) — one per theme, no interpolation ──
+  'subject.dinosaur.question': 'What kind of dinosaur?',
+  'subject.cat.question': 'What kind of cat?',
+  'subject.dog.question': 'What kind of dog?',
+  'subject.fish.question': 'What kind of fish?',
+  'subject.car.question': 'What kind of car?',
+  'subject.butterfly.question': 'What kind of butterfly?',
+  'subject.apple.question': 'What kind of apple?',
+  'subject.flower.question': 'What kind of flower?',
+
+  // ── Variation names (S1b cards) — theme-variations §3 · §5.
+  //    The pair is flipped here: `name` is always this locale's (decision 015).
+  'variation.dinosaur.football.name': 'Dinosaur playing football',
+  'variation.dinosaur.football.nameAlt': '축구하는 공룡',
+  'variation.dinosaur.swim.name': 'Swimming dinosaur',
+  'variation.dinosaur.swim.nameAlt': '수영하는 공룡',
+  'variation.dinosaur.fire.name': 'Fire-breathing dinosaur',
+  'variation.dinosaur.fire.nameAlt': '불 뿜는 공룡',
+  'variation.dinosaur.cake.name': 'Dinosaur with a cake',
+  'variation.dinosaur.cake.nameAlt': '케이크 든 공룡',
+
+  'variation.cat.spaceSuit.name': 'Cat in a spacesuit',
+  'variation.cat.spaceSuit.nameAlt': '우주복 입은 고양이',
+  'variation.cat.hat.name': 'Cat in a hat',
+  'variation.cat.hat.nameAlt': '모자 쓴 고양이',
+  'variation.cat.nap.name': 'Sleeping cat',
+  'variation.cat.nap.nameAlt': '낮잠 자는 고양이',
+  'variation.cat.umbrella.name': 'Cat with an umbrella',
+  'variation.cat.umbrella.nameAlt': '우산 쓴 고양이',
+
+  'variation.dog.ball.name': 'Dog with a ball',
+  'variation.dog.ball.nameAlt': '공 물고 오는 강아지',
+  'variation.dog.bath.name': 'Dog in the bath',
+  'variation.dog.bath.nameAlt': '목욕하는 강아지',
+  'variation.dog.party.name': 'Dog in a party hat',
+  'variation.dog.party.nameAlt': '생일 모자 쓴 강아지',
+  'variation.dog.snow.name': 'Dog in the snow',
+  'variation.dog.snow.nameAlt': '눈밭의 강아지',
+
+  'variation.fish.crown.name': 'Fish with a crown',
+  'variation.fish.crown.nameAlt': '왕관 쓴 물고기',
+  'variation.fish.hat.name': 'Fish in a hat',
+  'variation.fish.hat.nameAlt': '모자 쓴 물고기',
+  'variation.fish.rainbow.name': 'Rainbow fish',
+  'variation.fish.rainbow.nameAlt': '무지개 물고기',
+  'variation.fish.sky.name': 'Flying fish',
+  'variation.fish.sky.nameAlt': '하늘 나는 물고기',
+
+  'variation.car.fireEngine.name': 'Fire engine',
+  'variation.car.fireEngine.nameAlt': '소방차',
+  'variation.car.iceCream.name': 'Ice cream van',
+  'variation.car.iceCream.nameAlt': '아이스크림 차',
+  'variation.car.stars.name': 'Car covered in stars',
+  'variation.car.stars.nameAlt': '별 붙인 자동차',
+  'variation.car.sky.name': 'Flying car',
+  'variation.car.sky.nameAlt': '하늘 나는 자동차',
+
+  'variation.butterfly.rainbow.name': 'Rainbow butterfly',
+  'variation.butterfly.rainbow.nameAlt': '무지개 나비',
+  'variation.butterfly.flower.name': 'Butterfly on a flower',
+  'variation.butterfly.flower.nameAlt': '꽃 위의 나비',
+  'variation.butterfly.sparkle.name': 'Sparkly butterfly',
+  'variation.butterfly.sparkle.nameAlt': '반짝이 나비',
+  'variation.butterfly.crown.name': 'Butterfly with a crown',
+  'variation.butterfly.crown.nameAlt': '왕관 쓴 나비',
+
+  'variation.apple.smile.name': 'Smiling apple',
+  'variation.apple.smile.nameAlt': '웃는 사과',
+  'variation.apple.hat.name': 'Apple in a hat',
+  'variation.apple.hat.nameAlt': '모자 쓴 사과',
+  'variation.apple.friend.name': 'Apple with a little friend',
+  'variation.apple.friend.nameAlt': '친구 있는 사과',
+  'variation.apple.branch.name': 'Apple on a branch',
+  'variation.apple.branch.nameAlt': '나무에 달린 사과',
+
+  'variation.flower.sunflower.name': 'Sunflower',
+  'variation.flower.sunflower.nameAlt': '해바라기',
+  'variation.flower.pot.name': 'Flower in a pot',
+  'variation.flower.pot.nameAlt': '화분에 심은 꽃',
+  'variation.flower.watering.name': 'Flower being watered',
+  'variation.flower.watering.nameAlt': '물 주는 꽃',
+  'variation.flower.butterfly.name': 'Flower with a butterfly',
+  'variation.flower.butterfly.nameAlt': '나비가 앉은 꽃',
+
   // ── Temporary development screens ─────────────────
-  'dev.variations.pending': 'The variations board arrives in the next step',
+  'dev.picked.pending': 'The drawing screen arrives in the next step',
 
   'dev.probe.heading': 'Pencil input check',
   'dev.probe.hint': 'Draw in this box with an Apple Pencil or a finger.',

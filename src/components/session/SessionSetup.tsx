@@ -13,6 +13,7 @@ import {
   type PresetMinutes,
 } from '@/lib/session/durations'
 import { sessionStore } from '@/lib/session/sessionStore'
+import { countSessionStart } from '@/lib/subjects/rotation'
 
 /**
  * S0 — the only screen with nothing for the child to touch (flows §2).
@@ -120,7 +121,12 @@ export function SessionSetup() {
       )}
 
       <HoldButton
-        onComplete={() => sessionStore.startSession()}
+        onComplete={() => {
+          /* flows §6.8 fixes the variation sets at exactly this moment, so the
+             session count moves here rather than when the board mounts. */
+          countSessionStart()
+          sessionStore.startSession()
+        }}
         hint={t('session.setup.start.hold')}
         className="bg-card px-12 py-5 font-display text-3xl text-ink"
       >

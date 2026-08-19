@@ -2,9 +2,16 @@
 
 import { useEffect, useState } from 'react'
 
+import { PropArt } from './PropArt'
 import { ThemeArt } from './ThemeArt'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
+import { currentRotation } from '@/lib/subjects/rotation'
 import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
+import {
+  visibleVariations,
+  type PropKind,
+  type Variation,
+} from '@/lib/subjects/variations'
 
 /**
  * S1 — "뭐 그리고 싶어?" (flows §6).
@@ -26,6 +33,28 @@ export const POP_MS = 220
 
 type Mode = 'pick' | 'say'
 
+/** What the child pointed at, once — the plain card is the theme itself (§6.7). */
+type Choice = { theme: ThemeSlug; variation: Variation | null }
+
+/** One face of the variations board: a picture, a prop and a pair of names. */
+type Card = {
+  id: string
+  /** i18n stem; the pair is `${key}.name` / `${key}.nameAlt` (§9.6). */
+  key: Variation['key'] | `subject.${ThemeSlug}`
+  prop: PropKind | null
+}
+
+/** The stamp in progress, and what it turns into when the beat is over. */
+type Pop = { card: string; commit: () => void }
+
+function cardOf({ theme, variation }: Choice): Card {
+  // Plain borrows the theme's own name and picture so it reads as "the one I
+  // just pointed at" rather than as a fifth option (§6.7 P4 · §9.6).
+  return variation === null
+    ? { id: 'plain', key: `subject.${theme}`, prop: null }
+    : { id: variation.slug, key: variation.key, prop: variation.prop }
+}
+
 /** Hand-pinned, not machine-set (tone & manner §7): the paper leans, the tap
  *  target stays square. Literal classes so Tailwind can see them. */
 const TILT = ['rotate-1', '-rotate-2', 'rotate-2', '-rotate-1'] as const
@@ -33,22 +62,28 @@ const TILT = ['rotate-1', '-rotate-2', 'rotate-2', '-rotate-1'] as const
 export function SubjectBoards() {
   const { t } = useLocale()
   const [mode, setMode] = useState<Mode>('pick')
-  /* The card being stamped, and the theme whose board is showing. Local state
-     on purpose: the mode is not remembered across sessions (decision 030), and
-     a theme is not a decision yet, so the session store hears nothing (§6.6). */
-  const [popping, setPopping] = useState<ThemeSlug | null>(null)
-  const [picked, setPicked] = useState<ThemeSlug | null>(null)
+  /* The card being stamped, the theme whose board is showing, and the one
+     choice of this turn. Local state on purpose: the mode is not remembered
+     across sessions (decision 030), a theme is not a decision yet (§6.6), and
+     the choice belongs to the drawing screens rather than to the clock. */
+  const [pop, setPop] = useState<Pop | null>(null)
+  const [theme, setTheme] = useState<ThemeSlug | null>(null)
+  const [chosen, setChosen] = useState<Choice | null>(null)
+  /* Read once, when the board comes up with the session, and held for the
+     whole of it: the three cards a theme shows may not change underfoot
+     (§6.8). The count itself moves at the S0 start hold. */
+  const [rotation] = useState(currentRotation)
 
   useEffect(() => {
-    if (popping === null) return
+    if (pop === null) return
 
     const timer = window.setTimeout(() => {
-      setPicked(popping)
-      setPopping(null)
+      pop.commit()
+      setPop(null)
     }, POP_MS)
 
     return () => window.clearTimeout(timer)
-  }, [popping])
+  }, [pop])
 
   const chooseMode = (next: Mode) => {
     // Choosing what is already chosen is a no-op — no wobble, no line of
@@ -57,22 +92,46 @@ export function SubjectBoards() {
     setMode(next)
   }
 
-  const showPicking = mode === 'pick'
+  /* While one card is being stamped the others go quiet rather than queueing a
+     second turn. Nothing tells the child so (decision 035). */
+  const stamp = (card: string, commit: () => void) => {
+    if (pop === null) setPop({ card, commit })
+  }
+
+  const writing = mode === 'say'
+  /* The variations board proper — not the stand-in that follows a choice. */
+  const onVariations = !writing && theme !== null && chosen === null
 
   return (
     <section data-testid="subject-boards" className="flex w-full flex-col items-center gap-4">
       {/* The one message on the screen, shared by every board and never moved
-          when the paper turns (§6.15.1). */}
+          when the paper turns (§6.15.1). On the variations board the same slot
+          asks the narrower question (§6.7); the writing board keeps the open
+          one, because nothing there is bound to a theme (§6.12). */}
       <h2 className="marker-underline font-display text-3xl text-anchor">
-        {t('subject.heading')}
+        {t(writing || theme === null ? 'subject.heading' : `subject.${theme}.question`)}
       </h2>
 
       {/* The grown-up's line, quieter and lower than the child's (§8.1). The
-          arrow is a doodle pointing at the next step, never a control (§6.2). */}
-      <p className="flex items-center gap-2 text-sm text-ink-soft">
-        {t('subject.guardianNote')}
-        {showPicking ? <GuardianArrow /> : null}
-      </p>
+          arrow is a doodle pointing at the next step, never a control (§6.2).
+          "모두 보기" sits at the end of this line — the grown-up's voice, and
+          out of the way of the four cards (§6.9). */}
+      <div className="relative flex w-full items-center justify-center">
+        <p className="flex items-center gap-2 text-sm text-ink-soft">
+          {t('subject.guardianNote')}
+          {writing ? null : <GuardianArrow />}
+        </p>
+
+        {onVariations ? (
+          <button
+            type="button"
+            onClick={() => setTheme(null)}
+            className="absolute right-0 text-sm text-ink-soft underline decoration-dotted underline-offset-4"
+          >
+            {t('subject.showAll')}
+          </button>
+        ) : null}
+      </div>
 
       {/* Tabs and board are one piece of paper: no gap between them, or the
           tab stops reading as the edge of the sheet in front (§6.14.2). */}
@@ -80,14 +139,22 @@ export function SubjectBoards() {
         <ModeTabs mode={mode} onChoose={chooseMode} />
 
         <div className="paper-card w-full p-4">
-          {showPicking ? (
-            picked === null ? (
-              <ThemeGrid popping={popping} onPick={setPopping} />
-            ) : (
-              <VariationsPending slug={picked} />
-            )
-          ) : (
+          {writing ? (
             <WritingBoard />
+          ) : chosen !== null ? (
+            <PickedPending choice={chosen} />
+          ) : theme === null ? (
+            <ThemeGrid
+              popping={pop?.card ?? null}
+              onPick={(slug) => stamp(slug, () => setTheme(slug))}
+            />
+          ) : (
+            <VariationBoard
+              theme={theme}
+              rotation={rotation}
+              popping={pop?.card ?? null}
+              onPick={(choice) => stamp(cardOf(choice).id, () => setChosen(choice))}
+            />
           )}
         </div>
       </div>
@@ -143,7 +210,7 @@ function ThemeGrid({
   popping,
   onPick,
 }: {
-  popping: ThemeSlug | null
+  popping: string | null
   onPick: (slug: ThemeSlug) => void
 }) {
   const { t } = useLocale()
@@ -155,9 +222,7 @@ function ThemeGrid({
           key={theme.slug}
           type="button"
           data-testid={`theme-card-${theme.slug}`}
-          /* While one card is being stamped the others go quiet rather than
-             queueing a second turn. Nothing tells the child so. */
-          onClick={() => (popping === null ? onPick(theme.slug) : undefined)}
+          onClick={() => onPick(theme.slug)}
           className="flex p-2"
         >
           <span
@@ -185,19 +250,112 @@ function ThemeGrid({
 }
 
 /**
- * Development stand-in for the variations board (S1b, step 6). It shows the
- * theme that was just tapped so the turn is visible; there is deliberately no
- * way back, because the way back is "모두 보기", which S1b brings with it (§6.9).
+ * S1b — the same question, narrowed (§6.7).
+ *
+ * Four cards in one row: plain first and always in the same place, then the
+ * three variations this session turned up (§6.8). Four rather than eight, and
+ * each card bigger than a theme card, so the second board is easier to hit than
+ * the first — the load of choosing goes down, not up (§6.11).
  */
-function VariationsPending({ slug }: { slug: ThemeSlug }) {
+function VariationBoard({
+  theme,
+  rotation,
+  popping,
+  onPick,
+}: {
+  theme: ThemeSlug
+  rotation: number
+  popping: string | null
+  onPick: (choice: Choice) => void
+}) {
+  const choices: Choice[] = [
+    { theme, variation: null },
+    ...visibleVariations(theme, rotation).map((variation) => ({ theme, variation })),
+  ]
+
+  return (
+    <div className="grid grid-cols-4 gap-4">
+      {choices.map((choice, index) => {
+        const card = cardOf(choice)
+
+        return (
+          <button
+            key={card.id}
+            type="button"
+            data-testid={`variation-card-${card.id}`}
+            onClick={() => onPick(choice)}
+            className="flex p-2"
+          >
+            <span
+              className={`paper-card flex w-full flex-col items-center gap-1 p-4 ${
+                TILT[index % TILT.length]
+              } ${popping === card.id ? 'stamp-pop' : ''}`}
+            >
+              <CardFace theme={theme} card={card} size="w-32" />
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * A card's picture and its two names.
+ *
+ * The picture is the theme's own drawing with one prop laid over it: a theme's
+ * four cards share a tracing layer (drawing contract 7), so what tells them
+ * apart is the colouring layer, and the prop is the visible part of it (§6.7).
+ * The prop keeps to a corner — the biggest area to colour is always the subject
+ * itself (theme-variations §2.2 C4).
+ */
+function CardFace({
+  theme,
+  card,
+  size,
+}: {
+  theme: ThemeSlug
+  card: Card
+  size: string
+}) {
   const { t } = useLocale()
 
   return (
-    <div className="flex flex-col items-center gap-4 p-6">
-      <span className="aspect-square w-28">
-        <ThemeArt slug={slug} />
+    <>
+      <span className={`relative flex aspect-square items-center justify-center ${size}`}>
+        <ThemeArt slug={theme} />
+        {card.prop === null ? null : (
+          <span className="absolute right-0 bottom-0 h-1/2 w-1/2">
+            <PropArt kind={card.prop} />
+          </span>
+        )}
       </span>
-      <p className="text-base text-ink-soft">{t('dev.variations.pending')}</p>
+      {/* Decision 015: this locale's name above, the other language below. */}
+      <span className="font-display text-2xl leading-tight text-ink">
+        {t(`${card.key}.name`)}
+      </span>
+      <span className="text-sm leading-tight text-ink-soft">
+        {t(`${card.key}.nameAlt`)}
+      </span>
+    </>
+  )
+}
+
+/**
+ * Development stand-in for S2 (step 7). The choice is made and the card is on
+ * screen with its name; the drawing screen that should follow does not exist
+ * yet. No way back from here on purpose — the way back is finishing a drawing.
+ */
+function PickedPending({ choice }: { choice: Choice }) {
+  const { t } = useLocale()
+
+  return (
+    <div
+      data-testid="picked"
+      className="flex flex-col items-center gap-3 p-6"
+    >
+      <CardFace theme={choice.theme} card={cardOf(choice)} size="w-28" />
+      <p className="text-base text-ink-soft">{t('dev.picked.pending')}</p>
     </div>
   )
 }
