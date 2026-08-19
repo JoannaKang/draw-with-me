@@ -37,8 +37,32 @@ export const ko = {
   'timer.paused.heading': '잠깐 쉬는 중',
   'timer.paused.body': '어른이 다시 시작해 주면 이어서 놀 수 있어요',
 
+  // ── S1 공통 — 세 판이 나눠 쓰는 질문 (flows §6.1 · §9.2) ──
+  'subject.heading': '뭐 그리고 싶어?',
+  'subject.guardianNote': '아이가 말하면 어른이 적어 주세요',
+  'subject.mode.pick': '고르기',
+  'subject.mode.say': '말하기',
+
+  // ── 테마판 (S1a) — 이름 쌍 (flows §9.1 · 결정 015) ──
+  'subject.dinosaur.name': '공룡',
+  'subject.dinosaur.nameAlt': 'Dinosaur',
+  'subject.cat.name': '고양이',
+  'subject.cat.nameAlt': 'Cat',
+  'subject.dog.name': '강아지',
+  'subject.dog.nameAlt': 'Dog',
+  'subject.fish.name': '물고기',
+  'subject.fish.nameAlt': 'Fish',
+  'subject.car.name': '자동차',
+  'subject.car.nameAlt': 'Car',
+  'subject.butterfly.name': '나비',
+  'subject.butterfly.nameAlt': 'Butterfly',
+  'subject.apple.name': '사과',
+  'subject.apple.nameAlt': 'Apple',
+  'subject.flower.name': '꽃',
+  'subject.flower.nameAlt': 'Flower',
+
   // ── 개발용 임시 화면 (다음 단계에서 실제 화면으로 교체) ──
-  'dev.session.running': '세션 진행 중 — 다음 단계에서 놀이 화면이 생겨요',
+  'dev.variations.pending': '변주판은 다음 단계에서 생겨요',
 
   'dev.probe.heading': '펜슬 입력 확인',
   'dev.probe.hint': '이 칸에 애플펜슬이나 손가락으로 그어 보세요.',

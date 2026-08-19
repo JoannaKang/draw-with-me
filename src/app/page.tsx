@@ -4,9 +4,9 @@ import { useSyncExternalStore } from 'react'
 
 import { LanguageToggle } from '@/components/LanguageToggle'
 import { PauseCover } from '@/components/session/PauseCover'
-import { SessionRunningDev } from '@/components/session/SessionRunningDev'
 import { SessionSetup } from '@/components/session/SessionSetup'
 import { TimerBar } from '@/components/session/TimerBar'
+import { SubjectBoards } from '@/components/subjects/SubjectBoards'
 import { sessionStore } from '@/lib/session/sessionStore'
 
 export default function Home() {
@@ -49,7 +49,7 @@ export default function Home() {
           /* The child's area, and the sheet that covers it during a pause. The
              guardian strip above is outside this box and stays reachable. */
           <div className="relative">
-            <SessionRunningDev />
+            <SubjectBoards />
             {isPaused ? <PauseCover /> : null}
           </div>
         )}
