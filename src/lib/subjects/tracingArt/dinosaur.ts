@@ -14,8 +14,10 @@ import type { TracingArt } from '../tracing'
  *                   chest and runs out along the throat, ending short of the
  *                   back line so the head reads as open, not as a mouth full
  *                   of teeth (theme-variations §2.5 S1 — 무표정).
- *   2 뒷다리       — one ∪ under the rump: down, along the ground, back up.
- *   3 앞다리       — the same ∪ under the chest.
+ *   2 뒷다리       — one straight-ish sweep down from the rump. A ∪-shaped
+ *                   pair would bend twice (계약 2항) and put its own two lines
+ *                   closer than 2W (계약 5항), so each leg is a single stroke.
+ *   3 앞다리       — the same single sweep down from the chest.
  *
  * There is no face. Every feature small enough to draw an eye or a smile with
  * is below the contract's minimum stroke length, and detail of that size is
