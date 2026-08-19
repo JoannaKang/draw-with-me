@@ -282,6 +282,25 @@ describe('PlayFlow — 작품 레코드 (play-loop §8.3 · §8.4)', () => {
     expect(record.traced?.trails.length).toBeGreaterThan(0)
   })
 
+  it('색칠 중에 시계가 끝나도 그 시점의 채움까지 담긴다 (§8.1 S4 행)', () => {
+    const { unmount } = mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    traceOne()
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    paintOne('dinosaur')
+
+    unmount()
+
+    const record = drawingsStore.getSnapshot()[0]!
+    // 모서리를 톡 치지 않았으므로 종이는 아직 색칠 중이다 — 살아나지 않았다.
+    expect(record.stage).toBe('colouring')
+    expect(record.painted?.fills.length).toBeGreaterThan(0)
+    // 세 겹이 함께다: S3에서 그은 것도 색칠 종이 안에 그대로 있다.
+    expect(record.painted?.traced?.trails.length).toBeGreaterThan(0)
+    expect(record.traced?.trails.length).toBeGreaterThan(0)
+  })
+
   it('한 획도 긋지 않고 끝난 종이도 그대로 한 장이다 (§8.4 반례 검토)', () => {
     const { unmount } = mountFlow()
     confirm('dinosaur')

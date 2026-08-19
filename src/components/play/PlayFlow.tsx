@@ -134,6 +134,14 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
    */
   const latest = useRef<TracedArtwork | null>(null)
 
+  /**
+   * 마지막으로 본 색칠 종이 (결정 044).
+   *
+   * `latest`와 같은 구조의 S4판이다. 살아난 뒤에는 비운다 — 그 순간 레코드가 결정본을
+   * 받았으므로, 무대가 걷힐 때 같은 내용을 한 번 더 밀어 넣을 이유가 없다.
+   */
+  const latestPainted = useRef<PaintedArtwork | null>(null)
+
   /** 지금 아이 앞에 있는 종이의 레코드 (§8.3). 고르는 판에서는 없다. */
   const record = useRef<string | null>(null)
 
@@ -147,13 +155,23 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
    * 시간 계산이 두 곳으로 갈라지지도 않는다. 정지는 언마운트가 아니라 커버라(§8.2) 여기
    * 걸리지 않는다.
    *
-   * 담는 것은 `latest` — S3이 획마다 보내 준 마지막 모습이다. 이어 그리지 않고, 그대로.
+   * 담는 것은 두 ref가 받아 둔 마지막 모습이다 — S3의 궤적과, 색칠 중이었다면 그 시점의
+   * 채움까지 (§8.1 S3·S4 행). 이어 그리지도, 마저 칠하지도 않고 그대로.
    */
   useEffect(() => {
     return () => {
       const id = record.current
+      if (id === null) return
+
       const paper = latest.current
-      if (id && paper) drawingsStore.update(id, { traced: paper })
+      const painted = latestPainted.current
+      if (paper === null && painted === null) return
+
+      /* 단계는 보내지 않는다 — 색칠 중이던 종이는 색칠 중인 채로 남는다. */
+      drawingsStore.update(id, {
+        ...(paper === null ? {} : { traced: paper }),
+        ...(painted === null ? {} : { painted }),
+      })
     }
   }, [])
 
@@ -171,6 +189,7 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
           onConfirm={(theme, variationKey) => {
             /* 새 바퀴 = 새 종이. 앞 장의 것을 하나도 물려받지 않는다. */
             latest.current = null
+            latestPainted.current = null
             record.current = null
             send({ kind: 'confirm', theme, variationKey })
           }}
@@ -211,10 +230,15 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
         <PaintingBoard
           colouring={colouringArtFor(stage.theme)}
           traced={stage.traced}
+          onArtwork={(painted) => {
+            latestPainted.current = painted
+          }}
           onComeAlive={(painted) => {
             if (record.current) {
               drawingsStore.update(record.current, { stage: 'alive', painted })
             }
+            /* 결정본이 들어갔다 — 무대가 걷힐 때 같은 것을 한 번 더 밀지 않는다. */
+            latestPainted.current = null
             send({ kind: 'comeAlive', painted })
           }}
         />

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { PaintingSurface, type PaintedMark } from './PaintingSurface'
 import { PlayStage } from './PlayStage'
@@ -59,6 +59,11 @@ export type PaintedFill = {
   readonly colour: CrayonColour
 }
 
+/** 무대가 쓰는 값(닿은 자리·번짐 반지름·덧칠 횟수)은 작품에 남지 않는다. */
+function asFills(fills: readonly Fill[]): readonly PaintedFill[] {
+  return fills.map((fill) => ({ slug: fill.slug, colour: fill.colour }))
+}
+
 /**
  * S4가 S5에 넘기는 종이 한 장 (play-loop §7.2 · §8.3).
  *
@@ -80,12 +85,21 @@ export function PaintingBoard({
   colouring,
   traced,
   onComeAlive,
+  onArtwork,
 }: {
   colouring: ColouringArt
   /** S3에서 온 종이. 없으면 빈 종이에 색칠만 한다. */
   traced?: TracedArtwork | null
   /** 들린 모서리를 톡 쳤다 — 한 번만, 그 순간의 종이와 함께 (§6.7 · §8.3). */
   onComeAlive: (painted: PaintedArtwork) => void
+  /**
+   * 종이의 현재 모습 — 바뀔 때마다 (play-loop §8.3 겹 ②·③).
+   *
+   * `TracingSurface`의 `onArtwork`와 같은 자리의 같은 일이다: 시계는 색칠 중에도
+   * 끝나고, 그때 저장되는 것은 **그 시점의 채움까지**다 (§8.1 S4 행). 부모는 이것을
+   * ref에 쌓아 두었다가 무대가 걷힐 때 한 번 쓴다 — 채움마다 저장이 끼어들지 않는다.
+   */
+  onArtwork?: (painted: PaintedArtwork) => void
 }) {
   const { t } = useLocale()
 
@@ -114,10 +128,31 @@ export function PaintingBoard({
     onComeAlive({
       colouring,
       traced: traced ?? null,
-      fills: fills.map((fill) => ({ slug: fill.slug, colour: fill.colour })),
+      fills: asFills(fills),
       marks: marks.current,
     })
   }
+
+  /**
+   * 지금 이 종이의 모습을 부모에게 (§8.3).
+   *
+   * `TracingSurface`와 같은 처리: 콜백은 ref에 담아, 부모가 매 렌더 새 함수를 넘겨도
+   * 보고가 다시 돌지 않게 한다.
+   */
+  const report = useRef(onArtwork)
+  useEffect(() => {
+    report.current = onArtwork
+  }, [onArtwork])
+
+  /* 채움이 바뀔 때마다. 자국은 렌더를 만들지 않으므로 `onMarks` 쪽에서 따로 보고한다. */
+  useEffect(() => {
+    report.current?.({
+      colouring,
+      traced: traced ?? null,
+      fills: asFills(fills),
+      marks: marks.current,
+    })
+  }, [colouring, traced, fills])
 
   /**
    * 크레용이 영역에 닿았다 (§6.2 · §6.5).
@@ -174,6 +209,12 @@ export function PaintingBoard({
         onPaint={paint}
         onMarks={(made) => {
           marks.current = made
+          report.current?.({
+            colouring,
+            traced: traced ?? null,
+            fills: asFills(fills),
+            marks: made,
+          })
         }}
       />
 
