@@ -4,6 +4,7 @@
 
 만 2세 아이가 외출 상황에서 5~15분 몰입할 수 있는 웹 기반 따라 그리기 · 색칠하기 놀이.
 제품 요구사항은 `Docs/PRD.md`, 결정 기록은 `Docs/records/decision-log.md`에 있다.
+**진행 상황과 다음 작업 후보는 `Docs/records/handover.md`** — 새 세션은 여기부터 읽는다.
 
 ## 실행 환경
 
