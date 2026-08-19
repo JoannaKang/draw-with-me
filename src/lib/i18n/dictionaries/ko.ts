@@ -29,7 +29,6 @@ export const ko = {
   'timer.wrapUp.three': '셋',
   'timer.wrapUp.two': '둘',
   'timer.wrapUp.one': '하나',
-  'timer.wrapUp.farewell': '안녕!',
 
   // ── 일시정지 · 재개 (L2) — flows §5 · §9.2 ─────────
   'timer.pause.hold': '길게 눌러 잠깐 멈추기',
@@ -146,6 +145,16 @@ export const ko = {
   'variation.flower.watering.nameAlt': 'Flower being watered',
   'variation.flower.butterfly.name': '나비가 앉은 꽃',
   'variation.flower.butterfly.nameAlt': 'Flower with a butterfly',
+
+  // ── 마무리 · 오늘의 활동 (S6) — flows §7 · §9.2 ─────
+  'session.end.heading': '오늘은 여기까지!',
+  'session.end.body': '그린 그림은 잘 넣어 뒀어요',
+  'summary.heading': '오늘의 그리기',
+  'summary.duration': '함께한 시간',
+  'summary.paused': '잠깐 멈춤',
+  'summary.unit.minutes': '분',
+  'summary.unit.times': '번',
+  'summary.again': '한 번 더 정하기',
 
   // ── 개발용 임시 화면 (다음 단계에서 실제 화면으로 교체) ──
   'dev.picked.pending': '도안 화면은 다음 단계에서 생겨요',

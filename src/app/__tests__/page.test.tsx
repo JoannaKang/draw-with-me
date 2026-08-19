@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Home from '../page'
 import { HOLD_MS } from '@/components/HoldButton'
+import { FAREWELL_MS } from '@/components/session/SessionEnd'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
@@ -97,6 +98,46 @@ describe('Home', () => {
     holdStart()
 
     expect(screen.getByText('5')).toBeInTheDocument()
+  })
+})
+
+describe('Home when the session is spent', () => {
+  const MINUTE = 60_000
+
+  function spendTheSession() {
+    holdStart()
+    act(() => {
+      vi.advanceTimersByTime(15 * MINUTE)
+    })
+  }
+
+  it('takes the crayon away and gives the screen to the goodbye', () => {
+    renderHome()
+
+    spendTheSession()
+
+    // screen-map §0.3: L1 is gone at S6 — there is no time left to show.
+    expect(screen.queryByTestId('timer-crayon')).toBeNull()
+    expect(screen.queryByText('남은 시간')).toBeNull()
+    expect(screen.queryByTestId('subject-boards')).toBeNull()
+    expect(screen.getByText('오늘은 여기까지!')).toBeInTheDocument()
+  })
+
+  it('turns to the grown-up on its own, and back to S0 on a tap', () => {
+    renderHome()
+    spendTheSession()
+
+    act(() => {
+      vi.advanceTimersByTime(FAREWELL_MS)
+    })
+    expect(screen.getByText('오늘의 그리기')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '한 번 더 정하기' }))
+
+    // The round closes where it opened (flows §2.5 `idle`).
+    expect(screen.getByText('얼마나 놀까요?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '시작!' })).toBeInTheDocument()
+    expect(screen.queryByText('오늘의 그리기')).toBeNull()
   })
 })
 

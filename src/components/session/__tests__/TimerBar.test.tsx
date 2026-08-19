@@ -142,13 +142,13 @@ describe('TimerBar closing notice', () => {
     expect(screen.queryByText('둘')).toBeNull()
   })
 
-  it('says goodbye once the session is spent', () => {
+  it('falls silent once the session is spent — the goodbye is S6’s', () => {
     renderRunning(5)
 
     advance(5 * MINUTE)
 
-    expect(screen.getByText('안녕!')).toBeInTheDocument()
     expect(screen.queryByText('하나')).toBeNull()
+    expect(screen.queryByText('조금만 더 놀 수 있어요')).toBeNull()
   })
 
   it('never raises an alert — the closing count is spoken politely', () => {
