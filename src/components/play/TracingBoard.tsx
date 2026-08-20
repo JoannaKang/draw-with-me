@@ -140,13 +140,21 @@ function CrayonTin({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** 뚜껑이 덮인 통 하나. 색은 전부 기존 토큰이다 (결정 033). */
+/**
+ * 뚜껑이 덮인 통 하나. 색은 전부 기존 토큰이다 (결정 033).
+ *
+ * **누를 수 있는 물건으로** 다듬었다 (3라운드 ui). 앞의 그림은 크림 바탕에 크림 상자라
+ * 종이에 인쇄된 그림으로 보였고, 이 화면에서 유일하게 손이 가는 물건이 그러면 곤란하다
+ * (§2.1 — 손이 어디로 가든 무언가는 일어난다). 입체는 최소한이다: 블러 그림자가 아니라
+ * 판 어긋난 오프셋 솔리드 하나(톤앤매너 6장), 몸통보다 넓은 뚜껑, 뚜껑과 몸통 사이의
+ * 그늘 한 줄. 규격(아이 타깃)과 판정은 그대로다.
+ */
 function ClosedTin() {
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 72 52"
-      className="h-24 w-32"
+      viewBox="0 0 78 56"
+      className="h-28 w-36"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.4"
@@ -154,19 +162,32 @@ function ClosedTin() {
       strokeLinejoin="round"
     >
       {/* 통 몸통 — 손으로 그은 것처럼 살짝 기운 상자. */}
-      <g transform="rotate(-2 36 26)">
-        <path
-          d="M8 18h56v26q0 4-4 4H12q-4 0-4-4z"
-          fill="var(--color-card)"
-        />
-        {/* 통에 그려진 크레용들 — 뚜껑은 닫혀 있고, 그림만 보인다. */}
-        <g strokeWidth="0" >
-          <rect x="16" y="26" width="7" height="14" rx="2" fill="var(--color-point-red)" />
-          <rect x="27" y="26" width="7" height="14" rx="2" fill="var(--color-mustard)" />
-          <rect x="38" y="26" width="7" height="14" rx="2" fill="var(--color-point-olive)" />
-          <rect x="49" y="26" width="7" height="14" rx="2" fill="var(--color-point-blue)" />
+      <g transform="rotate(-2 39 28)">
+        {/* 판 어긋남 — 같은 통이 잉크로 한 번 더 찍혀 아래에 깔린다 (톤앤매너 6장). */}
+        <g strokeWidth="0" fill="var(--color-ink)" opacity="0.9">
+          <path d="M11 21h56v26q0 4-4 4H15q-4 0-4-4z" />
+          <path d="M8 11h62q3 0 3 3v7H5v-7q0-3 3-3z" />
         </g>
-        {/* 뚜껑. */}
+
+        <path d="M8 18h56v26q0 4-4 4H12q-4 0-4-4z" fill="var(--color-card)" />
+
+        {/* 통에 그려진 크레용들 — 뚜껑은 닫혀 있고, 그림만 보인다. */}
+        <g strokeWidth="0">
+          <rect x="16" y="26" width="7" height="14" rx="2" fill="var(--color-crayon-red)" />
+          <rect x="27" y="26" width="7" height="14" rx="2" fill="var(--color-crayon-yellow)" />
+          <rect x="38" y="26" width="7" height="14" rx="2" fill="var(--color-crayon-green)" />
+          <rect x="49" y="26" width="7" height="14" rx="2" fill="var(--color-crayon-blue)" />
+        </g>
+
+        {/* 뚜껑 밑의 그늘 한 줄 — 뚜껑이 몸통 위에 얹혀 있다는 표시. */}
+        <path
+          d="M8 20h56"
+          strokeWidth="2"
+          stroke="var(--color-ink)"
+          strokeOpacity="0.18"
+        />
+
+        {/* 뚜껑 — 몸통보다 좌우로 넓어 손이 걸린다. */}
         <path d="M5 8h62q3 0 3 3v7H2v-7q0-3 3-3z" fill="var(--color-mustard)" />
         <path d="M8 18h56v26q0 4-4 4H12q-4 0-4-4z" />
       </g>

@@ -346,7 +346,14 @@ function Palette({
   )
 }
 
-/** 통에서 솟은 크레용 한 자루. 색만 콘텐츠 토큰에서 오고 나머지는 잉크다. */
+/**
+ * 통에서 솟은 크레용 한 자루. 색만 콘텐츠 토큰에서 오고 나머지는 잉크다.
+ *
+ * 왁스의 결 (3라운드 ui 질감 항목). 필터는 쓰지 않는다 — 여덟 자루에 걸린 필터는 그리는
+ * 동안에도 살아 있고, 실기기 60fps가 이 항목의 상한이다. 대신 정지한 겹 둘이다: 왼쪽에
+ * 종이색 한 줄(빛), 오른쪽에 잉크 한 줄(그늘). 자루가 납작한 색종이가 아니라 둥근 막대로
+ * 보이는 데 필요한 최소한이고, 자루마다 다시 계산될 것이 없다.
+ */
 function CrayonStick({ colour, picked }: { colour: CrayonColour; picked: boolean }) {
   return (
     <svg
@@ -360,6 +367,13 @@ function CrayonStick({ colour, picked }: { colour: CrayonColour; picked: boolean
     >
       <path d="M 12 2 L 21 17 H 3 Z" fill={crayonVar(colour)} />
       <path d="M 3 15 h 18 v 44 q 0 3 -3 3 H 6 q -3 0 -3 -3 z" fill={crayonVar(colour)} />
+
+      {/* 빛과 그늘 — 획이 아니라 면이라 테두리를 갖지 않는다. */}
+      <g strokeWidth="0">
+        <path d="M 5.4 16 h 3.2 v 43 q 0 2 -1.6 2 H 5.4 z" fill="var(--color-card)" fillOpacity="0.3" />
+        <path d="M 17 16 h 3 v 43 q 0 2 -2 2 h -1 z" fill="var(--color-ink)" fillOpacity="0.12" />
+      </g>
+
       {/* 종이 띠 — 크레용을 크레용으로 만드는 것 하나. */}
       <path d="M 3 27 h 18 v 10 H 3 z" fill="var(--color-card)" fillOpacity="0.55" />
     </svg>
@@ -398,13 +412,30 @@ function PaperCorner({
       className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''}`}
     >
       <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full flex-1">
-        {/* 종이가 접혀 뒤집힌 삼각형 — 뒷면이라 종이색이 한 톤 다르다. */}
+        {/*
+         * 접힌 종이 (3라운드 ui). 앞의 그림은 테두리를 두른 빈 삼각형이라 "종이에 그린
+         * 삼각형"이었다. 접힌 것으로 읽히려면 세 가지가 필요하다:
+         *
+         *   ① 뒷면 — 앞면과 다른 톤의 같은 종이색 (`--color-paper-back`).
+         *   ② 접힌 선 하나 — 나머지 두 변은 종이 자신의 가장자리이므로 긋지 않는다.
+         *      그어 두면 종이 위에 얹힌 삼각형이 되고, 종이의 모서리가 아니게 된다.
+         *   ③ 접힌 자리의 그늘 — 뒷면이 앞면 **위에** 얹혀 있다는 유일한 표시.
+         */}
+        <path d="M 98 2 L 98 96 L 4 2 Z" fill="var(--color-paper-back)" />
         <path
-          d="M 98 2 L 98 96 L 4 2 Z"
-          fill="var(--color-paper)"
+          d="M 3 6 L 94 98"
+          fill="none"
+          stroke="var(--color-ink)"
+          strokeOpacity="0.16"
+          strokeWidth="7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 4 2 L 98 96"
+          fill="none"
           stroke="var(--color-ink)"
           strokeWidth="3"
-          strokeLinejoin="round"
+          strokeLinecap="round"
         />
       </svg>
     </button>

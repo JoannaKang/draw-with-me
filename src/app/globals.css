@@ -9,6 +9,9 @@
   --color-anchor: #2e5241; /* deep green — frames, headers */
   --color-paper: #f6f1e3; /* cream — primary background */
   --color-card: #fbf7ec; /* a shade lighter, so cards lift off the paper */
+  /* 종이의 뒷면 — 접힌 모서리에서만 보인다 (play-loop §6.7). 크림보다 한 톤 어두운
+     같은 색: 두 톤이 없으면 접힌 자리가 접힌 것으로 보이지 않는다. */
+  --color-paper-back: #ece3d0;
   --color-mustard: #e8b84b; /* secondary background, highlighter band */
   --color-point-red: #c94f3d;
   --color-point-pink: #e8a5a0;
@@ -16,6 +19,31 @@
   --color-point-olive: #7a8c5a;
   --color-ink: #25332b; /* dark green-black — lines and text */
   --color-ink-soft: #5d6b60; /* secondary copy, still green-leaning */
+
+  /*
+   * 진한 머스타드 — 반짝이 하나만 쓰는 포인트 (결정 042의 이월 항목).
+   *
+   * 새 색이 아니라 머스타드의 진한 단이다 (색상 h 84 → 76, 명도 L* 77 → 60). 크림 종이
+   * 위에서 머스타드의 대비는 1.7:1이라 반짝이가 "튀었다"가 아니라 "번졌다"로 보였고
+   * (결정 042), 이 값은 3.0:1이다. 하이라이터 띠·통 앞턱·뱃지가 쓰는 밝은 머스타드는
+   * 그대로다 — 저것들은 면이고 반짝이는 선이라, 같은 색이 면에서는 충분하고 선에서는
+   * 모자란다.
+   */
+  --color-mustard-deep: #bf8420;
+
+  /*
+   * 아이가 쥔 진한 크레용 (S3 궤적 · 결정 041의 이월 항목).
+   *
+   * S3에서 아이가 긋는 선의 색이고, S4·S5까지 그대로 따라간다. **팔레트의 아홉 번째
+   * 자루가 아니다** — 여덟 자루에 검정이 없는 이유(§6.3)는 그대로 유효하고, 이것은
+   * 아이가 고르는 재료가 아니라 따라 그리기가 쥐여 주는 한 자루다.
+   *
+   * 순검정이 아니고(톤앤매너 9장), UI 잉크(`--color-ink`, 초록기 도는 인쇄 잉크)와도
+   * 살짝 갈라진다(ΔE00 13.5): 잉크는 앱이 인쇄한 선이고 이것은 아이가 문지른 왁스라,
+   * 색상이 초록(h 158)이 아니라 따뜻한 쪽(h 73)이고 명도가 한 단 높다. 크림 종이 대비
+   * 10:1 — 흐린 선은 "안 그려졌다"는 실패 신호이므로(§5.3 ①) 진하기는 양보하지 않는다.
+   */
+  --color-crayon-charcoal: #443c34;
 
 
   /* Hand-drawn geometry (§3): asymmetric radii so nothing reads machine-cut.
@@ -63,25 +91,64 @@
  * 따로 여기 있다 — 두 값은 갈라져도 되고, 아이가 칠하는 것은 전부 이 토큰군을 거친다.
  *
  * 원색 위주 (PRD 4.3), 검정·흰색 없음: 크림 종이 위에서 흰색은 보이지 않고(= 고장 신호,
- * §2.1) 검정은 아이의 그림을 덮는다 (§6.3). 값은 잠정이다 — 실기기에서 크레용 질감과
- * 함께 ui 라운드가 확정한다.
+ * §2.1) 검정은 아이의 그림을 덮는다 (§6.3).
  *
- * `static`인 이유: 이 값들은 유틸리티 클래스가 아니라 `var()`로 SVG 속성에 들어가므로,
- * 쓰이지 않은 테마 변수를 지우는 Tailwind의 기본 동작에 그대로 걸린다.
+ * **값을 정한 세 자 (결정 043의 이월 항목 — 3라운드 ui).** 잠정값은 원색 그대로였고,
+ * 세 군데가 걸렸다:
+ *
+ * 1. **크림 위 대비.** 칠했는데 보이지 않으면 그것은 고장 신호다 (§2.1). 종이(`--color-card`)
+ *    대비 명도비를 전부 실측했고, 가장 약한 노랑을 1.56 → 1.97로 올렸다 (다른 일곱은
+ *    2.4~6.3). 노랑은 색상을 지키면서 더 진해질 수 없는 색이라 여기가 상한이다.
+ * 2. **인접 색 구분.** 잠정값에서 빨강↔주황 ΔE00 20.8, 파랑↔보라 24.1로 붙어 있었다.
+ *    주황을 노랑 쪽(h 62 → 65)으로, 보라를 자홍 쪽(h 315 → 319)으로 밀어 여덟 색 **모든
+ *    쌍이 ΔE00 19.3 이상**이 되게 했다. 빨강↔주황↔분홍, 파랑↔보라가 이 조정의 이유다.
+ * 3. **차분한 채도 (톤앤매너 2장 — "채도를 한 톤 눌러서").** 시끄러운 넷의 채도를 내렸다:
+ *    노랑 C* 79 → 73, 빨강 72 → 67, 주황 67 → 64, 갈색 35 → 28. 갈색이 가장 크게 내려간
+ *    것은 잠정값이 빨강과 16.5밖에 떨어지지 않았기 때문이고, 어두운 초콜릿 쪽으로
+ *    내려서면서 "갈색"이라는 이름과도 더 맞는다.
+ *
+ * `static`인 이유 (결정 043 항목 2의 재검토 결과 — 그대로 둔다).
+ *
+ * 실측으로 확인했다. `static`을 떼고 프로덕션 빌드를 뜨면 여덟 중 **넷만 살아남는다** —
+ * 빨강·노랑·초록·파랑. 그 넷은 S3의 닫힌 통이 `var(--color-crayon-red)`처럼 **글자 그대로**
+ * 적어 둔 색이고, 나머지 넷은 `crayonVar(colour)`가 실행 중에 만드는 문자열이라 스캐너에
+ * 보이지 않는다. 즉 Tailwind 4는 소스에 적힌 `var()` 이름까지 세지만, 조립된 이름은 셀 수
+ * 없다 — 그리고 조립이야말로 여덟 자루를 한 경로로 묶은 이유다 (결정 043).
+ *
+ * 유틸리티 경유(`fill-crayon-*`/`stroke-crayon-*` 열여섯 개를 소스에 적어 두는 방식)로
+ * 바꾸면 `static`은 뺄 수 있다. 대신 색 경로가 fill용·stroke용 둘로 갈라지고, `crayonVar`를
+ * 쓰는 자리마다(무대 세 곳 + `/dev/art`) 함께 고쳐야 한다. 키워드 하나를 줄이자고 결정
+ * 043이 세운 단일 경로를 무를 이유가 없다.
  */
 @theme static {
-  --color-crayon-red: #d8452f;
-  --color-crayon-orange: #e2822c;
-  --color-crayon-yellow: #f0c419;
-  --color-crayon-green: #4c9c55;
-  --color-crayon-blue: #3f79bf;
-  --color-crayon-purple: #8b5aa8;
-  --color-crayon-pink: #e78ba8;
-  --color-crayon-brown: #96603c;
+  --color-crayon-red: #cd4331;
+  --color-crayon-orange: #d9822a;
+  --color-crayon-yellow: #d7ae15;
+  --color-crayon-green: #46905a;
+  --color-crayon-blue: #3a72b8;
+  --color-crayon-purple: #8a4f9e;
+  --color-crayon-pink: #e3849f;
+  --color-crayon-brown: #7a5334;
 }
 
 :root {
   --stroke-hand: 3px;
+
+  /*
+   * 마지막 1분의 한 줄이 서는 자리 (결정 047 · session-setup §4.3).
+   *
+   * 안내문은 보호자 스트립 **한 행 안**, 크레용 트랙의 오른쪽 끝에 겹쳐 놓인다. 행에
+   * 끼어드는 칸이 아니라 겹인 것이 요점이다: 칸이면 안내문이 뜨는 순간 트랙이 그만큼
+   * 짧아지고, 트랙이 짧아지면 크레용의 길이가 한 번에 줄어든다 — 남은 길이가 이 화면의
+   * 유일한 시간 표시이므로(flows §4.1) 그것은 "시간이 갑자기 줄었다"는 거짓 신호다.
+   *
+   * 겹쳐도 가려지지 않는 근거: 안내문은 남은 60초에만 뜨고, 그때 크레용은 트랙의 20%
+   * (5분 세션) 이하다. 자루와 안내문은 트랙의 반대쪽 끝에 있어 만날 일이 없다.
+   *
+   * 이 값은 안내문이 차지하는 폭이고, 마지막 10초의 "셋 · 둘 · 하나"는 그만큼을 뺀
+   * 나머지 안에서 가운데 선다 — 둘이 겹치지 않는 것도 이 한 값이 지킨다.
+   */
+  --timer-notice-slot: 13rem;
 
   /* iPad safe areas, exposed as plain custom properties for layout use. */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -445,6 +512,35 @@ textarea {
   background-color: var(--color-ink-soft);
 }
 
+/*
+ * 마지막 1분의 한 줄, 크레용 트랙 위에 (결정 047).
+ *
+ * `--timer-notice-slot` 참조. 자리만 여기 있고 글꼴·색은 컴포넌트의 유틸리티다 — 이 줄은
+ * 보호자 스트립 안이므로 종이색 글씨다.
+ */
+@utility timer-closing-notice {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  max-inline-size: 100%;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 마지막 열 걸음의 숫자 — 안내문 자리를 뺀 나머지의 가운데 (결정 047). */
+@utility timer-wrapup-count {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: var(--timer-notice-slot);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
 /* The sharpened end, kept as its own fixed-width element so the wedge holds
    its angle while the stick shortens. */
 @utility crayon-tip {
@@ -622,6 +718,30 @@ textarea {
   border: var(--stroke-hand) solid var(--color-ink);
   border-radius: var(--radius-wobbly-soft);
   box-shadow: var(--shadow-print);
+
+  /*
+   * 종이의 결 (톤앤매너 6장 · 3라운드 ui 질감 항목).
+   *
+   * `body::before`의 결은 z-0에 고정돼 있고 본문은 z-10이라, 무대 종이 위에는 결이 오지
+   * 않았다 — 앱에서 가장 오래 보는 면이 유일하게 맨 크림이었다. 같은 노이즈를 종이 자신의
+   * 겹으로 한 장 깐다.
+   *
+   * 아이의 선 **아래**다: 위치 지정 없는 자손보다 먼저 칠해지는 `::before`이고, 무대의 겹은
+   * 전부 `position: absolute`라 그 위에 온다. 크레용을 흐리게 만들지 않는 것이 조건이었고
+   * (흐린 선 = 실패 신호, §5.3 ①), 그래서 결은 종이의 것이지 크레용의 것이 아니다.
+   *
+   * 필터가 아니라 이미 만들어진 타일 한 장이라 그리는 동안 재계산이 없다 — 실기기 60fps가
+   * 이 항목의 상한이다.
+   */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
 }
 
 /* Empty on S3, full of crayons on S4, and exactly this tall on both (§2.2). */
@@ -723,7 +843,7 @@ textarea {
  */
 @utility play-making-sparkle {
   fill: none;
-  stroke: var(--color-mustard);
+  stroke: var(--color-mustard-deep);
   stroke-linecap: round;
   transform-box: fill-box;
   transform-origin: center;
@@ -811,12 +931,15 @@ textarea {
  * the paper. Full strength, never faded: a faint line reads as "it did not
  * draw", and that is a failure signal (§4 필압, PRD 4.2).
  *
- * No new colour (decision 033): this is the app's ink. Widths are geometry and
- * come from the asset.
+ * 색은 `--color-crayon-charcoal` — 콘텐츠 색이다 (결정 041의 이월 항목 확정). 잠정값이던
+ * UI 잉크를 그대로 쓰면 아이의 선이 앱이 인쇄한 선과 **같은 색**이 되어, 굵은 잉크 펜으로
+ * 그은 도안처럼 보였다. 이제 한 단 밝고 따뜻한 왁스 쪽이라 문질러 그은 것으로 읽히고,
+ * 그러면서도 종이 대비 10:1이라 흐려지지 않는다. Widths are geometry and come from the
+ * asset.
  */
 @utility play-crayon-stroke {
   fill: none;
-  stroke: var(--color-ink);
+  stroke: var(--color-crayon-charcoal);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -864,10 +987,13 @@ textarea {
  * `sparkle-pop` beat the listening pencil answers a tap with — the play loop
  * speaks one motif family, and this is its celebration (§2.4). `both` holds the
  * last frame so a sparkle that has finished stays gone until it is unmounted.
+ *
+ * 색은 진한 머스타드다 (결정 042의 이월 항목). 밝은 머스타드는 크림 종이 위에서 1.7:1이라
+ * 반짝임이 종이에 녹았다 — 면으로 쓸 때는 충분한 색이 선으로 쓰이니 모자랐다.
  */
 @utility play-sparkle {
   fill: none;
-  stroke: var(--color-mustard);
+  stroke: var(--color-mustard-deep);
   stroke-linecap: round;
   transform-box: fill-box;
   transform-origin: center;
@@ -1403,12 +1529,17 @@ textarea {
  * 그대로 두고, 그 위에 삐뚤빼뚤한 선 몇 개만 얹는다. **정지한다** — 움직이는 배경과
  * 움직이는 그림이 함께 있으면 무엇이 움직이는지 알 수 없다 (§7.3 금지 표).
  *
- * 색은 전부 기존 토큰이다 (결정 033). 선의 모양은 자리표시자이고, 손그림의 결과
- * 굵기·흔들림은 ui 라운드에서 확정한다.
+ * 색은 전부 기존 토큰이다 (결정 033).
+ *
+ * **작품보다 조용하다** (3라운드 ui). 세 배경 모두 아이의 크레용(굵기 W)보다 가는 선이고,
+ * 불투명도를 한 단씩 내려 두었다: 무대가 또렷하면 아이가 칠한 색과 배경이 같은 무게로
+ * 보이고, 그러면 살아난 것이 그림인지 무대인지 흐려진다 (§7.2 — 무대에 오른 것은 아이의
+ * 그림이다). 굵기는 자산 단위라 컴포넌트가 들고 있고, 여기 있는 것은 색과 농도뿐이다.
  */
 @utility play-alive-grass {
   fill: none;
   stroke: var(--color-point-olive);
+  stroke-opacity: 0.85;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1416,14 +1547,15 @@ textarea {
 @utility play-alive-water {
   fill: none;
   stroke: var(--color-point-blue);
-  stroke-opacity: 0.7;
+  stroke-opacity: 0.6;
   stroke-linecap: round;
 }
 
 @utility play-alive-cloud {
   fill: var(--color-paper);
   stroke: var(--color-point-blue);
-  stroke-opacity: 0.45;
+  stroke-opacity: 0.4;
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
 
@@ -1432,14 +1564,19 @@ textarea {
  *
  * 도장 찍히듯 한 번 나타나 무대 모서리에 남는다. 작품이 아니므로 움직이는 겹 밖에 있고,
  * 저장되는 그림에도 들어가지 않는다 (§7.1 · PRD 4.7). 스티커답게 살짝 비뚤다.
+ *
+ * 손으로 붙인 스티커의 비례로 다듬었다 (3라운드 ui): 글자 주위 여백을 넓혀 라벨이 아니라
+ * 붙인 조각으로 보이게 하고, 기울기를 한 도 더 주고, 자간을 한 단 벌렸다 — 도장 글씨는
+ * 붙어 있지 않다 (톤앤매너 4장 뱃지/라벨). 자리는 그대로 왼쪽 위 모서리다.
  */
 @utility play-alive-badge {
   position: absolute;
   inset-block-start: 6%;
   inset-inline-start: 4%;
-  padding-inline: 0.9rem;
-  padding-block: 0.35rem;
-  rotate: -4deg;
+  padding-inline: 1.15rem;
+  padding-block: 0.5rem;
+  rotate: -5deg;
+  letter-spacing: 0.02em;
   background-color: var(--color-mustard);
   border: var(--stroke-hand) solid var(--color-ink);
   border-radius: var(--radius-wobbly-pill);
@@ -1449,11 +1586,18 @@ textarea {
 /*
  * 「또 그리기」 (§7.5). 도구 띠 가운데, 아이 타깃 규격. 옆에 나란한 것이 없다 — 나가는
  * 문은 하나뿐이고(D-57), 확인 단계도 없다(결정 014).
+ *
+ * 손으로 오려 붙인 표 한 장으로 다듬었다 (3라운드 ui). `stamp-button`의 2px 테두리와
+ * 알약 라운딩으로는 크림 위 크림 상자라 종이에서 떠오르지 않았다 — 손그림 굵기의 테두리와
+ * 다른 방향으로 찌그러진 모서리가 그 차이다 (톤앤매너 3장·6장). 누름 반응은 `stamp-button`
+ * 그대로이고, 규격(아이 타깃)도 그대로다.
  */
 @utility play-alive-again {
   min-inline-size: calc(var(--play-child-target) * 1.6);
   min-block-size: var(--play-child-target);
   padding-inline: 1.5rem;
+  border-width: var(--stroke-hand);
+  border-radius: var(--radius-wobbly-alt);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1463,5 +1607,32 @@ textarea {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /*
+   * 예외 하나 — 탭에 대한 대답 (play-loop §7.4 · §2.1, CTO 판정 3라운드).
+   *
+   * 감속 설정이 줄이려는 것은 **스스로 도는** 모션이다. 여행 겹도 걸음 겹도 계속 서 있고,
+   * 무대 배경은 원래 정지해 있으므로 화면은 여전히 가만히 있다. 되살리는 것은 아이가
+   * 직접 누른 데 대한 짧은 1회 반응뿐이다 — 그건 자극이 아니라 원인과 결과이고, 누른
+   * 자리에서 아무 일도 일어나지 않는 것은 2세에게 고장 신호다 (§2.1). 무반응을 피하는
+   * 쪽이 우선한다.
+   *
+   * 순간이동이 없는 이유는 구조에 있다: 대답은 여행·걸음과 **다른 겹**에 걸려 곱해지므로,
+   * 정지한 그림 위에서 돌아도 그림이 서 있던 자리에서 뛰었다가 그 자리로 돌아온다 (§7.4).
+   *
+   * 클래스 다섯 개만 이름으로 적는다. 전체 선택자보다 명시도가 높아 위 규칙을 이긴다.
+   */
+  .play-alive-react-walk,
+  .play-alive-react-run,
+  .play-alive-react-fly,
+  .play-alive-react-bounce {
+    animation-duration: var(--play-alive-answer) !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .play-alive-react-swim {
+    animation-duration: var(--play-alive-answer-turn) !important;
+    animation-iteration-count: 1 !important;
   }
 }
