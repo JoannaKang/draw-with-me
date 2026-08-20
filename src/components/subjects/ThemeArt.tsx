@@ -6,16 +6,24 @@ import type { ThemeSlug } from '@/lib/subjects/themes'
  * The eight theme drawings (flows §6.5).
  *
  * The child's only cue for choosing is the picture, so each one has to be
- * recognisable with the words covered up: one closed shape plus a few big
- * curves, the way the plans themselves are drawn (PRD 4.1).
+ * recognisable with the words covered up (flows §6.4). **This is the drawing
+ * that carries the species**: the tracing guide is held to three to five
+ * strokes and one change of direction, so decision 039 put identity here and in
+ * the colouring layer instead. Nothing on this card is traced, so nothing here
+ * is bound by the plan contract — a dinosaur may have a long neck, a ridged
+ * back, four legs and a smile, and it should.
  *
- * Safety runs through all eight (theme-variations §2.5): no teeth, no claws,
+ * How they are drawn (tone-and-manner §3 · §5):
+ * - one closed silhouette per subject wherever the body allows, so the wash
+ *   reads as one sticker rather than a pile of overlapping shapes;
+ * - no true circles or straight lines — every curve is a little off-balance,
+ *   the way a hand draws it;
+ * - the line is the ink colour, never pure black, and the fill is one point
+ *   colour well under half opacity so a tile never reads as a finished,
+ *   coloured-in example (theme-variations §2.3 P3).
+ *
+ * Safety runs through all eight (theme-variations §2.5 S1): no teeth, no claws,
  * no bared faces — every face here is smiling or blank.
- *
- * These are placeholders in the sense that quality goes up in the ui round, not
- * in the sense that they are missing: colour comes from the tokens, the line is
- * the ink colour, and the fill is one point colour held well under half opacity
- * so the card never reads as a finished, coloured-in example (§2.3 P3).
  */
 
 const FILL_OPACITY = 0.3
@@ -40,111 +48,332 @@ function Art({ slug, fill, children }: { slug: ThemeSlug; fill: string; children
 }
 
 /** A dot that stays solid ink while the body around it is a pale wash. */
-function Dot({ cx, cy }: { cx: number; cy: number }) {
-  return <circle cx={cx} cy={cy} r="1.3" fill="currentColor" fillOpacity="1" stroke="none" />
+function Dot({ cx, cy, r = 1.3 }: { cx: number; cy: number; r?: number }) {
+  return <circle cx={cx} cy={cy} r={r} fill="currentColor" fillOpacity="1" stroke="none" />
 }
 
+/**
+ * 공룡 — long neck, round body, four stubby legs, a ridged back.
+ *
+ * The ridge is a row of soft scallops, not spines: §2.5 S1 rules out anything
+ * that reads as a tooth or a claw, and a rounded ridge still says "dinosaur"
+ * to a two-year-old. The face is one eye and a smile, on a head small enough
+ * that the long neck is the first thing seen.
+ */
 function Dinosaur() {
   return (
     <Art slug="dinosaur" fill="var(--color-point-olive)">
-      <path d="M11 30q0-9 11-9t11 9q0 8-11 8T11 30Z" />
-      <path d="M11 31q-6 1-9 8" />
-      <path d="M31 24q4-2 5-6" />
-      <circle cx="37" cy="16" r="6" />
-      <path d="M15 24l3-4 3 4 3-4 3 4" fill="none" />
-      <path d="M17 37v6M28 37v6" fill="none" />
-      <Dot cx={39} cy={14} />
-      <path d="M34 19q2 1 4 0" fill="none" />
+      <path
+        d={
+          'M 5 32.6 C 9 28.8 11.6 24.8 17.4 22.8 C 22 21.2 25.2 21 27.6 21.4' +
+          ' C 27 17 28.2 12.2 31.2 9.6 C 34.2 7 39.2 7.4 41.2 10.6' +
+          ' C 43.2 13.8 42 17.2 38.8 18 C 35.8 18.6 33.8 17.6 32.4 16' +
+          ' C 31.4 19 31 22 31.2 25 C 31.6 29 31 32 30.4 34' +
+          ' C 30.8 37.4 31 40.4 30.2 42 C 29.4 43.6 26.8 43.6 26.2 42' +
+          ' C 25.6 40.4 25.8 38 26 35.6 C 23.6 36.2 21 36.4 18.6 36.2' +
+          ' C 18.8 38.6 18.8 40.8 18 42.2 C 17.2 43.6 14.6 43.6 14 42.2' +
+          ' C 13.4 40.8 13.4 38.4 13.4 35.6 C 10.6 35 8 34 5 32.6 Z'
+        }
+      />
+      <path
+        d={
+          'M 10.5 27 C 8.8 24.8 11.9 22.4 13.6 24.6 C 12.2 21.7 16 19.9 17.4 22.8' +
+          ' C 16.6 19.7 22.5 18.2 23.3 21.4 C 23.3 18.2 27.6 18.2 27.6 21.4'
+        }
+        fill="none"
+      />
+      <Dot cx={38.2} cy={12.2} />
+      <path d="M 36.4 14.9 C 37.4 15.9 38.9 15.8 39.9 14.7" fill="none" />
     </Art>
   )
 }
 
+/**
+ * 고양이 — a sitting cat: pointed ears, whiskers, a tail curling up the side.
+ *
+ * Ears and body are part of the same closed outline so the wash is one shape.
+ * The whiskers reach further than the body does, which is what tells this card
+ * apart from the dog's at a glance.
+ */
 function Cat() {
   return (
     <Art slug="cat" fill="var(--color-point-pink)">
-      <path d="M14 17 12 7l9 5" />
-      <path d="M34 17 36 7l-9 5" />
-      <circle cx="24" cy="27" r="12" />
-      <Dot cx={19} cy={25} />
-      <Dot cx={29} cy={25} />
-      <path d="M20 31q4 3 8 0" fill="none" />
-      <path d="M11 27 4 25M11 30l-7 3M37 27l7-2M37 30l7 3" fill="none" />
+      <path
+        d={
+          'M 15.6 12.4 C 14.4 8.6 13.8 5.6 14.6 4.2 C 15.4 3 17.4 4 20.6 6.6' +
+          ' C 23.6 5.6 26.6 5.6 29.4 6.6 C 32.4 4 34.4 3 35.2 4.2' +
+          ' C 36 5.6 35.4 8.6 34.2 12.4 C 36.2 15 36.6 18.6 35.2 21.4' +
+          ' C 34.4 23 33.2 24.2 31.8 25 C 35.4 27 37.4 31 37.6 35.6' +
+          ' C 37.8 39.6 36.4 42 33.6 42.6 C 28 43.8 20 43.8 14.6 42.6' +
+          ' C 11.8 42 10.4 39.6 10.6 35.6 C 10.8 31 12.8 27 16.4 25' +
+          ' C 15 24.2 13.8 23 13 21.4 C 11.6 18.6 12.2 15 15.6 12.4 Z'
+        }
+      />
+      <path
+        d="M 16.9 6.8 C 16.5 8.6 16.9 10.2 17.7 11.3 M 32.9 6.8 C 33.3 8.6 32.9 10.2 32.1 11.3"
+        fill="none"
+      />
+      <Dot cx={19.6} cy={16.6} />
+      <Dot cx={28.6} cy={16.6} />
+      <path d="M 22.6 19.4 C 23.4 19 24.7 19 25.5 19.5 C 24.8 21.1 23.2 21 22.6 19.4 Z" />
+      <path
+        d={
+          'M 24 21 L 24 22.3 M 21.3 22.6 C 22.1 23.9 23.6 23.8 24 22.3' +
+          ' C 24.5 23.8 25.9 23.9 26.7 22.6'
+        }
+        fill="none"
+      />
+      <path
+        d={
+          'M 12.6 17.6 C 10 17 7.6 16.6 5.2 16.9 M 12.4 20.4 C 10 20.7 7.7 21.5 5.7 22.5' +
+          ' M 35.5 17.6 C 38 17 40.4 16.6 42.8 16.9 M 35.6 20.4 C 38 20.7 40.3 21.5 42.3 22.5'
+        }
+        fill="none"
+      />
+      <path d="M 36.8 40.6 C 41.6 40.8 44.2 36.4 42.6 31.8" fill="none" />
+      <path
+        d="M 17.8 43.4 C 18.2 40.8 21.2 40.8 21.6 43.4 M 26.4 43.4 C 26.8 40.8 29.8 40.8 30.2 43.4"
+        fill="none"
+      />
     </Art>
   )
 }
 
+/**
+ * 강아지 — a sitting puppy: long floppy ears, a round muzzle, a soft smile.
+ *
+ * Ears hang outside the head, so head, ears and body are one closed outline.
+ * Against the cat's pointed ears and whiskers this is the "round" card of the
+ * two, which is the difference a two-year-old can actually see.
+ */
 function Dog() {
   return (
     <Art slug="dog" fill="var(--color-mustard)">
-      <ellipse cx="10" cy="25" rx="4.5" ry="8.5" />
-      <ellipse cx="38" cy="25" rx="4.5" ry="8.5" />
-      <ellipse cx="24" cy="26" rx="13" ry="12" />
-      <ellipse cx="24" cy="31" rx="6.5" ry="5" />
-      <Dot cx={19} cy={23} />
-      <Dot cx={29} cy={23} />
-      <circle cx="24" cy="29" r="1.8" fill="currentColor" fillOpacity="1" stroke="none" />
-      <path d="M24 31v2M21 35q3 2 6 0" fill="none" />
+      <path
+        d={
+          'M 19.6 9.8 C 21.8 7.6 26.2 7.6 28.4 9.8 C 31.4 9 33.6 10.4 34 13.4' +
+          ' C 36.6 15 38.4 19.6 37.4 23.6 C 36.6 26.8 34.8 27.6 33.4 26.6' +
+          ' C 33.6 28.4 33 30 32 31 C 35 32.6 36.6 36 36.6 39.4' +
+          ' C 36.6 42.4 35 44 32 44.2 C 27 44.6 21 44.6 16 44.2' +
+          ' C 13 44 11.4 42.4 11.4 39.4 C 11.4 36 13 32.6 16 31' +
+          ' C 15 30 14.4 28.4 14.6 26.6 C 13.2 27.6 11.4 26.8 10.6 23.6' +
+          ' C 9.6 19.6 11.4 15 14 13.4 C 14.4 10.4 16.6 9 19.6 9.8 Z'
+        }
+      />
+      <Dot cx={19.4} cy={17.2} />
+      <Dot cx={28.6} cy={17.2} />
+      <path
+        d={
+          'M 20.2 22.4 C 20.2 20.5 22 19.6 24 19.6 C 26.1 19.6 27.9 20.5 27.8 22.4' +
+          ' C 27.7 24.8 26 26.4 24 26.4 C 22 26.4 20.3 24.8 20.2 22.4 Z'
+        }
+      />
+      <Dot cx={24} cy={21.4} r={1.7} />
+      <path
+        d={
+          'M 24 23 L 24 24.2 M 21.8 24.8 C 22.6 26 23.6 25.7 24 24.3' +
+          ' C 24.5 25.7 25.5 26 26.3 24.8'
+        }
+        fill="none"
+      />
+      <path
+        d="M 17.6 44 C 18 41.4 21 41.4 21.4 44 M 26.6 44 C 27 41.4 30 41.4 30.4 44"
+        fill="none"
+      />
     </Art>
   )
 }
 
+/**
+ * 물고기 — a plump fish with a fanned tail, a top fin and two bubbles.
+ *
+ * The bubbles are the water: §2.5 S2 asks for round droplets going up rather
+ * than anything pouring down, and two of them say "under the sea" without
+ * adding a second subject to the tile.
+ */
 function Fish() {
   return (
     <Art slug="fish" fill="var(--color-point-blue)">
-      <path d="M14 24q6-11 17-11t11 11q0 11-11 11T14 24Z" />
-      <path d="M14 24 4 16v16Z" />
-      <path d="M27 14q4-6 8-3" fill="none" />
-      <path d="M20 18q3 6 0 12" fill="none" />
-      <Dot cx={35} cy={21} />
+      <path
+        d={
+          'M 13.6 24.4 C 15.6 15.4 23.6 10.6 31.8 12 C 39 13.4 43.6 18.6 43.4 24.4' +
+          ' C 43.2 30 38.8 34.8 31.8 36.2 C 23.8 37.8 15.6 33.4 13.6 24.4 Z'
+        }
+      />
+      <path
+        d={
+          'M 13.6 24.4 C 10.8 21.4 7.8 18.8 4.8 17.6 C 3.9 21.8 3.9 26.6 4.8 30.8' +
+          ' C 7.8 29.8 10.8 27.4 13.6 24.4 Z'
+        }
+      />
+      <path
+        d={
+          'M 23.6 11.6 C 25.2 7.8 28.4 6.2 31.2 6.8 C 30.6 8.9 30.2 10.8 30 12.6' +
+          ' C 28 11.9 25.8 11.6 23.6 11.6 Z'
+        }
+      />
+      <path d="M 30.8 13.8 C 28.8 18.6 28.8 29.6 30.8 34.4" fill="none" />
+      <Dot cx={36.4} cy={20.6} />
+      <path d="M 39.8 26.6 C 38.4 28.4 36.4 28.8 34.8 28" fill="none" />
+      <circle cx="38.6" cy="9.2" r="1.7" />
+      <circle cx="42.8" cy="5.6" r="1.1" />
     </Art>
   )
 }
 
+/**
+ * 자동차 — a toy car: rounded bonnet and boot, two windows, two fat wheels.
+ *
+ * The windows are what makes this a car rather than a hill on wheels. They can
+ * only live here: the tracing layer has no room for them (a window line and the
+ * floor line would fall inside the 2W gap the plan contract asks for), and the
+ * colouring layer has no room either (an area that small misses the child's tap
+ * target). So the tile carries the car's identity, exactly as decision 039 set
+ * out. No flames, ever — §2.5 S3.
+ */
 function Car() {
   return (
     <Art slug="car" fill="var(--color-point-red)">
-      <path d="M5 33v-6q0-2 2-2h3l5-7q1-1 2-1h14q1 0 2 1l5 7h3q2 0 2 2v6Z" />
-      <path d="M17 18v7M31 18v7" fill="none" />
-      <circle cx="15" cy="34" r="5" />
-      <circle cx="33" cy="34" r="5" />
+      <g transform="translate(0 -2.4)">
+        <path
+          d={
+            'M 5.8 32.4 C 5.4 28.6 6.4 26.6 8.8 26 C 10.4 25.6 11.8 25.4 13.2 25.2' +
+            ' C 15.2 21 17.6 18.2 20.4 17.2 C 24.4 15.8 28.6 16.2 31.8 18' +
+            ' C 34 19.2 35.8 22 37.2 25.2 C 39.4 25.6 41 26.2 42 27' +
+            ' C 43.4 28.2 43.6 30.6 43 32.6 C 36 34.2 12 34.2 5.8 32.4 Z'
+          }
+        />
+        <path
+          d={
+            'M 20.8 19.2 C 22.2 18.6 23.6 18.4 24.8 18.3 C 24.9 20.6 24.9 22.8 24.8 24.6' +
+            ' C 22.8 24.6 20.8 24.7 19 24.8 C 19.3 22.6 20 20.7 20.8 19.2 Z'
+          }
+        />
+        <path
+          d={
+            'M 26.4 18.4 C 28.2 18.6 29.8 19.1 31 19.9 C 32 21.4 32.8 23 33.4 24.7' +
+            ' C 31.2 24.6 28.8 24.5 26.5 24.5 C 26.6 22.4 26.5 20.4 26.4 18.4 Z'
+          }
+        />
+        <circle cx="14.8" cy="34.8" r="5.4" />
+        <circle cx="33.4" cy="34.8" r="5.4" />
+        <Dot cx={14.8} cy={34.8} r={1.5} />
+        <Dot cx={33.4} cy={34.8} r={1.5} />
+        <circle cx="40.8" cy="29.4" r="1.5" />
+      </g>
     </Art>
   )
 }
 
+/**
+ * 나비 — four wings, two spots, a body with feelers.
+ *
+ * Four wings rather than two: the tracing guide has to make each wing one
+ * unbroken sweep of the arm, which pulls it towards a heart, and the tile is
+ * where that can be answered — an upper wing reaching up and out, a smaller
+ * lower one, and a spot on each side.
+ */
 function Butterfly() {
   return (
     <Art slug="butterfly" fill="var(--color-point-pink)">
-      <path d="M23 20q-8-9-14-5t2 12q6 3 12-2Z" />
-      <path d="M25 20q8-9 14-5t-2 12q-6 3-12-2Z" />
-      <path d="M23 26q-7 0-9 6t7 5q4-1 4-6Z" />
-      <path d="M25 26q7 0 9 6t-7 5q-4-1-4-6Z" />
-      <path d="M24 15v22" fill="none" />
-      <path d="M24 15q-2-5-6-6M24 15q2-5 6-6" fill="none" />
+      <path
+        d={
+          'M 22.4 19.4 C 19.4 12.4 13.8 8 9.4 8.8 C 5.4 9.6 4.4 14 6.8 18.2' +
+          ' C 9.2 22.4 15.2 25 21.6 24.2 Z'
+        }
+      />
+      <path
+        d={
+          'M 25.6 19.4 C 28.6 12.4 34.2 8 38.6 8.8 C 42.6 9.6 43.6 14 41.2 18.2' +
+          ' C 38.8 22.4 32.8 25 26.4 24.2 Z'
+        }
+      />
+      <path
+        d={
+          'M 21.8 25.8 C 17 25.6 12.4 27.6 11.2 31.2 C 10 34.6 12.4 37.4 16 36.8' +
+          ' C 19.6 36.2 22 32.6 22.4 28.4 Z'
+        }
+      />
+      <path
+        d={
+          'M 26.2 25.8 C 31 25.6 35.6 27.6 36.8 31.2 C 38 34.6 35.6 37.4 32 36.8' +
+          ' C 28.4 36.2 26 32.6 25.6 28.4 Z'
+        }
+      />
+      <path
+        d={
+          'M 24 13.8 C 25.6 13.8 26.7 15.3 26.6 17.2 C 26.5 19 26.1 20.2 25.9 21.6' +
+          ' C 25.7 26 25.6 31 25 34.8 C 24.7 36.6 23.3 36.6 23 34.8' +
+          ' C 22.4 31 22.3 26 22.1 21.6 C 21.9 20.2 21.5 19 21.4 17.2' +
+          ' C 21.3 15.3 22.4 13.8 24 13.8 Z'
+        }
+      />
+      <path d="M 23.2 14.4 C 21.4 10.8 19.4 8.6 17.4 7.8 M 24.8 14.4 C 26.6 10.8 28.6 8.6 30.6 7.8" fill="none" />
+      <Dot cx={17.1} cy={7.5} />
+      <Dot cx={30.9} cy={7.5} />
+      <circle cx="13.4" cy="15.4" r="2.4" />
+      <circle cx="34.6" cy="15.4" r="2.4" />
+      <circle cx="16.6" cy="31.2" r="1.5" />
+      <circle cx="31.4" cy="31.2" r="1.5" />
     </Art>
   )
 }
 
+/** 사과 — a heart-shouldered apple with a dipped top, a stalk and one leaf. */
 function Apple() {
   return (
     <Art slug="apple" fill="var(--color-point-red)">
-      <path d="M24 17c-5-6-15-3-15 8s8 18 15 18 15-7 15-18-10-14-15-8Z" />
-      <path d="M24 17q0-6 2-9" fill="none" />
-      <path d="M26 10q6-5 9 0-5 5-9 0Z" />
+      <path
+        d={
+          'M 24 16.6 C 21.6 12.6 15.2 12.4 11.6 16.8 C 8 21.2 8.6 28.8 11.6 34.6' +
+          ' C 13.8 38.8 16.8 41.4 19.6 41.2 C 21.4 41 22.6 40 24 40' +
+          ' C 25.4 40 26.6 41 28.4 41.2 C 31.2 41.4 34.2 38.8 36.4 34.6' +
+          ' C 39.4 28.8 40 21.2 36.4 16.8 C 32.8 12.4 26.4 12.6 24 16.6 Z'
+        }
+      />
+      <path d="M 24 16.2 C 23.5 12.6 24.2 9.4 25.6 7.2" fill="none" />
+      <path
+        d={
+          'M 25.8 10.8 C 29.2 7.4 34.2 7.6 35.8 9.8 C 34.2 12.8 28.9 14' +
+          ' 25.8 10.8 Z'
+        }
+      />
+      <path d="M 27 11 C 29.8 10.4 32.6 9.8 34.8 9.6" fill="none" />
     </Art>
   )
 }
 
+/**
+ * 꽃 — six round petals, a seeded middle, a wobbly stem and two leaves.
+ *
+ * Petals are one scalloped outline rather than six overlapping circles: the
+ * wash then reads as one bloom, and no petal is drawn twice over another.
+ */
 function Flower() {
   return (
     <Art slug="flower" fill="var(--color-mustard)">
-      <circle cx="24" cy="11" r="6.5" />
-      <circle cx="34" cy="18" r="6.5" />
-      <circle cx="30" cy="29" r="6.5" />
-      <circle cx="18" cy="29" r="6.5" />
-      <circle cx="14" cy="18" r="6.5" />
-      <circle cx="24" cy="21" r="5" />
-      <path d="M24 30v15" fill="none" />
-      <path d="M24 38q7-5 9 0-5 4-9 0Z" />
+      <path
+        d={
+          'M 29.5 17 C 39.2 16.2 31 30.6 26.8 21.8 C 32.2 30 15.8 29.4 21.2 21.8' +
+          ' C 16.6 30.4 8.8 16.2 18.5 17 C 8.8 17.8 17.2 3.4 21.2 12.2' +
+          ' C 15.8 4 32.2 4.6 26.8 12.2 C 31.4 3.6 39.2 17.8 29.5 17 Z'
+        }
+      />
+      <circle cx="24" cy="17" r="5" />
+      <Dot cx={22.4} cy={16} r={0.8} />
+      <Dot cx={25.4} cy={16.6} r={0.8} />
+      <Dot cx={23.6} cy={18.8} r={0.8} />
+      <path d="M 23.8 26.2 C 23.2 32 23.6 38 24.5 43.6" fill="none" />
+      <path
+        d={
+          'M 23.4 34.6 C 19.6 31.4 14.6 32 13.2 34.6 C 14.6 38 20.2 38.6 23.4 34.6 Z'
+        }
+      />
+      <path
+        d={
+          'M 24.2 39 C 27.6 36.4 32.2 37 33.4 39.2 C 32 42.2 27 42.6 24.2 39 Z'
+        }
+      />
     </Art>
   )
 }
