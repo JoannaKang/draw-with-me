@@ -44,19 +44,25 @@ export default function Home() {
      */
     <div className={`flex flex-col ${roomy ? 'min-h-dvh' : 'h-dvh'}`}>
       {/* L1 spans the full width above everything, so the crayon's left end sits
-          at the edge of the screen rather than inside the page gutter. It is
-          absent from S0 as a preview only, and gone entirely at S6 — there is
-          no time left to show (screen-map §0.3). */}
-      {inPreview || ended ? null : <TimerBar />}
+          at the edge of the screen rather than inside the page gutter. S0 gets
+          the same row as a preview (flows §2.1), and at S6 the layer is gone
+          entirely — there is no time left to show (screen-map §0.3).
+
+          보호자 영역이 이 한 줄이다 (결정 039): 언어 토글은 아래에 줄을 하나 더 만들지
+          않고 이 줄의 오른쪽 끝, 보호자 코너에 선다 (screen-map §0.2). 그 줄이 없어진
+          만큼이 그대로 무대의 세로 예산으로 돌아간다. */}
+      {ended ? null : <TimerBar corner={<LanguageToggle />} />}
 
       <main
-        className={`relative z-10 mx-auto flex w-full min-h-0 max-w-4xl flex-1 flex-col px-6 ${
-          roomy ? 'gap-8 py-10' : 'gap-2 py-2'
+        className={`relative z-10 mx-auto flex w-full min-h-0 flex-1 flex-col px-6 ${
+          roomy ? 'max-w-4xl gap-8 py-10' : ''
         }`}
         style={
           roomy
             ? {
-                paddingTop: 'calc(2.5rem + var(--safe-top))',
+                /* 안전 영역은 화면 맨 위의 것이 먹는다: S0은 스트립이 이미 먹었으므로
+                   여기서 한 번 더 더하면 두 번 밀린다. 스트립이 없는 S6에서만 더한다. */
+                paddingTop: ended ? 'calc(2.5rem + var(--safe-top))' : undefined,
                 paddingBottom: 'calc(2.5rem + var(--safe-bottom))',
               }
             : /* The session view must fit the viewport whole: the board is not
@@ -64,10 +70,14 @@ export default function Home() {
               { paddingBottom: 'var(--safe-bottom)' }
         }
       >
-        {/* Guardian strip: the language toggle is a tap, not a gate (flows §3). */}
-        <header className="flex items-start justify-end">
-          <LanguageToggle />
-        </header>
+        {/* S6에만 남는 보호자 코너 (screen-map §0.2·§0.3). 타이머 층이 걷힌 화면이라
+            토글이 설 줄이 없고, 그래서 우상단 코너가 그 자리다. 라벨은 여기 색을
+            물려받는다 — 크림 위이므로 본문 보조색이다. */}
+        {ended ? (
+          <header className="flex items-start justify-end text-ink-soft">
+            <LanguageToggle />
+          </header>
+        ) : null}
 
         {inPreview ? (
           <SessionSetup />

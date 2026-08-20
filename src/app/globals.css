@@ -25,6 +25,25 @@
   --radius-wobbly-soft: 40px 14px 32px 18px / 18px 30px 16px 36px;
   --radius-wobbly-pill: 22px 30px 24px 28px / 26px 22px 30px 24px;
 
+  /* 종이 탭 두 장 (session-setup §6.14.2). Top corners only — the bottom edge
+     is where the tab meets the board, so it stays square and the two shapes
+     lean in different directions, the way two torn index tabs would. */
+  --radius-wobbly-tab: 30px 16px 0 0 / 22px 32px 0 0;
+  --radius-wobbly-tab-alt: 17px 31px 0 0 / 33px 19px 0 0;
+
+  /* 크레용 통의 앞턱 (play-loop §6.3) — 바닥 모서리만 둥근 얕은 상자. */
+  --radius-wobbly-tin: 0 0 16px 11px / 0 0 12px 18px;
+
+  /*
+   * 예시 보드 한 장의 폭 (session-setup §6.2·§6.3).
+   *
+   * S1의 판은 놀이 루프의 무대와 달리 자랄 이유가 없다 — 여덟 칸이 한눈에 들어오는 것이
+   * 규칙이고(§6.3), 판이 화면 끝까지 늘어나면 카드 사이가 벌어져 "한 판"으로 읽히지
+   * 않는다. 그래서 폭 제약이 `main`이 아니라 판 자신에게 있다: 무대는 자유롭게 넓어지고
+   * 판은 이 폭에서 멈춘다.
+   */
+  --container-board: 53rem;
+
   /* Offset solid shadows (§6) — print misregistration, never blur. */
   --shadow-print: 3px 3px 0 var(--color-ink);
   --shadow-print-anchor: 3px 3px 0 var(--color-anchor);
@@ -81,7 +100,9 @@
    * landscape, 1080 × 810 CSS px, 264 ppi at 2×, i.e. 5.197 CSS px per mm:
    *
    *    810  viewport height
-   *   −  66  guardian strip — TimerBar: 12 top + 40 crayon + 12 bottom + 2 rule
+   *   −  66  guardian strip — TimerBar: 12 top + 40 crayon + 12 bottom + 2 rule.
+   *          **한 행이다** (결정 039): 일시정지 손잡이 · 크레용 · 남은 시간 · 언어 토글이
+   *          전부 이 줄 안이라, 토글이 쓰던 별도 줄(36px)이 무대로 돌아왔다.
    *   −  20  neutral band, so nothing tappable borders the drawing area
    *   − 200  tool strip, held at S4's height on S2 and S3 too, so the stage is
    *          never squeezed by the palette arriving. 200 = a crayon's long side
@@ -155,6 +176,36 @@
    */
   --play-crayon-width: 8vmin;
   --play-crayon-sink: 1.5rem;
+
+  /*
+   * 통 (play-loop §6.3 — "통에서 위로 솟은 크레용 스틱").
+   *
+   * 앞턱(lip)은 팔레트 줄의 **밑단을 덮는 띠**다. 줄의 높이를 늘리지 않는 것이 요점이다:
+   * 도구 띠 200px 안에 색 이름 한 줄과 아이 타깃 한 변(162px = 20vmin)이 다 들어가야 하므로
+   * (결정 039의 예산), 통이 자리를 더 먹으면 줄어드는 것은 크레용의 길이 = 아이의 타깃이다.
+   * 그래서 턱은 줄 위에 겹쳐 놓이고, 잘려 있던 자루의 밑동이 그 뒤로 들어간다 — 화면이
+   * 크레용을 자른 것이 아니라 크레용이 통에 꽂혀 있는 것이 된다 (결정 043 ui 항목 4).
+   *
+   * 턱의 높이는 자루가 내려앉은 깊이(`--play-crayon-sink`)와 같다. 우연이 아니라 그것이
+   * 통의 정의다: 집히지 않은 자루는 턱 뒤로 밑동을 감추고, 집힌 자루는 정확히 턱 하나만큼
+   * 솟아오른다 (§6.3 선택 표시).
+   *
+   * 통의 폭은 크레용에서 나온다: 여덟 칸이 자루 폭의 1.4375배씩(= 사이 간격이 자루 폭의
+   * 43%, §6.3의 25% 하한 위) 나눠 가지므로 11.5자루 폭이다. 결과가 무대 종이 폭(734px)과
+   * 1~2% 안에서 만나는 것은 우연이 아니라 둘 다 화면 짧은 변에서 나오기 때문이고, 덕분에
+   * 통이 종이 아래에 나란히 선다.
+   */
+  --play-tin-lip: 1.5rem;
+  --play-palette-width: calc(var(--play-crayon-width) * 11.5);
+
+  /*
+   * 마무리 한 박자 (session-setup §4.3 · sessionClock의 `WRAP_UP_MS` / `BEATS`).
+   *
+   * 마지막 10초를 셋으로 나눈 길이 그대로다 — 크레용의 통통이 "셋 · 둘 · 하나"와 같은
+   * 박자를 타야 세는 말과 움직이는 물건이 하나로 읽힌다. 값이 갈라지면 크레용은 세는 것과
+   * 무관하게 흔들리는 물건이 된다.
+   */
+  --play-wrapup-beat: 3333ms;
 
   /*
    * 번짐 (play-loop §6.2 / D-51) — 0.3~0.5초의 가운데.
@@ -273,6 +324,60 @@ textarea {
   box-shadow: var(--shadow-print-anchor);
 }
 
+/*
+ * 종이 탭 두 장 (session-setup §6.14.2 · 톤앤매너 3장).
+ *
+ * 인덱스 탭은 붙여 만든 물건이라 기계로 자른 모서리를 갖지 않는다. 위 두 모서리만 굴리고
+ * 아래는 판과 맞물리게 두며, 두 장이 서로 다른 쪽으로 기울어 한 쌍이 복사본으로 보이지
+ * 않게 한다 (톤앤매너 7장 — 정렬은 살짝 흐트러지게).
+ */
+@utility paper-tab {
+  border-radius: var(--radius-wobbly-tab);
+}
+
+@utility paper-tab-alt {
+  border-radius: var(--radius-wobbly-tab-alt);
+}
+
+/*
+ * ② 체크리스트 리본 배너 (톤앤매너 5장 ② · screen-map §6 · flows §2.1).
+ *
+ * S0의 프리셋 줄 자체가 배너다 — "얼마나 놀지"는 보호자와 아이가 함께 체크하는 목록 한
+ * 줄이고, 그래서 다섯 칸이 리본 위에 얹힌다. 양 끝의 V 홈이 배너를 배너로 만든다.
+ *
+ * 색이 앵커(딥그린)인 것은 이 화면의 성격 그대로다: S0은 보호자의 화면이고, 보호자 영역의
+ * 색조가 화면을 지배한다 (flows §1). 덕분에 크림 칩과 선택된 머스터드 칩이 둘 다 리본 위에서
+ * 떠오른다 — 리본이 머스터드면 선택 표시가 배경에 잠긴다.
+ */
+@utility checklist-ribbon {
+  --ribbon-notch: 2rem;
+  background-color: var(--color-anchor);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - var(--ribbon-notch)) 50%,
+    100% 100%,
+    0 100%,
+    var(--ribbon-notch) 50%
+  );
+  padding-inline: calc(var(--ribbon-notch) + 1.25rem);
+  padding-block: 1rem;
+}
+
+/*
+ * 손그림 체크박스 (톤앤매너 5장 ② — "✓가 박스 밖으로 삐져나감").
+ *
+ * 넘치도록 두는 것이 이 모티프의 전부다: 상자 안에 얌전히 들어간 ✓는 인쇄된 폼이고,
+ * 밖으로 빠져나간 ✓는 사람이 손으로 그은 것이다.
+ */
+@utility checklist-tick {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* Dashed olive frame for the "drop something here" area. */
 @utility hand-frame {
   border: 2px dashed var(--color-point-olive);
@@ -328,10 +433,52 @@ textarea {
   }
 }
 
+/*
+ * 아직 쓰지 않은 크레용 (S0 미리보기 — flows §2.1 "회색조, 조작 불가").
+ *
+ * 길이는 꽉 찬 채로, 색만 없다. 세션이 시작되면 올리브가 들어온다 — 시간이 흐르기 전의
+ * 크레용은 아직 아무것도 칠하지 않은 크레용이라는 은유이고, 같은 물건이 색을 얻는 것이라
+ * 시작이 "새 것이 나타남"이 아니라 "이것이 깨어남"으로 읽힌다. 회색은 새 색이 아니라
+ * 본문 보조색 그대로다 (결정 033).
+ */
+@utility crayon-preview {
+  background-color: var(--color-ink-soft);
+}
+
 /* The sharpened end, kept as its own fixed-width element so the wedge holds
    its angle while the stick shortens. */
 @utility crayon-tip {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/*
+ * 마지막 열 걸음 — 크레용이 박자마다 한 번 통통 (session-setup §4.3 · PRD 4.7).
+ *
+ * `translate`만 쓴다. 크기가 변하면 남은 길이가 변한 것으로 읽히고, 길이는 이 화면에서
+ * 유일한 시간 표시다 (§4.1). 한 주기가 한 박자라 "셋 · 둘 · 하나"와 함께 뛰고, 뛰는 것은
+ * 주기의 앞 3분의 1뿐이다 — 나머지는 가만히 있는다. 재촉이 아니라 세는 몸짓이다.
+ */
+@keyframes crayon-beat {
+  0% {
+    translate: 0 0;
+  }
+  9% {
+    translate: 0 -4px;
+  }
+  20% {
+    translate: 0 0;
+  }
+  27% {
+    translate: 0 -1.5px;
+  }
+  34%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+@utility crayon-beat {
+  animation: crayon-beat var(--play-wrapup-beat) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
 
 /*
@@ -776,12 +923,42 @@ textarea {
 }
 
 /*
+ * 통 하나 (play-loop §6.3 · 결정 043 ui 항목 4).
+ *
+ * 줄과 앞턱이 한 물건이다. 폭은 크레용에서 나오고(`--play-palette-width`), 그래서 여덟
+ * 칸이 화면 끝까지 흩어지지 않고 종이 아래에 모여 선다.
+ */
+@utility play-palette-tin {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: var(--play-palette-width);
+}
+
+/*
  * 팔레트 줄 (play-loop §6.3). 통 높이만큼만 보이고, 집히지 않은 자루의 아래쪽은 통
  * 안이라 잘린다 — 그래서 집는 일이 "통에서 솟는" 것으로 보인다.
  */
 @utility play-palette-row {
   block-size: var(--play-child-target);
   overflow: hidden;
+}
+
+/*
+ * 통의 앞턱 (play-loop §6.3).
+ *
+ * 잘린 자국을 덮는 띠 하나. 줄 위에 겹쳐 놓이므로 도구 띠의 예산을 한 픽셀도 더 쓰지 않고,
+ * `pointer-events: none`이라 턱에 가려진 자루도 그대로 집힌다 — 탭 판정은 여전히 칸
+ * 전체다 (§6.3 판정 영역).
+ */
+@utility play-palette-lip {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--play-tin-lip);
+  pointer-events: none;
+  background-color: var(--color-mustard);
+  border: var(--stroke-hand) solid var(--color-ink);
+  border-radius: var(--radius-wobbly-tin);
 }
 
 /* 탭 판정 영역 — 인접 크레용과의 중간선까지. 여덟 칸이 띠를 나눠 갖는다 (§6.3). */

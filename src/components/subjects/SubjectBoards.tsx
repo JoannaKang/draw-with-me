@@ -112,7 +112,17 @@ export function SubjectBoards({
   const onVariations = !writing && theme !== null
 
   return (
-    <section data-testid="subject-boards" className="flex w-full flex-col items-center gap-4">
+    /* 판의 폭은 판이 정한다 (`--container-board`). 놀이 루프의 무대는 남은 자리를 전부
+       쓰는 것이 규칙이고(play-loop §2.2), S1의 판은 여덟 칸이 한 판으로 읽히는 폭에서
+       멈추는 것이 규칙이라(§6.3), 둘을 한 `main`의 폭 제약으로 묶을 수 없다.
+
+       위 여백은 중립 띠와 같은 높이다 (`--play-band-height`, screen-map §0.2 원칙 3):
+       보호자 스트립 바로 아래에 아이의 판이 붙지 않게 하는 완충이 S1에도 필요하고,
+       무대(PlayStage)가 자기 띠를 갖는 것과 같은 이유다. */
+    <section
+      data-testid="subject-boards"
+      className="mx-auto flex w-full max-w-board flex-col items-center gap-4 pt-5"
+    >
       {/* The one message on the screen, shared by every board and never moved
           when the paper turns (§6.15.1). On the variations board the same slot
           asks the narrower question (§6.7); the writing board keeps the open
@@ -177,6 +187,10 @@ export function SubjectBoards({
  * looking at; the other sits back a little. A single tap, never a hold: a big
  * target with a hold on it is not a gate, only friction for the grown-up
  * (decision 011 · decision 028).
+ *
+ * 위 두 모서리는 손으로 자른 듯 서로 다르게 굴린다 (`paper-tab` / `paper-tab-alt`,
+ * 톤앤매너 3장·7장). 같은 라운딩을 두 장에 쓰면 인쇄된 탭 두 개가 되고, 이 판은 아이가
+ * 넘기는 종이라는 것이 탭의 유일한 일이다.
  */
 function ModeTabs({ mode, onChoose }: { mode: Mode; onChoose: (mode: Mode) => void }) {
   const { t } = useLocale()
@@ -189,7 +203,9 @@ function ModeTabs({ mode, onChoose }: { mode: Mode; onChoose: (mode: Mode) => vo
         type="button"
         aria-pressed={front}
         onClick={() => onChoose(value)}
-        className={`rounded-t-3xl border-2 border-b-0 border-ink px-8 pt-3 font-display text-2xl ${
+        className={`border-2 border-b-0 border-ink px-8 pt-3 font-display text-2xl ${
+          value === 'pick' ? 'paper-tab' : 'paper-tab-alt'
+        } ${
           front
             ? 'z-10 -mb-0.5 bg-card pb-4 text-ink'
             : 'translate-y-1 bg-paper pb-3 text-ink-soft'

@@ -298,6 +298,11 @@ function Blooms({
  *
  * 집힌 자루만 통에서 한 단 위로 솟는다. 2세는 글자를 읽지 않으므로 어느 색을 쥐었는지는
  * 그림으로 보여야 하고, 이름은 그 위 한 자리에서 보호자가 읽어 준다 (§6.4).
+ *
+ * 통이 실제로 그려져 있다 (결정 043 ui 항목 4). 앞턱이 자루의 밑동을 덮으므로 잘린 자리가
+ * 화면 아래 끝이 아니라 통의 턱이 되고, 그래서 여덟 자루는 "잘린 그림"이 아니라 "꽂혀
+ * 있는 물건"으로 읽힌다. 턱은 줄 위에 겹쳐 놓여 도구 띠 예산을 더 쓰지 않는다 —
+ * 200px 안에서 자루의 길이(= 아이 타깃 한 변)가 먼저다 (§2.2 · 결정 039).
  */
 function Palette({
   picked,
@@ -309,7 +314,7 @@ function Palette({
   const { t } = useLocale()
 
   return (
-    <div className="flex h-full flex-col items-center justify-end">
+    <div className="flex h-full flex-col items-center justify-end gap-1 pb-2">
       {/* 화면의 메시지 하나 — 지금 쥔 색의 이름 (§6.1 · §6.4). */}
       <p data-testid="paint-colour-name" className="font-display text-2xl leading-none text-ink">
         <span>{t(crayonNameKey(picked))}</span>
@@ -317,20 +322,25 @@ function Palette({
         <span className="text-ink-soft">{t(crayonNameAltKey(picked))}</span>
       </p>
 
-      <div className="play-palette-row flex w-full items-end justify-center">
-        {CRAYON_COLOURS.map((colour) => (
-          <button
-            key={colour}
-            type="button"
-            data-testid={`crayon-${colour}`}
-            aria-pressed={colour === picked}
-            aria-label={t(crayonNameKey(colour))}
-            onClick={() => onPick(colour)}
-            className="play-crayon-slot flex flex-1 items-end justify-center"
-          >
-            <CrayonStick colour={colour} picked={colour === picked} />
-          </button>
-        ))}
+      <div className="play-palette-tin">
+        <div className="play-palette-row flex w-full items-end justify-center">
+          {CRAYON_COLOURS.map((colour) => (
+            <button
+              key={colour}
+              type="button"
+              data-testid={`crayon-${colour}`}
+              aria-pressed={colour === picked}
+              aria-label={t(crayonNameKey(colour))}
+              onClick={() => onPick(colour)}
+              className="play-crayon-slot flex flex-1 items-end justify-center"
+            >
+              <CrayonStick colour={colour} picked={colour === picked} />
+            </button>
+          ))}
+        </div>
+
+        {/* 통의 앞턱. 그림일 뿐이라 손을 받지 않는다 — 탭은 그 아래 칸이 받는다. */}
+        <span aria-hidden="true" className="play-palette-lip" />
       </div>
     </div>
   )

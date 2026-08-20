@@ -1,6 +1,6 @@
 'use client'
 
-import { useSyncExternalStore, type CSSProperties } from 'react'
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { HoldButton } from '@/components/HoldButton'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
@@ -30,8 +30,15 @@ const round = (value: number) => value.toFixed(3)
  *
  * The bar says no goodbye of its own — at zero the whole layer leaves the
  * screen and S6 speaks (screen-map §0.3 · flows §7.1).
+ *
+ * **이 한 행이 보호자 스트립 전부다** (결정 039의 이월 항목 · screen-map §0.2). 손잡이와
+ * 크레용과 남은 시간 옆, 줄의 오른쪽 끝이 보호자 코너이고 `corner`가 그 자리다 — 토글이
+ * 쓰던 별도 줄이 사라지면서 그 36px이 아이의 무대로 돌아갔다 (globals.css의 세로 예산).
+ *
+ * S0에서는 같은 줄이 **미리보기**로 선다 (flows §2.1): 크레용은 꽉 찬 채 회색이고,
+ * 일시정지 손잡이도 남은 시간도 없다 — 아직 흐르지 않은 시간에는 멈출 것도 남은 것도 없다.
  */
-export function TimerBar() {
+export function TimerBar({ corner }: { corner?: ReactNode }) {
   const { t } = useLocale()
   const session = useSyncExternalStore(
     sessionStore.subscribe,
@@ -46,6 +53,8 @@ export function TimerBar() {
   const beat = wrapUpBeat(session, now)
   const closing = phase === 'nearEnd' || phase === 'wrapUp'
   const paused = phase === 'paused'
+  /** 시작 전 — 크레용은 꽉 차 있고 아직 색이 없다 (flows §2.1). */
+  const preview = phase === 'preview'
   /* The same handle, so the same words describe it and label it (flows §5.3). */
   const handleLabel = t(paused ? 'timer.resume.hold' : 'timer.pause.hold')
 
@@ -64,7 +73,7 @@ export function TimerBar() {
       >
         {/* L2 — the pause handle, at the crayon's blunt end. Fixed there so it
             never moves as the stick shortens (flows §5.1). */}
-        {phase === 'ended' ? null : (
+        {phase === 'ended' || preview ? null : (
           <HoldButton
             onComplete={
               paused
@@ -87,11 +96,17 @@ export function TimerBar() {
             aria-hidden="true"
             className={`absolute inset-y-0 left-0 flex min-w-6 items-stretch transition-[width] ease-linear ${
               paused ? 'crayon-breath' : ''
-            }`}
+            } ${phase === 'wrapUp' ? 'crayon-beat' : ''}`}
             style={crayonStyle}
           >
-            <span className="crayon-ink flex-1 rounded-l-full border-2 border-r-0 border-ink" />
-            <span className="crayon-ink crayon-tip w-6 shrink-0" />
+            <span
+              className={`${
+                preview ? 'crayon-preview' : 'crayon-ink'
+              } flex-1 rounded-l-full border-2 border-r-0 border-ink`}
+            />
+            <span
+              className={`${preview ? 'crayon-preview' : 'crayon-ink'} crayon-tip w-6 shrink-0`}
+            />
 
             {closing ? <WavingFriend /> : null}
           </div>
@@ -103,14 +118,23 @@ export function TimerBar() {
           ) : null}
         </div>
 
-        {/* The only digits on the screen, at the guardian's end of the strip. */}
-        <p className="flex shrink-0 items-baseline gap-2 text-paper">
-          <span className="text-sm">{t('timer.remaining')}</span>
-          <span className="font-display text-2xl tabular-nums">
-            {remainingMinutes(session, now)}
-          </span>
-          <span className="text-sm">{t('timer.unit.minutes')}</span>
-        </p>
+        {/* The only digits on the screen, at the guardian's end of the strip.
+            없는 화면이 하나 있다: S0에는 "남은 시간"이 없다 — 아직 아무것도 줄지 않았고,
+            고른 길이는 바로 아래 프리셋 줄이 이미 말하고 있다 (flows §2.1·§4.1). */}
+        {preview ? null : (
+          <p className="flex shrink-0 items-baseline gap-2 text-paper">
+            <span className="text-sm">{t('timer.remaining')}</span>
+            <span className="font-display text-2xl tabular-nums">
+              {remainingMinutes(session, now)}
+            </span>
+            <span className="text-sm">{t('timer.unit.minutes')}</span>
+          </p>
+        )}
+
+        {/* 보호자 코너 (screen-map §0.2) — 줄의 오른쪽 끝, 아이 타깃의 1/4 이하. */}
+        {corner === undefined ? null : (
+          <div className="shrink-0 text-paper">{corner}</div>
+        )}
       </div>
 
       {/* The child's own heads-up, one line, no countdown and no instruction —

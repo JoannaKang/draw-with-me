@@ -106,11 +106,18 @@ describe('Home', () => {
     expect(screen.getByTestId('crayon-tin')).toBeInTheDocument()
   })
 
-  it('keeps no timer bar on screen before the session starts', () => {
+  it('shows the crayon as a preview before the session starts — grey, and nothing to hold', () => {
     renderHome()
 
+    // flows §2.1: S0's strip carries the bar "회색조, 조작 불가". The crayon is
+    // there at full length so the guardian sees what is about to start, but no
+    // time is running: there is no countdown to read and no handle to stop.
+    const crayon = screen.getByTestId('timer-crayon')
+    expect(crayon.querySelector('.crayon-preview')).not.toBeNull()
+    expect(crayon.querySelector('.crayon-ink')).toBeNull()
+
     expect(screen.queryByText('남은 시간')).toBeNull()
-    expect(screen.queryByTestId('timer-crayon')).toBeNull()
+    expect(screen.queryByRole('button', { name: '길게 눌러 잠깐 멈추기' })).toBeNull()
   })
 
   it('raises the crayon timer bar the moment the session starts', () => {

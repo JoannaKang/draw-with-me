@@ -53,11 +53,16 @@ export function SessionSetup() {
       </div>
 
       {/* One row of five, never wrapped — the row reads as a ruler of
-          short-to-long even to a child who cannot read the numbers (§2.2). */}
+          short-to-long even to a child who cannot read the numbers (§2.2).
+
+          줄 자체가 ② 체크리스트 리본 배너다 (톤앤매너 5장 ② · flows §2.1 · screen-map §6):
+          "얼마나 놀지"는 보호자와 아이가 함께 체크하는 목록 한 줄이고, 고른 칸에는 상자
+          밖으로 삐져나간 ✓가 그어진다. 선택 표시는 그래서 두 겹이다 — 한 단 커지는 칩과
+          손으로 그은 체크. 숫자를 못 읽는 아이에게 전달되는 것은 뒤엣것이다. */}
       <div
         role="group"
         aria-label={t('session.setup.heading')}
-        className="flex flex-row flex-nowrap items-center justify-center gap-3"
+        className="checklist-ribbon flex flex-row flex-nowrap items-center justify-center gap-3"
       >
         {PRESET_MINUTES.map((preset) => {
           const selected = !customOpen && preset === minutes
@@ -75,11 +80,17 @@ export function SessionSetup() {
               }`}
             >
               <span className="font-display">{t(`session.setup.preset.${preset}`)}</span>
-              {preset === DEFAULT_MINUTES ? (
-                <span className="mt-1 text-xs text-ink-soft">
-                  {t('session.setup.preset.default')}
-                </span>
-              ) : null}
+
+              {/* 체크가 상자 밖으로 나가는 쪽(오른쪽 위)을 비워 둔다 — "기본"이 그 자리에
+                  있으면 삐져나간 획이 글자를 긋고 지나간다. */}
+              <span className="mt-2 flex flex-col items-center gap-1">
+                <CheckBox ticked={selected} />
+                {preset === DEFAULT_MINUTES ? (
+                  <span className="text-xs text-ink-soft">
+                    {t('session.setup.preset.default')}
+                  </span>
+                ) : null}
+              </span>
             </button>
           )
         })}
@@ -139,5 +150,34 @@ export function SessionSetup() {
 
       <p className="text-sm text-ink-soft">{t('session.setup.guardianNote')}</p>
     </div>
+  )
+}
+
+/**
+ * 손그림 체크박스 하나 (톤앤매너 5장 ②).
+ *
+ * 상자는 삐뚤빼뚤하고, 체크는 상자 밖으로 빠져나간다 — 그것이 이 모티프가 말하는 전부다:
+ * 인쇄된 양식이 아니라 사람이 방금 그은 표시. 그래서 `overflow: visible`이고, 획도 상자와
+ * 같은 굵기가 아니다.
+ *
+ * 접근성 이름을 갖지 않는다. 이 그림은 버튼이 이미 `aria-pressed`로 말하고 있는 것을
+ * 눈으로 한 번 더 말할 뿐이라, 읽어 주면 같은 사실이 두 번 들린다.
+ */
+function CheckBox({ ticked }: { ticked: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="checklist-tick h-5 w-5 shrink-0"
+      strokeWidth="2.2"
+    >
+      {/* 네 변이 조금씩 어긋난 상자 — 자로 그은 사각형은 이 화면에 없다 (톤앤매너 3장). */}
+      <path d="M 3.4 4.6 L 20.6 3.2 L 21.4 20.4 L 4.2 21.2 Z" />
+
+      {ticked ? (
+        /* 오른쪽 위 끝이 뷰박스 밖(26, -2)이라 상자 밖으로 삐져나간다. */
+        <path d="M 5.5 12.4 L 10.8 19.2 L 26 -2" strokeWidth="3.4" />
+      ) : null}
+    </svg>
   )
 }
