@@ -37,6 +37,10 @@ const round = (value: number) => value.toFixed(3)
  *
  * S0에서는 같은 줄이 **미리보기**로 선다 (flows §2.1): 크레용은 꽉 찬 채 회색이고,
  * 일시정지 손잡이도 남은 시간도 없다 — 아직 흐르지 않은 시간에는 멈출 것도 남은 것도 없다.
+ *
+ * 마지막 1분의 안내문도 이 줄 안이다 (결정 047). 아래에 줄을 하나 더 만들면 그 높이만큼
+ * 무대가 줄고, 무대가 화면에 따라 달라지지 않는 것이 D-43이다 — 시간이 만드는 예외도
+ * 예외다.
  */
 export function TimerBar({ corner }: { corner?: ReactNode }) {
   const { t } = useLocale()
@@ -111,8 +115,25 @@ export function TimerBar({ corner }: { corner?: ReactNode }) {
             {closing ? <WavingFriend /> : null}
           </div>
 
+          {/* The child's own heads-up, one line, no countdown and no instruction —
+              drawing carries on underneath it (flows §4.3).
+
+              보호자 스트립 **한 행 안**이다 (결정 047 — flows §4.3의 "아이 영역 상단"은 이
+              결정으로 개정됐다). 무대 아래 별도 줄이던 자리에서 옮겨 왔고, 이유는 하나다:
+              그 줄이 레이아웃 높이를 차지해 마지막 1분에만 무대가 8% 줄었다 (D-43 위반).
+
+              트랙 위에 **겹쳐** 놓인다 — 행에 끼어드는 칸이면 안내문이 뜨는 순간 트랙이
+              짧아지고, 그러면 크레용의 남은 길이가 한 번에 줄어든 것으로 보인다. 안내문이
+              뜨는 마지막 60초에 자루는 트랙의 20% 이하라 둘은 반대쪽 끝에 있다
+              (globals.css의 `--timer-notice-slot`). */}
+          {closing ? (
+            <p className="timer-closing-notice font-display text-base text-paper">
+              {t('timer.nearEnd.notice')}
+            </p>
+          ) : null}
+
           {beat ? (
-            <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-3xl text-paper">
+            <p className="timer-wrapup-count font-display text-3xl text-paper">
               {t(`timer.wrapUp.${beat}`)}
             </p>
           ) : null}
@@ -136,14 +157,6 @@ export function TimerBar({ corner }: { corner?: ReactNode }) {
           <div className="shrink-0 text-paper">{corner}</div>
         )}
       </div>
-
-      {/* The child's own heads-up, one line, no countdown and no instruction —
-          drawing carries on underneath it (flows §4.3). */}
-      {closing ? (
-        <p className="mt-3 text-center font-display text-xl text-ink">
-          {t('timer.nearEnd.notice')}
-        </p>
-      ) : null}
     </div>
   )
 }
