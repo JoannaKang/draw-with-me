@@ -1608,4 +1608,31 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /*
+   * 예외 하나 — 탭에 대한 대답 (play-loop §7.4 · §2.1, CTO 판정 3라운드).
+   *
+   * 감속 설정이 줄이려는 것은 **스스로 도는** 모션이다. 여행 겹도 걸음 겹도 계속 서 있고,
+   * 무대 배경은 원래 정지해 있으므로 화면은 여전히 가만히 있다. 되살리는 것은 아이가
+   * 직접 누른 데 대한 짧은 1회 반응뿐이다 — 그건 자극이 아니라 원인과 결과이고, 누른
+   * 자리에서 아무 일도 일어나지 않는 것은 2세에게 고장 신호다 (§2.1). 무반응을 피하는
+   * 쪽이 우선한다.
+   *
+   * 순간이동이 없는 이유는 구조에 있다: 대답은 여행·걸음과 **다른 겹**에 걸려 곱해지므로,
+   * 정지한 그림 위에서 돌아도 그림이 서 있던 자리에서 뛰었다가 그 자리로 돌아온다 (§7.4).
+   *
+   * 클래스 다섯 개만 이름으로 적는다. 전체 선택자보다 명시도가 높아 위 규칙을 이긴다.
+   */
+  .play-alive-react-walk,
+  .play-alive-react-run,
+  .play-alive-react-fly,
+  .play-alive-react-bounce {
+    animation-duration: var(--play-alive-answer) !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .play-alive-react-swim {
+    animation-duration: var(--play-alive-answer-turn) !important;
+    animation-iteration-count: 1 !important;
+  }
 }
