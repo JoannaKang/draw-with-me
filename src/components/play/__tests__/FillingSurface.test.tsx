@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { FillingSurface } from '../FillingSurface'
+import { FillingSurface, type ScratchMark } from '../FillingSurface'
 import { BRUSH_MAX_WIDTH, BRUSH_MIN_WIDTH, BRUSH_WIDTH } from '@/lib/fill/brush'
 import { crayonVar, type PadColour } from '@/lib/paint/palette'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
@@ -15,10 +15,19 @@ import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 function mount(
   props: {
     colour?: PadColour
+    cutout?: string | null
     onSweep?: (from: { x: number; y: number }, to: { x: number; y: number }, radius: number) => void
+    onMarks?: (marks: readonly ScratchMark[]) => void
   } = {},
 ) {
-  const view = render(<FillingSurface colour={props.colour ?? 'red'} onSweep={props.onSweep} />)
+  const view = render(
+    <FillingSurface
+      colour={props.colour ?? 'red'}
+      cutout={props.cutout}
+      onSweep={props.onSweep}
+      onMarks={props.onMarks}
+    />,
+  )
 
   const surface = screen.getByTestId('fill-surface')
   surface.getBoundingClientRect = () =>
@@ -186,5 +195,69 @@ describe('FillingSurface', () => {
 
     const drawn = marks().map((path) => path.getAttribute('d'))
     expect(drawn).toEqual(['M 200 400 L 300 400', 'M 1500 900'])
+  })
+})
+
+/**
+ * 자국 보고 (§11.1 겹 ① — 아이의 채움).
+ *
+ * S4의 `PaintingSurface.onMarks`와 같은 자리의 같은 일이다: 종이의 원본은 이 표면이
+ * 들고, 그것이 바뀔 때마다 부모가 같은 것을 본다. 그리는 중인 자국도 포함한다 — 손이
+ * 아직 닿아 있는 채로 모서리를 톡 친 아이도 그 자국을 가지고 간다.
+ */
+describe('FillingSurface — 자국 보고', () => {
+  it('hands the marks on as they are made, live one included', () => {
+    const onMarks = vi.fn<(marks: readonly ScratchMark[]) => void>()
+    const { surface } = mount({ colour: 'green', onMarks })
+
+    fireEvent.pointerDown(surface, at(200, 400))
+    fireEvent.pointerMove(surface, at(300, 400))
+
+    expect(onMarks.mock.lastCall?.[0]).toEqual([
+      { d: 'M 200 400 L 300 400', colour: 'green', width: BRUSH_WIDTH },
+    ])
+
+    fireEvent.pointerUp(surface, at(300, 400))
+    fireEvent.pointerDown(surface, at(800, 400))
+
+    expect(onMarks.mock.lastCall?.[0]).toHaveLength(2)
+  })
+})
+
+/**
+ * 오려내기 — 실루엣 안팎이 갈린 두 겹 (§6.3 · §6.5).
+ *
+ * 자국은 하나도 잘리지 않는다. 같은 자국을 두 번 그리고 위의 것만 실루엣에 clip하면,
+ * 안은 아이가 칠한 그대로이고 밖은 아래 겹의 물러난 톤으로 남는다 — 한 획이 경계를
+ * 가로지르면 그 자리에서 저절로 갈린다 (§6.5 3행).
+ */
+describe('FillingSurface — 오려내기 (§6.3)', () => {
+  const SQUARE = 'M 100 100 C 100 100 500 100 500 100 C 500 500 500 500 100 500 Z'
+
+  it('keeps one layer while the silhouette is still hidden', () => {
+    mount()
+
+    expect(screen.getByTestId('fill-marks')).toBeInTheDocument()
+    expect(screen.queryByTestId('fill-marks-outside')).toBeNull()
+  })
+
+  it('splits into two layers once the silhouette is cutting the paper', () => {
+    const { surface } = mount({ cutout: SQUARE })
+
+    fireEvent.pointerDown(surface, at(200, 200))
+    fireEvent.pointerMove(surface, at(900, 200))
+
+    /* 밖은 지워지지 않는다 — 같은 자국이 아래 겹에 그대로 있다 (§6.3 실루엣 밖 색). */
+    const outside = screen.getByTestId('fill-marks-outside')
+    expect(Array.from(outside.querySelectorAll('path')).map((p) => p.getAttribute('d'))).toEqual([
+      'M 200 200 L 900 200',
+    ])
+
+    /* 안은 clip 하나로만 갈린다 — 좌표를 자르지 않는다. */
+    const inside = screen.getByTestId('fill-marks')
+    expect(inside.getAttribute('clip-path')).toMatch(/^url\(#/)
+    expect(Array.from(inside.querySelectorAll('path')).map((p) => p.getAttribute('d'))).toEqual([
+      'M 200 200 L 900 200',
+    ])
   })
 })

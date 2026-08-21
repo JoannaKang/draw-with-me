@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 
 import { PlayStage } from './PlayStage'
+import { Sparkle } from './Sparkle'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import type { StagePoint } from '@/lib/tracing/centreline'
 
@@ -45,9 +46,6 @@ const MARK_START: StagePoint = { x: 570, y: 560 }
 
 /** 반짝이 하나 (§3.1 ⑥ 손그림 반짝이). 그은 획 아래, 획이 반쯤 그어졌을 즈음. */
 const SPARKLE_AT: StagePoint = { x: 950, y: 700 }
-
-const SPARKLE_SIZE = GUIDE_WIDTH * 0.9
-const INK_WIDTH = GUIDE_WIDTH * 0.14
 
 export function MakingScene({
   paused = false,
@@ -197,29 +195,3 @@ function Crayon() {
   )
 }
 
-/** 손그림 반짝이 하나 (톤앤매너 §5 ⑥) — 네 갈래, 그려진 것처럼 열려 있다. */
-function Sparkle({
-  testId,
-  at,
-  className,
-}: {
-  testId: string
-  at: StagePoint
-  className: string
-}) {
-  const arm = SPARKLE_SIZE / 2
-  const gap = arm * 0.35
-
-  return (
-    <g
-      data-testid={testId}
-      className={className}
-      transform={`translate(${at.x} ${at.y})`}
-      strokeWidth={INK_WIDTH}
-    >
-      <path
-        d={`M 0 ${-arm} V ${-gap} M 0 ${gap} V ${arm} M ${-arm} 0 H ${-gap} M ${gap} 0 H ${arm}`}
-      />
-    </g>
-  )
-}

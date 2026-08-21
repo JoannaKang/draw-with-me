@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { PaintingSurface, type PaintedMark } from './PaintingSurface'
+import { CornerLabel, PaperCorner } from './PaperDoor'
 import { PlayStage } from './PlayStage'
 import { TracedLayer } from './TracedLayer'
 import { TracingGuide } from './TracingGuide'
@@ -375,87 +376,5 @@ function CrayonStick({ colour, picked }: { colour: CrayonColour; picked: boolean
       {/* 종이 띠 — 크레용을 크레용으로 만드는 것 하나. */}
       <path d="M 3 27 h 18 v 10 H 3 z" fill="var(--color-card)" fillOpacity="0.55" />
     </svg>
-  )
-}
-
-/**
- * 들린 종이 모서리 — "움직여 봐!" (play-loop §6.7 · 결정 038 / D-55).
- *
- * 새 모티프가 아니라 무대 종이 자신의 가장자리다 (§2.4). 첫 색이 칠해진 뒤 나타나고,
- * 모든 영역이 한 번씩 칠해지면 한 단 더 들린다 — 그뿐이다. 자동 전이도, 진행 표시도,
- * 몇 개가 남았다는 말도 없다.
- *
- * "움직여 봐!"는 그림에게 하는 말이다. "다 했어요"는 2세가 하지 못하는 선언을 요구하고,
- * 이 아이가 못 하는 일을 탭 라벨로 두지 않는다는 규칙은 「말하기」를 택할 때 이미 섰다
- * (결정 030 / D-38).
- *
- * 이름은 종이 밖에 있다 (`CornerLabel`, 결정 043). 둘은 같은 문이고, 두 번 눌러도 한 번
- * 열린다 — 래치가 부모에 있다 (§6.7). 손이 어디로 가든 무언가는 일어난다 (§2.1).
- */
-function PaperCorner({
-  lifted,
-  label,
-  onTap,
-}: {
-  lifted: boolean
-  label: string
-  onTap: () => void
-}) {
-  return (
-    <button
-      type="button"
-      data-testid="paper-corner"
-      aria-label={label}
-      onClick={onTap}
-      className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''}`}
-    >
-      <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full flex-1">
-        {/*
-         * 접힌 종이 (3라운드 ui). 앞의 그림은 테두리를 두른 빈 삼각형이라 "종이에 그린
-         * 삼각형"이었다. 접힌 것으로 읽히려면 세 가지가 필요하다:
-         *
-         *   ① 뒷면 — 앞면과 다른 톤의 같은 종이색 (`--color-paper-back`).
-         *   ② 접힌 선 하나 — 나머지 두 변은 종이 자신의 가장자리이므로 긋지 않는다.
-         *      그어 두면 종이 위에 얹힌 삼각형이 되고, 종이의 모서리가 아니게 된다.
-         *   ③ 접힌 자리의 그늘 — 뒷면이 앞면 **위에** 얹혀 있다는 유일한 표시.
-         */}
-        <path d="M 98 2 L 98 96 L 4 2 Z" fill="var(--color-paper-back)" />
-        <path
-          d="M 3 6 L 94 98"
-          fill="none"
-          stroke="var(--color-ink)"
-          strokeOpacity="0.16"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 4 2 L 98 96"
-          fill="none"
-          stroke="var(--color-ink)"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-      </svg>
-    </button>
-  )
-}
-
-/**
- * 모서리의 이름, 플랩 바로 아래에 (play-loop §6.7 "모서리 옆에 작게 상시 노출").
- *
- * 조작 요소의 이름이지 화면이 하는 말이 아니다 (§10.1) — 그래서 작고, 상시 있고, 플랩과
- * 나란히 선다. 종이가 넓어지며 도안이 닿지 않는 띠가 생겼고(4라운드), 이름은 그 안에 서서
- * 작품을 한 픽셀도 가리지 않는다 — 결정 043이 이름을 종이 밖으로 내보낸 이유가 그것이었다.
- */
-function CornerLabel({ label, onTap }: { label: string; onTap: () => void }) {
-  return (
-    <button
-      type="button"
-      data-testid="paper-corner-label"
-      onClick={onTap}
-      className="play-paper-corner-label font-display text-lg leading-none text-ink"
-    >
-      {label}
-    </button>
   )
 }

@@ -1793,3 +1793,170 @@ html {
   border: var(--stroke-hand) solid var(--color-ink);
   border-radius: var(--radius-wobbly-tin);
 }
+
+/* --- SF 드러남 (scratch-loop §6.3 · §6.4 · 결정 055) ---------------------- */
+
+/*
+ * 공개 연출의 박자 — 총 1.5초 (§6.3의 표 그대로).
+ *
+ *   숨      0.2초   아무 일도 없다. 다음 것이 오는 것을 위한 정적
+ *   윤곽    0.6초   윤곽선이 스스로 그어진다 (조각들 동시 시작 — 스태거 없음)
+ *   물러남  0.4초   실루엣 밖의 색이 한 겹 가라앉는다
+ *   이름    0.3초   소재 이름표가 마스킹테이프처럼 붙는다
+ *
+ * 구간의 시작 시각(`-at`)이 앞 구간들의 합인 것은 우연이 아니라 그 표 자신이다. 값을
+ * 하나 고치면 뒤가 함께 따라오도록 `calc`으로 이어 두었다 — 실기기 튜닝 항목(§6.1의
+ * 초기값과 같은 성격).
+ */
+:root {
+  --play-scratch-outline-in: 600ms;
+  --play-scratch-recede-in: 400ms;
+  --play-scratch-name-in: 300ms;
+  --play-scratch-sparkle-in: 520ms;
+
+  --play-scratch-outline-at: 200ms;
+  --play-scratch-recede-at: calc(var(--play-scratch-outline-at) + var(--play-scratch-outline-in));
+  --play-scratch-name-at: calc(var(--play-scratch-recede-at) + var(--play-scratch-recede-in));
+
+  /*
+   * 물러난 톤 — **불투명도 한 단**이지 삭제가 아니다 (§6.3 요구 1).
+   *
+   * 실루엣 밖의 색은 여전히 보인다. 완전 투명(0)은 아이가 그은 것을 없애는 일이고,
+   * PRD 4.7("삐져나간 자국까지 그대로")이 금지한 그것이다. 안쪽과 명확히 구분될 만큼만
+   * 물러나는 값이라 실기기 관찰 항목이다 — `/dev/art/silhouette?mode=cutout`이 이 값을
+   * 눈으로 재던 자리다.
+   */
+  --play-scratch-recede: 0.22;
+
+  /* 반짝이 넷의 시차. 파티클 분출이 아니라 손으로 찍은 넷이다 (§6.3 반짝임). */
+  --play-scratch-sparkle-step: 90ms;
+}
+
+/* 시작만 적는다 — 끝은 겹 자신의 불투명도다 (`crayon-join`과 같은 형식). */
+@keyframes scratch-recede {
+  from {
+    opacity: 1;
+  }
+}
+
+/*
+ * 실루엣 밖 — 한 겹 가라앉은 자국 (§6.3 물러남).
+ *
+ * 같은 자국의 아래 겹이다. 위 겹이 실루엣에 clip되어 있으므로 밖에 남는 것은 이 톤이고,
+ * 경계를 가로지른 한 획은 그 자리에서 저절로 갈린다 (§6.5 3행). 겹 전체에 걸린 불투명도라
+ * 겹쳐 그은 자국이 서로를 어둡게 만들지 않는다.
+ */
+@utility play-scratch-outside {
+  opacity: var(--play-scratch-recede);
+  animation: scratch-recede var(--play-scratch-recede-in) ease-out
+    var(--play-scratch-recede-at) both;
+}
+
+/*
+ * 스스로 그어지는 윤곽 (§6.3 윤곽 · 결정 042의 `crayon-join` 재사용).
+ *
+ * 색은 아이의 크레용과 같은 차콜이다 — 앱이 인쇄한 선이 아니라 같은 종이 위에 그어진
+ * 선으로 읽혀야 한다 (결정 041의 판단). 굵기는 자산이 아니라 렌더가 정한다 (결정 055):
+ * 경계는 W, 정체성 획은 0.6 W.
+ */
+@utility play-scratch-outline {
+  fill: none;
+  stroke: var(--color-crayon-charcoal);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * 조각들이 **동시에** 그어진다 (§6.3 — 스태거 없음).
+ *
+ * `pathLength: 1`로 정규화해 두었으므로 대시 `0 1`에서 제 길이(`1 0`)까지 자라는 것이
+ * 곧 "이 획이 그어지고 있다"이다 — 조각마다 길이를 재지 않는다. `both`가 숨 0.2초 동안
+ * 시작 프레임(길이 0)을 붙들어, 그 사이 종이에는 아무 선도 없다.
+ */
+@utility play-scratch-join {
+  animation: crayon-join var(--play-scratch-outline-in) ease-out
+    var(--play-scratch-outline-at) both;
+}
+
+/*
+ * 손그림 반짝이 서넛 (§6.3 반짝임 · 톤앤매너 §5 ⑥).
+ *
+ * `sparkle-pop`은 마지막 프레임이 불투명도 0이라, 튀었다 사라지고 종이에 남지 않는다.
+ * 색은 진한 머스타드(결정 042) — 밝은 머스타드는 크림 종이 위에서 선으로 쓰기에 모자란다.
+ */
+@utility play-scratch-sparkles {
+  & > g {
+    fill: none;
+    stroke: var(--color-mustard-deep);
+    stroke-linecap: round;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sparkle-pop var(--play-scratch-sparkle-in) ease-out var(--play-scratch-name-at)
+      both;
+  }
+
+  & > g:nth-child(2) {
+    animation-delay: calc(var(--play-scratch-name-at) + var(--play-scratch-sparkle-step));
+  }
+
+  & > g:nth-child(3) {
+    animation-delay: calc(var(--play-scratch-name-at) + var(--play-scratch-sparkle-step) * 2);
+  }
+
+  & > g:nth-child(4) {
+    animation-delay: calc(var(--play-scratch-name-at) + var(--play-scratch-sparkle-step) * 3);
+  }
+}
+
+/*
+ * 도장 팝 계열 (톤앤매너 §8 · `stamp-pop`)에 불투명도 한 줄을 더한 것.
+ *
+ * `stamp-pop`을 그대로 쓸 수 없는 이유는 지연 때문이다: 그 키프레임은 0%가 이미 보이는
+ * 상태라, 1.2초를 기다리는 동안 이름표가 먼저 떠 있게 된다. 붙는 순간이 마지막 박자라는
+ * 것이 §6.3의 표이므로, 그 전에는 종이에 이름이 없어야 한다.
+ */
+@keyframes scratch-name-pop {
+  0% {
+    opacity: 0;
+    scale: 0.9;
+  }
+
+  60% {
+    opacity: 1;
+    scale: 1.05;
+  }
+
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/*
+ * 소재 이름표 — 마스킹테이프 한 장 (§6.4 · 톤앤매너 §5 모티프 ⑤).
+ *
+ * 자리는 종이 **안** 오른쪽 띠다 (결정 050의 250단위 = 종이 폭의 13.2%): 자산이 절대
+ * 닿지 않으므로 작품을 한 픽셀도 가리지 않는다. 플랩(`--play-child-target`)과 그 밑의
+ * 「움직여 봐!」 아래에 서므로 문과도 겹치지 않는다 — 한 띠에 세 물건이 위에서부터
+ * 플랩 · 문 이름 · 소재 이름표 순으로 놓인다.
+ *
+ * 테이프는 살짝 기울어 붙는다 (톤앤매너 §7 — 손으로 붙인 것). 이름표는 조작 요소가
+ * 아니라 화면의 메시지이므로 손을 받지 않는다.
+ */
+@utility play-scratch-name {
+  position: absolute;
+  inset-block-start: calc(var(--play-child-target) + 2.4rem);
+  inset-inline-end: 0.4rem;
+  max-inline-size: 13%;
+  padding-inline: 0.5rem;
+  padding-block: 0.3rem;
+  font-size: 1.125rem;
+  text-align: center;
+  pointer-events: none;
+  rotate: -2deg;
+  background-color: color-mix(in srgb, var(--color-mustard) 45%, var(--color-card));
+  border-radius: var(--radius-wobbly-pill);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
+  animation: scratch-name-pop var(--play-scratch-name-in) cubic-bezier(0.34, 1.56, 0.64, 1)
+    var(--play-scratch-name-at) both;
+}

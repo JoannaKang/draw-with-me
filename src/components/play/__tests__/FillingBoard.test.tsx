@@ -1,23 +1,81 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { FillingBoard } from '../FillingBoard'
+import { FillingBoard, REVEAL_HOLD_MS, REVEAL_MS, type ScratchArtwork } from '../FillingBoard'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import type { FillProgress } from '@/lib/fill/coverage'
 import { crayonVar } from '@/lib/paint/palette'
-import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import type { SilhouetteArt } from '@/lib/subjects/silhouette'
+import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
- * SF 한 화면 (scratch-loop §5.1).
+ * SF 한 화면 (scratch-loop §5.1 · §6).
  *
- * 무대에는 빈 종이가, 도구 띠에는 패드 여섯과 이름 한 줄이 있다. 그것이 전부다 —
- * 문구도, 진행 표시도, 공개도 (공개는 다음 단계).
+ * 무대에는 종이가, 도구 띠에는 패드 여섯과 이름 한 줄이 있고, 아이가 칠하는 동안 화면은
+ * 아무 수도 보여 주지 않는다. 임계에 닿으면 윤곽이 스스로 그어지고 밖이 물러난다 — 같은
+ * 종이 위에서, 손을 멈추지 않고.
  */
-function mount(props: { paused?: boolean; onProgress?: (p: FillProgress) => void } = {}) {
-  render(
+
+/** 무대를 두 조각 내는 대각선. 안과 밖이 둘 다 있고 손으로 셀 수 있다. */
+const HALF_PATH = [
+  'M 0 0',
+  `C 0 0 ${STAGE_VIEWBOX.width} 0 ${STAGE_VIEWBOX.width} 0`,
+  `C ${STAGE_VIEWBOX.width} 0 0 ${STAGE_VIEWBOX.height} 0 ${STAGE_VIEWBOX.height}`,
+  'C 0 1000 0 0 0 0',
+].join(' ')
+
+const HALF: SilhouetteArt = {
+  theme: 'dinosaur',
+  silhouette: HALF_PATH,
+  outlines: [HALF_PATH, 'M 300 200 C 320 190 340 200 330 220'],
+}
+
+/** 네 귀퉁이가 직선인 상자 하나 — `samplePath`가 읽는 것은 `M`과 `C`뿐이다. */
+const box = (left: number, top: number, right: number, bottom: number) =>
+  [
+    `M ${left} ${top}`,
+    `C ${left} ${top} ${right} ${top} ${right} ${top}`,
+    `C ${right} ${top} ${right} ${bottom} ${right} ${bottom}`,
+    `C ${right} ${bottom} ${left} ${bottom} ${left} ${bottom}`,
+    'Z',
+  ].join(' ')
+
+/**
+ * 종이 오른쪽 아래 구석의 작은 실루엣.
+ *
+ * 종이 위쪽을 아무리 칠해도 A는 0으로 있고, 그래서 임계의 두 조건을 따로 시험할 수 있다
+ * (§6.1 — 둘 중 먼저 닿는 쪽).
+ */
+const CORNER_PATH = box(1500, 700, 1800, 900)
+
+const CORNER: SilhouetteArt = {
+  theme: 'cat',
+  silhouette: CORNER_PATH,
+  outlines: [CORNER_PATH, 'M 1600 780 C 1610 775 1620 780 1615 790'],
+}
+
+function mount(
+  props: {
+    art?: SilhouetteArt
+    variationKey?: string | null
+    paused?: boolean
+    onProgress?: (p: FillProgress) => void
+    onComeAlive?: (artwork: ScratchArtwork) => void
+  } = {},
+) {
+  const art = props.art ?? HALF
+
+  const view = render(
     <LocaleProvider>
-      <FillingBoard {...props} />
+      <FillingBoard
+        silhouette={art}
+        theme={art.theme}
+        variationKey={props.variationKey}
+        paused={props.paused}
+        onProgress={props.onProgress}
+        onComeAlive={props.onComeAlive}
+      />
     </LocaleProvider>,
   )
 
@@ -35,7 +93,7 @@ function mount(props: { paused?: boolean; onProgress?: (p: FillProgress) => void
       toJSON: () => ({}),
     }) as DOMRect
 
-  return surface
+  return { surface, view, art }
 }
 
 const at = (x: number, y: number) => ({
@@ -47,14 +105,43 @@ const at = (x: number, y: number) => ({
   clientY: y,
 })
 
+/** 한 획 — 손을 대고, 긋고, 뗀다. */
+function sweep(
+  surface: HTMLElement,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  fireEvent.pointerDown(surface, at(from.x, from.y))
+  fireEvent.pointerMove(surface, at(to.x, to.y))
+  fireEvent.pointerUp(surface, at(to.x, to.y))
+}
+
+/** 종이를 가로지르는 한 줄. 한 줄이 종이의 약 16%를 덮는다. */
+const band = (surface: HTMLElement, y: number) =>
+  sweep(surface, { x: 0, y }, { x: STAGE_VIEWBOX.width, y })
+
+function tick(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms)
+  })
+}
+
 const marks = () => Array.from(screen.getByTestId('fill-marks').querySelectorAll('path'))
+const phase = () => screen.getByTestId('filling-board').getAttribute('data-phase')
+const outlines = () =>
+  Array.from(screen.queryByTestId('scratch-outline')?.querySelectorAll('path[data-edge]') ?? [])
 
 beforeEach(() => {
+  vi.useFakeTimers()
   localeStore.reset()
   localeStore.set('ko')
 })
 
-describe('FillingBoard', () => {
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('FillingBoard — blank (scratch-loop §5.1)', () => {
   it('puts a blank sheet on the stage and the six pads in the tool strip', () => {
     mount()
 
@@ -65,12 +152,22 @@ describe('FillingBoard', () => {
     expect(marks()).toHaveLength(0)
   })
 
-  it('paints in the pad that is in hand, and in the one picked up next', () => {
-    const surface = mount()
+  it('shows nothing of the picture, the name or the door before the reveal (§6.6)', () => {
+    const { surface } = mount()
 
-    fireEvent.pointerDown(surface, at(300, 300))
-    fireEvent.pointerMove(surface, at(400, 300))
-    fireEvent.pointerUp(surface, at(400, 300))
+    band(surface, 150)
+
+    expect(phase()).toBe('blank')
+    expect(screen.queryByTestId('scratch-outline')).toBeNull()
+    expect(screen.queryByTestId('scratch-name')).toBeNull()
+    expect(screen.queryByTestId('paper-corner')).toBeNull()
+    expect(screen.queryByTestId('fill-marks-outside')).toBeNull()
+  })
+
+  it('paints in the pad that is in hand, and in the one picked up next', () => {
+    const { surface } = mount()
+
+    sweep(surface, { x: 300, y: 300 }, { x: 400, y: 300 })
 
     fireEvent.pointerDown(screen.getByTestId('pad-purple'))
     expect(screen.getByTestId('pad-colour-name')).toHaveTextContent('보라 · Purple')
@@ -86,7 +183,7 @@ describe('FillingBoard', () => {
 
   it('tallies what has been covered, without showing any of it', () => {
     const onProgress = vi.fn<(p: FillProgress) => void>()
-    const surface = mount({ onProgress })
+    const { surface } = mount({ onProgress })
 
     fireEvent.pointerDown(surface, at(200, 200))
     fireEvent.pointerMove(surface, at(600, 200))
@@ -103,7 +200,7 @@ describe('FillingBoard', () => {
 
   it('keeps the tally rising as the paper fills, and never counts a place twice', () => {
     const onProgress = vi.fn<(p: FillProgress) => void>()
-    const surface = mount({ onProgress })
+    const { surface } = mount({ onProgress })
 
     fireEvent.pointerDown(surface, at(200, 200))
     fireEvent.pointerMove(surface, at(600, 200))
@@ -120,10 +217,298 @@ describe('FillingBoard', () => {
   it('stands still under the pause cover (§9.4)', () => {
     const { container } = render(
       <LocaleProvider>
-        <FillingBoard paused />
+        <FillingBoard silhouette={HALF} theme="dinosaur" paused />
       </LocaleProvider>,
     )
 
     expect(container.querySelector('.play-paused')).not.toBeNull()
+  })
+})
+
+describe('FillingBoard — 활동 시계 t (§6.1 · §9.4)', () => {
+  it('does not start counting before the first mark — a blank sheet never reveals', () => {
+    const { surface } = mount({ art: CORNER })
+
+    /* 종이 앞에서 오래 아무것도 하지 않았다. 임계는 그 시간만큼 내려오지 않는다. */
+    tick(600_000)
+
+    band(surface, 150)
+    band(surface, 450)
+
+    expect(phase()).toBe('blank')
+  })
+
+  it('lets the threshold come down as the child keeps at it (§6.1의 하강)', () => {
+    const { surface } = mount({ art: CORNER })
+
+    band(surface, 150)
+    band(surface, 450)
+    expect(phase()).toBe('blank')
+
+    /* 3분이 지나면 b(t)는 20%까지 내려와 있다 — 이미 칠한 32%가 그것을 넘는다. */
+    tick(200_000)
+    sweep(surface, { x: 100, y: 300 }, { x: 200, y: 300 })
+
+    expect(phase()).toBe('revealing')
+  })
+
+  it('stops the clock under the cover and picks it up again after (§9.4)', () => {
+    const { surface, view } = mount({ art: CORNER })
+
+    band(surface, 150)
+    band(surface, 450)
+
+    view.rerender(
+      <LocaleProvider>
+        <FillingBoard silhouette={CORNER} theme="cat" paused />
+      </LocaleProvider>,
+    )
+    tick(200_000)
+    view.rerender(
+      <LocaleProvider>
+        <FillingBoard silhouette={CORNER} theme="cat" />
+      </LocaleProvider>,
+    )
+
+    /* 정지 중에 흐른 3분은 임계를 내리지 않았다 — 아이가 하지 않은 일이다. */
+    sweep(surface, { x: 100, y: 300 }, { x: 200, y: 300 })
+    expect(phase()).toBe('blank')
+
+    /* 다시 아이의 시간이 흐르면 임계는 그때부터 이어서 내려온다. */
+    tick(200_000)
+    sweep(surface, { x: 100, y: 600 }, { x: 200, y: 600 })
+    expect(phase()).toBe('revealing')
+  })
+})
+
+describe('FillingBoard — 임계와 한 박자 (§6.3)', () => {
+  it('waits for the hand to come off the paper before the sheet changes', () => {
+    const { surface } = mount({ art: CORNER })
+
+    fireEvent.pointerDown(surface, at(1400, 750))
+    fireEvent.pointerMove(surface, at(1900, 750))
+
+    /* 임계는 이미 넘었지만 손이 아직 종이 위에 있다. */
+    expect(phase()).toBe('blank')
+
+    fireEvent.pointerUp(surface, at(1900, 750))
+    expect(phase()).toBe('revealing')
+  })
+
+  it('goes ahead after 1.5s if the hand never comes off', () => {
+    const { surface } = mount({ art: CORNER })
+
+    fireEvent.pointerDown(surface, at(1400, 750))
+    fireEvent.pointerMove(surface, at(1900, 750))
+
+    tick(REVEAL_HOLD_MS - 1)
+    expect(phase()).toBe('blank')
+
+    tick(1)
+    expect(phase()).toBe('revealing')
+  })
+
+  it('does nothing at all before the threshold', () => {
+    const { surface } = mount({ art: CORNER })
+
+    band(surface, 150)
+    tick(REVEAL_HOLD_MS * 4)
+
+    expect(phase()).toBe('blank')
+    expect(screen.queryByTestId('scratch-outline')).toBeNull()
+  })
+
+  it('holds the reveal back while the cover is down, and lets it through after', () => {
+    const { surface, view } = mount({ art: CORNER })
+
+    fireEvent.pointerDown(surface, at(1400, 750))
+    fireEvent.pointerMove(surface, at(1900, 750))
+
+    view.rerender(
+      <LocaleProvider>
+        <FillingBoard silhouette={CORNER} theme="cat" paused />
+      </LocaleProvider>,
+    )
+    tick(REVEAL_HOLD_MS * 3)
+    expect(phase()).toBe('blank')
+
+    view.rerender(
+      <LocaleProvider>
+        <FillingBoard silhouette={CORNER} theme="cat" />
+      </LocaleProvider>,
+    )
+    tick(REVEAL_HOLD_MS)
+    expect(phase()).toBe('revealing')
+  })
+
+  it('reveals once and only once (§6.5)', () => {
+    const { surface } = mount({ art: CORNER })
+
+    fireEvent.pointerDown(surface, at(1400, 750))
+    fireEvent.pointerMove(surface, at(1900, 850))
+    fireEvent.pointerUp(surface, at(1900, 850))
+    tick(REVEAL_MS)
+    expect(phase()).toBe('revealed')
+
+    band(surface, 150)
+    band(surface, 450)
+    band(surface, 750)
+    tick(REVEAL_MS * 3)
+
+    expect(phase()).toBe('revealed')
+    expect(screen.getAllByTestId('scratch-outline')).toHaveLength(1)
+  })
+})
+
+/** 임계를 확실히 넘긴 종이 하나 — 공개가 시작된 자리에서 시험이 시작된다. */
+function reveal(props: Parameters<typeof mount>[0] = {}) {
+  const mounted = mount({ art: CORNER, ...props })
+
+  fireEvent.pointerDown(mounted.surface, at(1400, 750))
+  fireEvent.pointerMove(mounted.surface, at(1900, 750))
+  fireEvent.pointerUp(mounted.surface, at(1900, 750))
+
+  return mounted
+}
+
+describe('FillingBoard — 공개 연출 (§6.3)', () => {
+  it('draws the boundary at W and the identity strokes at 0.6 W (결정 055)', () => {
+    reveal()
+
+    const drawn = outlines()
+    expect(drawn).toHaveLength(CORNER.outlines.length)
+    expect(drawn[0].getAttribute('data-edge')).toBe('boundary')
+    expect(Number(drawn[0].getAttribute('stroke-width'))).toBe(GUIDE_WIDTH)
+    expect(drawn[1].getAttribute('data-edge')).toBe('identity')
+    expect(Number(drawn[1].getAttribute('stroke-width'))).toBeCloseTo(GUIDE_WIDTH * 0.6)
+  })
+
+  it('starts every piece of the outline at once — no stagger (§6.3 윤곽)', () => {
+    reveal()
+
+    for (const path of outlines()) {
+      expect(path).toHaveClass('play-scratch-join')
+    }
+  })
+
+  it('sinks the colour outside the silhouette instead of taking it away (§6.3 물러남)', () => {
+    const { surface } = reveal()
+
+    /* 밖에 그은 자국이 아래 겹에 그대로 있다 — 삭제도, 완전 투명도 아니다. */
+    const outside = screen.getByTestId('fill-marks-outside')
+    expect(outside.querySelectorAll('path').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('fill-marks').getAttribute('clip-path')).toMatch(/^url\(#/)
+
+    /* 안쪽 겹은 같은 자국을 clip 하나로만 가른다 — 좌표가 잘리지 않는다. */
+    expect(screen.getByTestId('fill-marks').querySelectorAll('path')).toHaveLength(
+      outside.querySelectorAll('path').length,
+    )
+    expect(surface).toBeInTheDocument()
+  })
+
+  it('calls the subject by the name the dictionary already had (§6.4)', () => {
+    reveal({ art: { ...CORNER, theme: 'dinosaur' } })
+
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('공룡 · Dinosaur')
+  })
+
+  it('uses the variation name when the paper came from a variation card (§6.4)', () => {
+    reveal({ art: { ...CORNER, theme: 'dinosaur' }, variationKey: 'football' })
+
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent(
+      '축구하는 공룡 · Dinosaur playing football',
+    )
+  })
+
+  it('never blocks the hand — the child keeps painting through the reveal (§3.3)', () => {
+    const { surface } = reveal()
+    const before = marks().length
+
+    expect(phase()).toBe('revealing')
+    sweep(surface, { x: 200, y: 200 }, { x: 500, y: 200 })
+
+    expect(marks().length).toBeGreaterThan(before)
+    expect(phase()).toBe('revealing')
+  })
+
+  it('settles into revealed within 1.5s (§6.3 총 1.5초 안)', () => {
+    reveal()
+
+    tick(REVEAL_MS - 1)
+    expect(phase()).toBe('revealing')
+
+    tick(1)
+    expect(phase()).toBe('revealed')
+  })
+})
+
+describe('FillingBoard — revealed (§6.5 · §6.6)', () => {
+  it('opens the door the moment the reveal is over, and not before', () => {
+    reveal()
+    expect(screen.queryByTestId('paper-corner')).toBeNull()
+
+    tick(REVEAL_MS)
+
+    expect(screen.getByTestId('paper-corner')).toBeInTheDocument()
+    expect(screen.getByTestId('paper-corner')).toHaveAccessibleName('움직여 봐!')
+    expect(screen.getByTestId('paper-corner-label')).toBeInTheDocument()
+    expect(screen.getByTestId('play-stage')).toContainElement(
+      screen.getByTestId('paper-corner-label'),
+    )
+  })
+
+  it('keeps the name on the paper after the reveal (§6.4 — S5까지 따라간다)', () => {
+    reveal()
+    tick(REVEAL_MS)
+
+    expect(screen.getByTestId('scratch-name')).toBeInTheDocument()
+  })
+
+  it('lifts the corner one more notch once the silhouette is mostly filled (§6.6)', () => {
+    const { surface } = reveal()
+    tick(REVEAL_MS)
+
+    expect(screen.getByTestId('paper-corner')).not.toHaveClass('play-paper-corner-lifted')
+
+    /* 실루엣 안을 마저 칠한다 — A가 85%를 넘는 순간 한 단 더 들린다. */
+    band(surface, 750)
+    band(surface, 880)
+
+    expect(screen.getByTestId('paper-corner')).toHaveClass('play-paper-corner-lifted')
+  })
+
+  it('keeps splitting new marks by the boundary (§6.5 3행)', () => {
+    const { surface } = reveal()
+    tick(REVEAL_MS)
+
+    const before = marks().length
+    /* 경계를 가로지르는 한 획 — 안은 진하게, 밖은 물러난 톤으로 갈린다. */
+    sweep(surface, { x: 1300, y: 800 }, { x: 1700, y: 800 })
+
+    expect(marks().length).toBeGreaterThan(before)
+    expect(screen.getByTestId('fill-marks').getAttribute('clip-path')).toMatch(/^url\(#/)
+    expect(screen.getByTestId('fill-marks-outside').querySelectorAll('path')).toHaveLength(
+      marks().length,
+    )
+  })
+
+  it('goes through the door once, with the paper as it stands', () => {
+    const onComeAlive = vi.fn<(artwork: ScratchArtwork) => void>()
+    const { surface } = reveal({ onComeAlive, variationKey: 'hat' })
+    tick(REVEAL_MS)
+
+    sweep(surface, { x: 200, y: 200 }, { x: 500, y: 200 })
+
+    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+    fireEvent.pointerDown(screen.getByTestId('paper-corner-label'))
+
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+    const artwork = onComeAlive.mock.lastCall?.[0]
+    expect(artwork?.theme).toBe('cat')
+    expect(artwork?.variationKey).toBe('hat')
+    expect(artwork?.silhouette).toBe(CORNER)
+    expect(artwork?.revealed).toBe(true)
+    expect(artwork?.marks.length).toBe(marks().length)
+    expect(artwork?.marks[0].colour).toBe('red')
   })
 })
