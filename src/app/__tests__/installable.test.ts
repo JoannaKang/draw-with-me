@@ -89,6 +89,10 @@ describe('레이아웃 메타 — 홈 화면에 추가했을 때', () => {
       title: '그려봐',
       statusBarStyle: 'black-translucent',
     })
+
+    // Next 16이 내보내는 이름은 표준 쪽(`mobile-web-app-capable`)이다. 사파리가 그
+    // 이름을 읽는 것은 iPadOS 17.4부터라 애플의 옛 이름도 함께 둔다.
+    expect(metadata.other).toMatchObject({ 'apple-mobile-web-app-capable': 'yes' })
   })
 
   it('hands the same apple touch icon the manifest names', async () => {

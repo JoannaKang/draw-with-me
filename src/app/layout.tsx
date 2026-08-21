@@ -46,6 +46,13 @@ export const metadata: Metadata = {
   /* 홈 화면 아이콘 (4라운드 D). 매니페스트가 부르는 것과 같은 파일이라, 홈 화면에서든
      설치 프롬프트에서든 같은 크레용이 뜬다. 원본은 `public/icon.svg`. */
   icons: { apple: '/icon-180.png', icon: '/icon-512.png' },
+  /*
+   * Next 16은 `appleWebApp.capable`을 표준 이름 `mobile-web-app-capable`로 내보낸다
+   * (애플 접두사 쪽은 폐기 예정). 사파리가 그 표준 이름을 읽는 것은 iPadOS 17.4부터라,
+   * 그 아래 버전에서도 홈 화면 앱이 크롬 없이 열리도록 옛 이름을 함께 둔다 — 값이
+   * 같으므로 두 이름이 어긋날 일은 없다.
+   */
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 }
 
 export const viewport: Viewport = {
