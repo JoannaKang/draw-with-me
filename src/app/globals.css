@@ -198,7 +198,10 @@
    */
   --play-stage-ratio: 1.9;
   --play-band-height: 1.25rem;
-  --play-tools-height: 12.5rem;
+  /* 도구 띠 = 크레용 한 자루(20vmin) + 색 이름 한 줄. 고정 12.5rem이던 것을 내용
+     파생값으로 — 사파리 크롬 등으로 뷰포트가 낮아지면 크레용도 줄므로(20vmin) 남던
+     빈 22~24px이 무대 높이로 돌아간다 (결정 050). 810px 화면에서는 종전과 같은 200px. */
+  --play-tools-height: calc(var(--play-child-target) + 2.375rem);
   --play-stage-gutter: 1.5rem;
 
   /*
