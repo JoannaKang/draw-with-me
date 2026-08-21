@@ -60,6 +60,31 @@ function traceStroke(surface: HTMLElement, index: number) {
   fireEvent.pointerUp(surface, at(last.x, last.y))
 }
 
+/**
+ * 획 하나를 4분의 1만 지나간다 — "손을 댔다"로 인정되는 만큼 (결정 050).
+ *
+ * 전체 완성에는 이제 모든 획에 이만큼의 흔적이 있어야 한다. 공룡의 다리 둘이 그
+ * 조건이 걸리는 자리다.
+ */
+function touchStroke(surface: HTMLElement, index: number) {
+  const spine = samplePath(DINOSAUR_TRACING.strokes[index].d)
+  const run = spine.slice(0, Math.ceil(spine.length / 4))
+
+  fireEvent.pointerDown(surface, at(run[0].x, run[0].y))
+  for (const point of run.slice(1)) fireEvent.pointerMove(surface, at(point.x, point.y))
+
+  const last = run[run.length - 1]
+  fireEvent.pointerUp(surface, at(last.x, last.y))
+}
+
+/** 그림이 온전해지는 최소 — 등과 배를 긋고 다리 둘을 지나간다 (§5.8 · 결정 050). */
+function traceWholePicture(surface: HTMLElement) {
+  traceStroke(surface, 0)
+  traceStroke(surface, 1)
+  touchStroke(surface, 2)
+  touchStroke(surface, 3)
+}
+
 const crayonTin = () => screen.getByTestId('crayon-tin')
 
 beforeEach(() => {
@@ -125,8 +150,7 @@ describe('TracingBoard — S3', () => {
     const onToPaint = vi.fn()
     const surface = mountBoard(onToPaint)
 
-    traceStroke(surface, 0)
-    traceStroke(surface, 1)
+    traceWholePicture(surface)
     expect(onToPaint).not.toHaveBeenCalled()
 
     act(() => {
@@ -137,12 +161,29 @@ describe('TracingBoard — S3', () => {
     expect(onToPaint).toHaveBeenCalledWith('complete')
   })
 
+  it('waits for the legs — 등과 배만으로는 저절로 나가지 않는다 (결정 050)', () => {
+    const onToPaint = vi.fn()
+    const surface = mountBoard(onToPaint)
+
+    // 길이 가중 77%. 옛 규칙에서는 여기서 다리가 저절로 그려지며 색칠로 넘어갔다.
+    traceStroke(surface, 0)
+    traceStroke(surface, 1)
+
+    act(() => {
+      vi.advanceTimersByTime(10 * PICTURE_HANDOVER_MS)
+    })
+    expect(onToPaint).not.toHaveBeenCalled()
+
+    // 막다른 길이 아니다 — 크레용 통 문은 그대로 열려 있다 (D-50).
+    fireEvent.click(crayonTin())
+    expect(onToPaint).toHaveBeenCalledWith('door')
+  })
+
   it('leaves by one door only — a tin tapped after the finale changes nothing', () => {
     const onToPaint = vi.fn()
     const surface = mountBoard(onToPaint)
 
-    traceStroke(surface, 0)
-    traceStroke(surface, 1)
+    traceWholePicture(surface)
     act(() => {
       vi.advanceTimersByTime(PICTURE_HANDOVER_MS)
     })
@@ -157,8 +198,7 @@ describe('TracingBoard — S3', () => {
     const onToPaint = vi.fn()
     const surface = mountBoard(onToPaint)
 
-    traceStroke(surface, 0)
-    traceStroke(surface, 1)
+    traceWholePicture(surface)
     fireEvent.click(crayonTin())
 
     act(() => {

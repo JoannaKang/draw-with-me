@@ -17,7 +17,9 @@ import { TimerBar } from '@/components/session/TimerBar'
  */
 export default function StagePage() {
   return (
-    <div className="relative z-10 flex h-dvh w-full flex-col overflow-hidden">
+    /* 본 플로우와 같은 제스처 잠금 (4라운드 A) — 실기기에서 펜을 확인하는 자리라
+       여기서 손날이 여백을 스크롤로 끌면 볼 것을 못 본다. */
+    <div className="play-no-pan relative z-10 flex h-dvh w-full flex-col overflow-hidden">
       <TimerBar />
       <PlayFlow />
     </div>

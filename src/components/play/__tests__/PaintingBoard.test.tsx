@@ -285,6 +285,42 @@ describe('PaintingBoard — 채움 (play-loop §6.2 · §6.5)', () => {
     expect(scribbles()).toHaveLength(1)
   })
 
+  /*
+   * 새 포인터 요구 (오너 실기기 관찰 3).
+   *
+   * S3의 전체 완성은 아이가 펜을 대고 있는 동안 일어난다. 그 펜이 그대로 S4의 종이로
+   * 넘어와 움직이면, 이어지던 손끝이 S4에서는 "빨간 크레용을 쥔 손"이 되어 종이에
+   * 점을 남겼다. 이 표면에서 눌린 적이 없는 포인터는 자국을 시작하지 않는다.
+   */
+  it('does not take a pointer that was already down before this paper arrived', () => {
+    const surface = mountBoard()
+
+    // 펜은 이미 눌려 있다 — 이 표면은 그 down을 본 적이 없다.
+    fireEvent.pointerMove(surface, at(BARE_PAPER))
+    fireEvent.pointerMove(surface, at({ x: BARE_PAPER.x + 60, y: BARE_PAPER.y }))
+
+    expect(scribbles()).toHaveLength(0)
+  })
+
+  it('does not fill a region with a pointer that was already down either', () => {
+    const surface = mountBoard()
+
+    fireEvent.pointerMove(surface, at(middleOf('back')))
+
+    expect(fills()).toHaveLength(0)
+  })
+
+  it('draws again the moment the child presses anew', () => {
+    const surface = mountBoard()
+
+    fireEvent.pointerMove(surface, at(BARE_PAPER))
+    expect(scribbles()).toHaveLength(0)
+
+    drag(surface, BARE_PAPER, { x: BARE_PAPER.x + 100, y: BARE_PAPER.y })
+
+    expect(scribbles()).toHaveLength(1)
+  })
+
   it('does not fill anything with a palm once the pencil has taken over', () => {
     const surface = mountBoard()
 

@@ -122,6 +122,25 @@ function blankPaper(art: TracingArt): TracedArtwork {
   return { art, trails: [], strokes: art.strokes.map(() => ({ spans: [], complete: false })) }
 }
 
+/**
+ * 전체 완성으로 떠나는 종이 (§5.8 · CTO 판정 4라운드).
+ *
+ * 완성 연출은 **남은 획 전부를 아이 눈앞에서 이어 그린다.** 그러니 S3을 떠나는 종이도
+ * 그렇게 그려진 종이여야 한다 — 측정값(획별 80%)만 넘기면, 방금 이어 그려진 다리가
+ * S4에서 다시 점선으로 돌아온다. 앱이 방금 그린 것을 도로 가져가는 장면이고, 그것은
+ * 아이가 본 것과 다르다 (PRD 4.7).
+ *
+ * 나가는 두 길 중 **이 길에서만** 그렇다. 크레용 통으로 나간 종이는 이어 그려진 적이
+ * 없으므로 지나간 구간 그대로이고(§5.7), 시계 만료도 이어 그리지 않는다(§8.1) — 그
+ * 경로는 여기를 지나지 않는다.
+ */
+function wholePaper(paper: TracedArtwork): TracedArtwork {
+  return {
+    ...paper,
+    strokes: paper.strokes.map((stroke) => ({ ...stroke, complete: true })),
+  }
+}
+
 export function PlayFlow({ paused = false }: { paused?: boolean }) {
   const [stage, setStage] = useState<PlayStage>({ kind: 'subject' })
 
@@ -218,8 +237,12 @@ export function PlayFlow({ paused = false }: { paused?: boolean }) {
           onArtwork={(artwork) => {
             latest.current = artwork
           }}
-          onToPaint={() => {
-            const traced = latest.current ?? blankPaper(tracingArtFor(stage.theme))
+          onToPaint={(reason) => {
+            const drawn = latest.current ?? blankPaper(tracingArtFor(stage.theme))
+            /* 완성으로 나가는 길에서만 획이 온전해진다 — 통으로 나간 종이는 그대로. */
+            const traced = reason === 'complete' ? wholePaper(drawn) : drawn
+            /* 서랍에 들어갈 것도 같은 종이다: 무대가 걷힐 때 측정값으로 되돌아가지 않게. */
+            latest.current = traced
             if (record.current) {
               drawingsStore.update(record.current, { stage: 'colouring', traced })
             }

@@ -41,8 +41,16 @@ export default function Home() {
      * 놀이 루프는 뷰포트를 꽉 채우고 스크롤하지 않는다 (결정 014 · D-43): 무대의 높이는
      * "남은 자리 전부"라, 화면 전체가 하나의 세로 흐름이어야 그 값이 정해진다. S0·S6은
      * 반대로 내용이 자랄 수 있어야 하므로 최소 높이만 준다.
+     *
+     * 그래서 제스처 잠금도 여기서 갈린다 (4라운드 A · 오너 관찰 1). 스크롤할 것이 없는
+     * 화면에서는 스크롤 제스처를 통째로 막는다 — 손날이 무대 여백에 얹혀 페이지가 튀고
+     * 그리던 획이 `pointercancel`로 끊기던 것이 그 제스처였다. 자랄 수 있는 S0·S6은
+     * 열어 둔다: 잠그면 세로가 빠듯한 기기에서 손이 닿지 않는 부분이 생긴다.
      */
-    <div className={`flex flex-col ${roomy ? 'min-h-dvh' : 'h-dvh'}`}>
+    <div
+      data-testid="app-shell"
+      className={`flex flex-col ${roomy ? 'min-h-dvh' : 'h-dvh play-no-pan'}`}
+    >
       {/* L1 spans the full width above everything, so the crayon's left end sits
           at the edge of the screen rather than inside the page gutter. S0 gets
           the same row as a preview (flows §2.1), and at S6 the layer is gone

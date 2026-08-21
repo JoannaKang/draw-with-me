@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="그려봐">
+  <!--
+    홈 화면 아이콘의 원본 (4라운드 D). 크레용 한 자루와 그것이 그은 획 하나 —
+    앱이 하는 일 그대로다. 색은 globals.css의 토큰 값에서만 온다:
+    종이 #f6f1e3, 잉크 #25332b, 크레용 몸통 #c94f3d, 띠 #e8b84b, 궤적 #443c34.
+    public/icon-180.png · icon-512.png가 이 파일을 래스터화한 것이다.
+  -->
+  <!-- 모서리를 둥글리지 않는다: iOS가 홈 화면에서 자기 마스크를 씌우므로, 투명한
+       구석을 남기면 그 자리가 검게 찍힌다. -->
+  <rect width="512" height="512" fill="#f6f1e3"/>
+
+  <!-- 아이가 그은 획 — 크레용 아래에 먼저 깔린다. -->
+  <path d="M 96 392 q 48 -64 96 0 t 96 0 t 96 0" fill="none" stroke="#443c34"
+        stroke-width="26" stroke-linecap="round"/>
+
+  <g transform="rotate(-24 256 256)">
+    <!-- 몸통 -->
+    <rect x="150" y="176" width="248" height="96" rx="20" fill="#c94f3d"
+          stroke="#25332b" stroke-width="14"/>
+    <!-- 종이 띠 -->
+    <rect x="214" y="176" width="112" height="96" fill="#e8b84b"
+          stroke="#25332b" stroke-width="14"/>
+    <!-- 심 -->
+    <path d="M 150 176 L 82 224 L 150 272 Z" fill="#e8a5a0"
+          stroke="#25332b" stroke-width="14" stroke-linejoin="round"/>
+  </g>
+</svg>

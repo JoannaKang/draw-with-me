@@ -153,6 +153,56 @@ describe('Home', () => {
   })
 })
 
+describe('Home — 놀이 중 제스처 잠금 (4라운드 A · 관찰 1)', () => {
+  const MINUTE = 60_000
+  const shell = () => screen.getByTestId('app-shell')
+
+  it('locks the whole play screen, not just the drawing surface', () => {
+    renderHome()
+    holdStart()
+
+    // 무대 좌우 여백·중립 띠·도구 띠의 빈 자리까지 한 상자 안이다 — 손날이 어디에
+    // 얹혀도 사파리가 스크롤로 가져갈 것이 없다.
+    expect(shell().className).toMatch(/play-no-pan/)
+    expect(shell()).toContainElement(screen.getByTestId('play-flow'))
+  })
+
+  it('leaves the guardian strip inside the lock and still working (홀드·탭)', () => {
+    renderHome()
+    holdStart()
+
+    expect(shell()).toContainElement(screen.getByTestId('timer-crayon'))
+
+    // 잠금은 CSS 한 줄(`touch-action`)이고 포인터 이벤트를 가로채지 않는다: 보호자의
+    // 0.8초 홀드도, 언어 토글 탭도 잠금 안에서 그대로 성립한다.
+    fireEvent.pointerDown(screen.getByRole('button', { name: '길게 눌러 잠깐 멈추기' }))
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS)
+    })
+    expect(screen.getByTestId('pause-cover')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+    expect(screen.getByText('Taking a break')).toBeInTheDocument()
+  })
+
+  it('leaves S0 and S6 free — 세로로 자랄 수 있어야 하는 화면이다', () => {
+    renderHome()
+
+    // S0: 시간 설정. 내용이 뷰포트를 넘길 수 있어(min-h-dvh) 잠그면 손이 닿지 않는
+    // 부분이 생긴다. 그리기가 없는 화면이라 잠글 이유도 없다.
+    expect(shell().className).not.toMatch(/play-no-pan/)
+
+    holdStart()
+    act(() => {
+      vi.advanceTimersByTime(15 * MINUTE)
+    })
+
+    // S6: 오늘 그린 그림 목록이 길어지는 화면. 같은 이유로 열어 둔다.
+    expect(screen.getByText('오늘은 여기까지!')).toBeInTheDocument()
+    expect(shell().className).not.toMatch(/play-no-pan/)
+  })
+})
+
 describe('Home when the session is spent', () => {
   const MINUTE = 60_000
 

@@ -6,6 +6,7 @@ import {
   NARROW_DISTANCE_FACTOR,
   NARROW_RADIUS_FACTOR,
   STROKE_COMPLETE_FRACTION,
+  STROKE_TOUCH_FRACTION,
   TOTAL_COMPLETE_FRACTION,
   createTracingJudge,
   type TracingJudge,
@@ -67,9 +68,21 @@ describe('judgement constants', () => {
     expect(NARROW_RADIUS_FACTOR).toBe(0.45)
   })
 
-  it('never tunes the thresholds upward (결정 038 — 낮추는 쪽으로만)', () => {
-    expect(STROKE_COMPLETE_FRACTION).toBeLessThanOrEqual(0.65)
-    expect(TOTAL_COMPLETE_FRACTION).toBeLessThanOrEqual(0.65)
+  /*
+   * 결정 050 — 오너의 실기기 관찰이 결정 038·040·047의 "낮추는 쪽으로만"을 개정했다.
+   * 등과 배만 그린 공룡이 다리까지 저절로 그려지는 것을 보고 "스스로 그린다는 느낌이
+   * 안 든다"고 했다. 그래서 방향 고정 테스트를 값 고정 테스트로 바꾼다 — 이 세 숫자는
+   * 이제 임의로 움직일 수 없고, 움직이려면 결정 기록을 다시 쓴다.
+   */
+  it('holds the three thresholds decision 050 fixed', () => {
+    expect(STROKE_COMPLETE_FRACTION).toBe(0.8)
+    expect(TOTAL_COMPLETE_FRACTION).toBe(0.65)
+    expect(STROKE_TOUCH_FRACTION).toBe(0.25)
+  })
+
+  it('keeps the whole-picture threshold inside PRD 3장의 60~70% 구간', () => {
+    expect(TOTAL_COMPLETE_FRACTION).toBeGreaterThanOrEqual(0.6)
+    expect(TOTAL_COMPLETE_FRACTION).toBeLessThanOrEqual(0.7)
   })
 })
 
@@ -223,9 +236,26 @@ describe('the shape of a trajectory (D-44)', () => {
   })
 })
 
-describe('stroke completion (D-47)', () => {
-  it('completes at 65% and stays complete', () => {
-    // 200 → 620 is 70% of the 600-unit stroke.
+describe('stroke completion (D-47, 결정 050으로 임계 개정)', () => {
+  it('leaves the last fifth to the child — 70%는 아직 완성이 아니다', () => {
+    // 200 → 470, plus the 150-unit allowance past the pointer, is 70% of the
+    // 600-unit stroke: over the old 65% and under the new 80%.
+    const judge = createTracingJudge(SOLO)
+    const nearly = draw(judge, walk({ x: 200, y: 500 }, { x: 470, y: 500 })).strokes[0]
+
+    expect(nearly.covered).toBeCloseTo(0.7, 1)
+    expect(nearly.covered).toBeGreaterThan(0.65)
+    expect(nearly.complete).toBe(false)
+
+    // 470 → 530 carries it past 80%, and there the stroke joins itself up.
+    const finished = draw(judge, walk({ x: 470, y: 500 }, { x: 530, y: 500 })).strokes[0]
+
+    expect(finished.covered).toBeGreaterThanOrEqual(STROKE_COMPLETE_FRACTION)
+    expect(finished.complete).toBe(true)
+  })
+
+  it('completes at 80% and stays complete', () => {
+    // 200 → 620 covers the centre line as far as 770: 95% of the stroke.
     const judge = createTracingJudge(SOLO)
     const progress = draw(judge, walk({ x: 200, y: 500 }, { x: 620, y: 500 }))
 
@@ -257,25 +287,65 @@ describe('stroke completion (D-47)', () => {
   })
 })
 
-describe('the whole picture (D-47 · play-loop §5.2)', () => {
-  const THREE = art(line(200, 200, 800, 200), line(200, 550, 800, 550), line(200, 900, 800, 900))
+describe('the whole picture (D-47 · play-loop §5.2 · 결정 050)', () => {
+  /**
+   * 세 획 각각 길이 1200. 반경(150)이 획 길이의 12.5%라 "스쳤다"와 "지나갔다"가
+   * 갈린다 — 600짜리 획에서는 한 번 닿기만 해도 반경만으로 25%가 된다.
+   */
+  const THREE = art(line(100, 200, 1300, 200), line(100, 550, 1300, 550), line(100, 900, 1300, 900))
 
-  it('reaches completion on two strokes out of three', () => {
+  const traceWhole = (judge: TracingJudge, y: number) =>
+    draw(judge, walk({ x: 100, y }, { x: 1300, y }))
+
+  /** 획 하나를 조금만 — 시작점에서 `units`만큼 지나간다. */
+  const nudge = (judge: TracingJudge, y: number, units: number) =>
+    draw(judge, walk({ x: 100, y }, { x: 100 + units, y }))
+
+  it('does not complete on two strokes out of three while the third is untouched', () => {
+    // 길이 가중으로는 2/3 = 67%로 임계를 넘지만, 아이가 한 번도 손대지 않은 획이
+    // 남아 있다 — 그 획이 저절로 그려지는 것이 오너가 본 장면이다 (결정 050).
     const judge = createTracingJudge(THREE)
 
-    draw(judge, walk({ x: 200, y: 200 }, { x: 800, y: 200 }))
+    traceWhole(judge, 200)
+    traceWhole(judge, 550)
+
+    expect(judge.progress().total).toBeCloseTo(2 / 3, 6)
+    expect(judge.progress().total).toBeGreaterThanOrEqual(TOTAL_COMPLETE_FRACTION)
     expect(judge.progress().complete).toBe(false)
+  })
 
-    const progress = draw(judge, walk({ x: 200, y: 550 }, { x: 800, y: 550 }))
+  it('completes once the last stroke has been passed by a quarter', () => {
+    const judge = createTracingJudge(THREE)
+    traceWhole(judge, 200)
+    traceWhole(judge, 550)
 
-    expect(progress.total).toBeCloseTo(2 / 3, 6)
+    // 200 units of pointer plus the 150-unit allowance is 350 / 1200 = 29% — 이 획을
+    // 지났다고 할 만한 만큼이지 완성한 것은 아니다.
+    const progress = nudge(judge, 900, 200)
+
+    expect(progress.strokes[2].covered).toBeGreaterThanOrEqual(STROKE_TOUCH_FRACTION)
+    expect(progress.strokes[2].complete).toBe(false)
     expect(progress.complete).toBe(true)
+  })
+
+  it('does not take a glancing touch as having drawn that stroke', () => {
+    const judge = createTracingJudge(THREE)
+    traceWhole(judge, 200)
+    traceWhole(judge, 550)
+
+    // 60 units — 반경까지 더해도 210 / 1200 = 17.5%. 스친 것이지 지나간 것이 아니다.
+    const progress = nudge(judge, 900, 60)
+
+    expect(progress.strokes[2].covered).toBeGreaterThan(0)
+    expect(progress.strokes[2].covered).toBeLessThan(STROKE_TOUCH_FRACTION)
+    expect(progress.complete).toBe(false)
   })
 
   it('keeps the whole picture complete once it has been complete', () => {
     const judge = createTracingJudge(THREE)
-    draw(judge, walk({ x: 200, y: 200 }, { x: 800, y: 200 }))
-    draw(judge, walk({ x: 200, y: 550 }, { x: 800, y: 550 }))
+    traceWhole(judge, 200)
+    traceWhole(judge, 550)
+    nudge(judge, 900, 200)
 
     draw(judge, [{ x: -900, y: -900 }, { x: Number.NaN, y: 5 }])
 
@@ -322,6 +392,40 @@ describe('the dinosaur (실자산)', () => {
       expect(stroke.complete).toBe(true)
     }
     expect(progress.total).toBeCloseTo(1, 6)
+    expect(progress.complete).toBe(true)
+  })
+
+  it('does not draw the legs for a child who only drew the back and the belly (결정 050)', () => {
+    // 오너가 실기기에서 본 장면 그대로: 등(1253u) + 배(754u)는 길이 가중 77%라 옛
+    // 규칙에서는 여기서 전체 완성이 발동했고, 손대지 않은 다리 두 개가 저절로 그려졌다.
+    const judge = createTracingJudge(DINOSAUR_TRACING)
+
+    draw(judge, samplePath(DINOSAUR_TRACING.strokes[0].d))
+    draw(judge, samplePath(DINOSAUR_TRACING.strokes[1].d))
+
+    const progress = judge.progress()
+    expect(progress.total).toBeGreaterThanOrEqual(TOTAL_COMPLETE_FRACTION)
+    expect(progress.strokes[2].covered).toBe(0)
+    expect(progress.strokes[3].covered).toBe(0)
+    expect(progress.complete).toBe(false)
+  })
+
+  it('finishes the dinosaur once every stroke has been passed, legs included', () => {
+    const judge = createTracingJudge(DINOSAUR_TRACING)
+
+    draw(judge, samplePath(DINOSAUR_TRACING.strokes[0].d))
+    draw(judge, samplePath(DINOSAUR_TRACING.strokes[1].d))
+
+    // 다리는 끝까지 갈 것도 없다 — 4분의 1씩만 지나가면 나머지는 이어 그려진다.
+    for (const index of [2, 3]) {
+      const spine = samplePath(DINOSAUR_TRACING.strokes[index].d)
+      draw(judge, spine.slice(0, Math.ceil(spine.length / 4)))
+    }
+
+    const progress = judge.progress()
+    for (const index of [2, 3]) {
+      expect(progress.strokes[index].covered).toBeGreaterThanOrEqual(STROKE_TOUCH_FRACTION)
+    }
     expect(progress.complete).toBe(true)
   })
 
