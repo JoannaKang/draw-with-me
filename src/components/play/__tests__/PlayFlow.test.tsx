@@ -300,6 +300,77 @@ describe('PlayFlow — 자동 완성은 아이가 네 획을 다 지난 뒤에 (
   })
 })
 
+describe('PlayFlow — 완성으로 떠난 종이는 온전하게 넘어간다 (§5.8 · §8.3)', () => {
+  /** S4 무대 위 종이에서 획 하나가 실선으로 덮인 비율 (지나간 구간 + 이어 그린 구간). */
+  function tracedCoverage(index: number): number {
+    const paths = screen
+      .getByTestId('traced-fill')
+      .querySelectorAll(`path[data-stroke="${index}"]`)
+
+    return [...paths].reduce(
+      (total, path) => total + Number(path.getAttribute('stroke-dasharray')?.split(' ')[0] ?? 0),
+      0,
+    )
+  }
+
+  function toTracing() {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    return measure(screen.getByTestId('tracing-surface'))
+  }
+
+  it('전체 완성으로 넘어가면 네 획이 전부 실선으로 따라온다', () => {
+    const surface = toTracing()
+
+    traceStrokeWhole(surface, 0)
+    traceStrokeWhole(surface, 1)
+    traceStrokeWhole(surface, 2, 0.25)
+    traceStrokeWhole(surface, 3, 0.25)
+    tick(PICTURE_HANDOVER_MS)
+
+    // 아이 화면에서 실제로 이어 그려진 것이 S3의 마지막 장면이었다 — S4에서 그 획이
+    // 다시 점선으로 돌아오면 앱이 방금 그린 것을 도로 가져가는 셈이 된다.
+    for (const index of [0, 1, 2, 3]) {
+      expect(tracedCoverage(index)).toBeCloseTo(1, 3)
+    }
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.traced?.strokes.every((stroke) => stroke.complete)).toBe(true)
+  })
+
+  it('크레용 통으로 나가면 지나간 만큼만 따라온다 (§5.7 — 이어 그려진 적이 없다)', () => {
+    const surface = toTracing()
+
+    // 등을 절반쯤 — 획 완성(80%)에 못 미친다.
+    traceStrokeWhole(surface, 0, 0.45)
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+
+    const back = tracedCoverage(0)
+    expect(back).toBeGreaterThan(0)
+    expect(back).toBeLessThan(1)
+    // 손대지 않은 획은 종이 위에 아무것도 없다.
+    expect(tracedCoverage(3)).toBe(0)
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.traced?.strokes.some((stroke) => stroke.complete)).toBe(false)
+  })
+
+  it('시계가 끝난 종이는 측정값 그대로다 — 만료에는 이어 그리지 않는다 (§8.1)', () => {
+    const { unmount } = mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    const surface = measure(screen.getByTestId('tracing-surface'))
+    traceStrokeWhole(surface, 0, 0.45)
+
+    unmount()
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.stage).toBe('tracing')
+    expect(record.traced?.strokes.every((stroke) => !stroke.complete)).toBe(true)
+  })
+})
+
 describe('PlayFlow — 작품 레코드 (play-loop §8.3 · §8.4)', () => {
   it('연출 중에는 아직 종이가 아니다 — S2에서는 레코드가 없다 (§8.1 S2 행)', () => {
     mountFlow()
