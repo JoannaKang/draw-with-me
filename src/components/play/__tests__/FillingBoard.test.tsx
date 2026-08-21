@@ -5,7 +5,7 @@ import { FillingBoard, REVEAL_HOLD_MS, REVEAL_MS, type ScratchArtwork } from '..
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import type { FillProgress } from '@/lib/fill/coverage'
-import { crayonVar } from '@/lib/paint/palette'
+import { crayonVar, type PadColour } from '@/lib/paint/palette'
 import type { SilhouetteArt } from '@/lib/subjects/silhouette'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
@@ -59,6 +59,7 @@ function mount(
   props: {
     art?: SilhouetteArt
     variationKey?: string | null
+    initialColour?: PadColour
     paused?: boolean
     onProgress?: (p: FillProgress) => void
     onArtwork?: (artwork: ScratchArtwork) => void
@@ -73,6 +74,7 @@ function mount(
         silhouette={art}
         theme={art.theme}
         variationKey={props.variationKey}
+        initialColour={props.initialColour}
         paused={props.paused}
         onProgress={props.onProgress}
         onArtwork={props.onArtwork}
@@ -181,6 +183,22 @@ describe('FillingBoard — blank (scratch-loop §5.1)', () => {
       crayonVar('red'),
       crayonVar('purple'),
     ])
+  })
+
+  /**
+   * 종이가 오는 동안(S2) 아이가 이미 색을 집었다면 그 색으로 시작한다 (§4.1 · D-64).
+   *
+   * 이 보드는 그 색을 **처음 상태로만** 받는다 — 이후 어느 패드가 집혀 있는지는 이
+   * 종이의 일이고, 밖에서 다시 정해 주지 않는다.
+   */
+  it('starts in the pad picked while the paper was still coming (§4.3)', () => {
+    const { surface } = mount({ initialColour: 'blue' })
+
+    expect(screen.getByTestId('pad-colour-name')).toHaveTextContent('파랑 · Blue')
+
+    sweep(surface, { x: 300, y: 300 }, { x: 400, y: 300 })
+
+    expect(marks().map((path) => path.getAttribute('stroke'))).toEqual([crayonVar('blue')])
   })
 
   it('tallies what has been covered, without showing any of it', () => {

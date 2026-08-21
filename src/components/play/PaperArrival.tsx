@@ -40,11 +40,20 @@ const SPARKLE_AT: StagePoint = { x: 1560, y: 250 }
 
 export function PaperArrival({
   paused = false,
+  tools,
   under,
   onSettled,
 }: {
   /** 커버 아래에서는 연출도 도착 시계도 함께 멈춘다 (§9.4 · 결정 034 / D-60). */
   paused?: boolean
+  /**
+   * 도구 띠에 서 있는 것 — 단계 1에서는 색 패드 줄이다 (§4.1 · §4.4 · D-64).
+   *
+   * 재료가 종이보다 먼저 와 있는 편이 자연스럽고, 그래야 이 0.8초 동안 도구 띠가
+   * 무반응인 자리로 남지 않는다 (§3.1 규칙 4). 무엇이 서는지는 흐름이 정한다 — 이
+   * 화면은 자기가 몇 번째 종이인지 모르는 것과 같은 이유로 색도 들지 않는다.
+   */
+  tools?: ReactNode
   /** 앞 종이 — 있으면 새 종이 아래에 그대로 남는다 (§7.2 전환 연출). */
   under?: ReactNode
   /** 종이가 앉았다. 딱 한 번 불린다 — 도착은 한 번뿐인 사건이다. */
@@ -108,8 +117,8 @@ export function PaperArrival({
   }
 
   return (
-    /* 도구 띠는 비어 있고, 자리만 지킨다 (§9.2 — 무대도 띠도 화면마다 같은 높이다). */
-    <PlayStage>
+    /* 무대도 띠도 화면마다 같은 자리 같은 높이다 (§9.2) — 띠가 비어도 마찬가지다. */
+    <PlayStage tools={tools}>
       {under}
 
       <div

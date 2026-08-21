@@ -87,6 +87,7 @@ export function FillingBoard({
   silhouette,
   theme,
   variationKey,
+  initialColour = DEFAULT_PAD,
   paused = false,
   onProgress,
   onArtwork,
@@ -98,6 +99,14 @@ export function FillingBoard({
   theme: ThemeSlug
   /** 변주 카드에서 온 종이라면 그 카드. 없으면 테마 이름이 이름표가 된다 (§6.4). */
   variationKey?: string | null
+  /**
+   * 종이가 내려오는 동안(S2) 이미 집혀 있던 색 (§4.1 · §4.4 `arriving` 행 · D-64).
+   *
+   * **처음 상태로만** 쓰인다. 그 뒤로 어느 패드가 집혀 있는지는 이 종이의 일이고, 밖에서
+   * 다시 정해 주지 않는다 — 아이가 칠하는 중에 손안의 색이 저 혼자 바뀌면 그것이 §5.5의
+   * 즉각 피드백을 거짓말로 만든다. 없으면 첫 자리(빨강)다 (§5.3 기본 선택 · D-54).
+   */
+  initialColour?: PadColour
   /** 커버 아래에서는 무대가 멈춘다 — 연출도, 활동 시계도 (§9.4 · 결정 034 / D-60). */
   paused?: boolean
   /**
@@ -120,8 +129,8 @@ export function FillingBoard({
 }) {
   const { t } = useLocale()
 
-  /** 처음부터 첫 자리가 집혀 있다 — 빨강 (§5.3 기본 선택 · §5.6 1행). */
-  const [picked, setPicked] = useState<PadColour>(DEFAULT_PAD)
+  /** 처음부터 하나가 집혀 있다 — S2에서 집은 색, 아니면 첫 자리 (§5.3 · §5.6 1행). */
+  const [picked, setPicked] = useState<PadColour>(initialColour)
 
   const [phase, setPhase] = useState<Phase>('blank')
   /** 임계를 넘었다 — 아직 공개가 시작되지는 않았다 (§6.3 시작 시점의 한 박자). */

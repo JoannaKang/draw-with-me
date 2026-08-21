@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AliveStill } from './AliveStage'
 import { FillingBoard, type ScratchArtwork } from './FillingBoard'
+import { PadRow } from './PadRow'
 import { PaperArrival } from './PaperArrival'
 import { usePickBoardKey } from './PickBoardDoor'
 import { ScratchAliveBoard, ScratchArtworkLayers } from './ScratchAliveBoard'
 import { SubjectBoards } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
+import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
 import { first, paperAt, sessionPlaylist, type PaperChoice } from '@/lib/subjects/playlist'
 import { currentRotation } from '@/lib/subjects/rotation'
 import { silhouetteArtFor } from '@/lib/subjects/silhouette'
@@ -144,6 +146,16 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
     sessionPlaylist(currentRotation()),
   )
 
+  /**
+   * 종이가 오는 동안 집힌 색 (§4.1 · §4.4 `arriving` 행 · D-64).
+   *
+   * 흐름이 드는 이유는 하나다: **패드가 종이보다 먼저 와 있기 때문**이다. S2의 패드 줄과
+   * SF의 패드 줄은 같은 자리의 같은 물건이고, 종이가 앉는 순간 그 색이 그대로 이어져야
+   * 아이가 집은 색이 첫 자국의 색이 된다. 그 뒤로는 보드가 자기 색을 든다 — 여기 남는
+   * 값은 **다음 S2가 들고 설 색**일 뿐이다.
+   */
+  const [picked, setPicked] = useState<PadColour>(DEFAULT_PAD)
+
   /** 줄의 어디까지 왔는가. 렌더에 쓰이지 않으므로 상태가 아니다. */
   const cursor = useRef(0)
 
@@ -166,11 +178,19 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
 
   const send = (event: ScratchEvent) => setStage((current) => nextStage(current, event))
 
-  /** 새 종이 = 새 레코드. 앞 장의 것을 하나도 물려받지 않는다. */
+  /**
+   * 새 종이 = 새 레코드. 앞 장의 것을 하나도 물려받지 않는다 (결정 056).
+   *
+   * **색도 그렇다.** 새 종이는 첫 자리(빨강)로 시작한다 — 앞 장의 색을 물려주는 것이
+   * 더 친절해 보이지만, 그러면 어느 색으로 시작하는지가 아이가 기억하지 못하는 앞 장의
+   * 일에 달리게 된다. 언제나 같은 자리에서 시작하는 쪽이 예측 가능하고(D-54 · 결정 024),
+   * 다른 색이 갖고 싶으면 패드는 이미 종이보다 먼저 와 있다 (§4.1).
+   */
   const freshPaper = () => {
     record.current = null
     latest.current = null
     saved.current = false
+    setPicked(DEFAULT_PAD)
     sheets.current += 1
     return sheets.current
   }
@@ -226,6 +246,8 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
       ) : stage.kind === 'paper' ? (
         <PaperArrival
           paused={paused}
+          /* 재료가 종이보다 먼저 와 있다 — 여기서 집은 색이 이 종이의 첫 색이다 (§4.1). */
+          tools={<PadRow picked={picked} onPick={setPicked} />}
           under={
             stage.leaving === null ? null : (
               <AliveStill motion={stage.leaving.motion}>
@@ -253,6 +275,8 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
           silhouette={silhouetteArtFor(stage.choice.theme)}
           theme={stage.choice.theme}
           variationKey={stage.choice.variationKey}
+          /* 종이가 오는 동안 집은 색을 그대로 이어 든다 (§4.3 · D-64). */
+          initialColour={picked}
           paused={paused}
           onArtwork={(artwork) => {
             latest.current = artwork

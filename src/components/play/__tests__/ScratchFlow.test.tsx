@@ -175,6 +175,79 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
   })
 })
 
+/**
+ * 색 패드는 종이보다 먼저 와 있다 (§4.1 · §4.4 `arriving` 행 · D-64).
+ *
+ * 도구 띠에 있는 것은 **아이의 재료**이고, 종이가 내려오는 0.8초 동안 재료가 없는
+ * 화면은 그 자리를 무반응으로 만든다 (§3.1 규칙 4). S2에서 패드를 누르면 그 색이
+ * 집히고, 그 색이 그 종이의 첫 색이 된다.
+ */
+describe('ScratchFlow — 색 패드는 종이보다 먼저 와 있다 (§4.1 · D-64)', () => {
+  const padName = () => screen.getByTestId('pad-colour-name').textContent
+
+  it('종이가 내려오는 동안에도 패드 여섯이 서 있다 — 첫 자리가 집힌 채로', () => {
+    mountFlow()
+
+    confirm('dinosaur')
+
+    expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
+    expect(screen.getByTestId('pad-row').querySelectorAll('button')).toHaveLength(6)
+    expect(screen.getByTestId('pad-red')).toHaveAttribute('aria-pressed', 'true')
+    expect(padName()).toBe('빨강 · Red')
+  })
+
+  it('내려오는 중에 집은 색이 그 종이의 첫 색이 된다 (§4.3 색 패드 탭)', () => {
+    mountFlow()
+    confirm('dinosaur')
+
+    fireEvent.pointerDown(screen.getByTestId('pad-blue'))
+    expect(padName()).toBe('파랑 · Blue')
+
+    tick(ARRIVAL_MS)
+    band(150)
+
+    expect(
+      Array.from(screen.getByTestId('fill-marks').querySelectorAll('path[data-colour]')).map(
+        (path) => path.getAttribute('data-colour'),
+      ),
+    ).toEqual(['blue'])
+  })
+
+  it('아무것도 집지 않았으면 빨강 그대로다 (§5.3 기본 선택 · D-54)', () => {
+    mountFlow()
+    confirm('dinosaur')
+
+    tick(ARRIVAL_MS)
+    band(150)
+
+    expect(
+      screen.getByTestId('fill-marks').querySelector('path[data-colour]'),
+    ).toHaveAttribute('data-colour', 'red')
+  })
+
+  it('새 종이는 다시 빨강으로 시작한다 — 앞 장의 색을 물려받지 않는다 (결정 056)', () => {
+    mountFlow()
+    confirm('dinosaur')
+    fireEvent.pointerDown(screen.getByTestId('pad-blue'))
+    tick(ARRIVAL_MS)
+
+    fillUntilRevealed()
+    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+    tick(MIN_WATCH_MS)
+
+    expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
+    expect(padName()).toBe('빨강 · Red')
+    expect(screen.getByTestId('pad-red')).toHaveAttribute('aria-pressed', 'true')
+
+    tick(ARRIVAL_MS)
+    band(150)
+
+    expect(
+      screen.getByTestId('fill-marks').querySelector('path[data-colour]'),
+    ).toHaveAttribute('data-colour', 'red')
+  })
+})
+
 describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', () => {
   it('20초 동안 아무 일도 없으면 다음 종이가 내려온다', () => {
     mountFlow()
