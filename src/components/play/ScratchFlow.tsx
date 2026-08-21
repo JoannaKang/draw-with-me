@@ -1,0 +1,307 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { AliveStill } from './AliveStage'
+import { FillingBoard, type ScratchArtwork } from './FillingBoard'
+import { PaperArrival } from './PaperArrival'
+import { usePickBoardKey } from './PickBoardDoor'
+import { ScratchAliveBoard, ScratchArtworkLayers } from './ScratchAliveBoard'
+import { SubjectBoards } from '@/components/subjects/SubjectBoards'
+import { drawingsStore } from '@/lib/drawings/drawingsStore'
+import { first, paperAt, sessionPlaylist, type PaperChoice } from '@/lib/subjects/playlist'
+import { currentRotation } from '@/lib/subjects/rotation'
+import { silhouetteArtFor } from '@/lib/subjects/silhouette'
+import { THEMES, type MotionPreset, type ThemeSlug } from '@/lib/subjects/themes'
+import { VARIATIONS } from '@/lib/subjects/variations'
+
+/**
+ * 단계 1의 놀이 루프 — S1 → S2 → SF → S5 → S2 → … (scratch-loop §2.1 · 결정 052).
+ *
+ * 아이에게 이것은 화면 넷이 아니라 **한 장의 종이를 두고 벌어지는 일들**이다 (D-43).
+ * 그래서 이 컴포넌트가 하는 일은 화면을 고르는 것이 아니라 **종이를 다음 장으로
+ * 넘기는 것**이다: SF가 칠한 것을 S5가 무대에 올리고, S5 뒤에는 다음 종이가 저절로
+ * 내려온다.
+ *
+ * **고르는 화면으로 돌아가지 않는다** (인사이트 6 · §8.1). S1은 세션의 문이지 루프의
+ * 일부가 아니다 — 세션 첫 종이 1회, 그리고 보호자가 코너의 열쇠로 열 때뿐이다. 무엇이
+ * 다음에 오는지는 세션 시작 시점에 정해진 재생 목록이 안다 (§7.3 · `playlist.ts`).
+ *
+ * **단계 2의 흐름(`PlayFlow`)은 그대로 살아 있다** (§2.4 — 휴면은 삭제가 아니다).
+ * 두 흐름은 같은 무대·같은 세션 틀·같은 S5 몸짓을 쓰고, 갈라지는 것은 종이 위의
+ * 문법뿐이다.
+ *
+ * **작품 레코드는 전이에서만 쓴다** (§11.2 · `PlayFlow`와 같은 규율). 자국마다 오는
+ * 스냅샷은 ref에 쌓일 뿐, 서랍에 들어가는 것은 종이가 달라지는 순간과 무대가 걷히는
+ * 순간뿐이다 — 저장이 그리기의 프레임에 끼어들 이유가 없다.
+ */
+
+/** 살아난 그림이 아직 무대에 남아 있다 — 다음 종이가 덮는 동안 (§7.2). */
+type Leaving = {
+  readonly artwork: ScratchArtwork
+  readonly motion: MotionPreset
+}
+
+/** 지금 무대에 서 있는 것. `subject`만 종이가 없는 상태다. */
+export type ScratchStage =
+  | { readonly kind: 'subject' }
+  | {
+      readonly kind: 'paper'
+      readonly choice: PaperChoice
+      /** 이 세션의 몇 번째 종이인가 — 새 종이는 새 보드다 (결정 056). */
+      readonly sheet: number
+      readonly leaving: Leaving | null
+    }
+  | { readonly kind: 'filling'; readonly choice: PaperChoice; readonly sheet: number }
+  | {
+      readonly kind: 'alive'
+      readonly choice: PaperChoice
+      readonly sheet: number
+      readonly artwork: ScratchArtwork
+    }
+
+/** 무대에서 실제로 일어난 일. 하나하나가 아이의 손이나 시계가 만든 사건이다. */
+export type ScratchEvent =
+  | { readonly kind: 'confirm'; readonly choice: PaperChoice; readonly sheet: number }
+  | { readonly kind: 'settled' }
+  | { readonly kind: 'comeAlive'; readonly artwork: ScratchArtwork }
+  | {
+      readonly kind: 'nextPaper'
+      readonly choice: PaperChoice
+      readonly sheet: number
+      readonly leaving: Leaving | null
+    }
+  | { readonly kind: 'pickBoard' }
+
+/**
+ * 다음 무대 — 순수 함수 하나 (§2.1의 전이 그대로).
+ *
+ * **일어날 수 없는 전이는 조용히 아무 일도 아니다.** 던지지도, 알리지도, 기록하지도
+ * 않는다: 무실패 원칙은 코드 층위에도 적용된다 (CLAUDE.md 규칙 4 · `PlayFlow`와 같은
+ * 규칙). 같은 값을 그대로 돌려주므로 React는 아무것도 다시 그리지 않는다 — 한 프레임에
+ * 겹친 두 번의 탭이 여기서 하나로 접힌다.
+ */
+export function nextStage(stage: ScratchStage, event: ScratchEvent): ScratchStage {
+  switch (event.kind) {
+    case 'confirm':
+      return stage.kind === 'subject'
+        ? { kind: 'paper', choice: event.choice, sheet: event.sheet, leaving: null }
+        : stage
+
+    case 'settled':
+      return stage.kind === 'paper'
+        ? { kind: 'filling', choice: stage.choice, sheet: stage.sheet }
+        : stage
+
+    case 'comeAlive':
+      return stage.kind === 'filling'
+        ? {
+            kind: 'alive',
+            choice: stage.choice,
+            sheet: stage.sheet,
+            artwork: event.artwork,
+          }
+        : stage
+
+    case 'nextPaper':
+      return stage.kind === 'alive'
+        ? {
+            kind: 'paper',
+            choice: event.choice,
+            sheet: event.sheet,
+            leaving: event.leaving,
+          }
+        : stage
+
+    /* 아이가 칠하던 종이가 눈앞에서 사라지는 경로를 만들지 않는다 (§8.2). */
+    case 'pickBoard':
+      return stage.kind === 'alive' ? { kind: 'subject' } : stage
+  }
+}
+
+/**
+ * 이 그림이 살아나는 방식 (계약 10항 · `MOTION_PRESETS`).
+ *
+ * 변주가 프리셋을 자체 지정한다 (결정 025 / D-30 — 수영하는 공룡은 `swim`).
+ * `plain`이거나 목록에 없으면 테마 기본 동작이다.
+ */
+function motionOf(theme: ThemeSlug, variationKey: string): MotionPreset {
+  const variation = VARIATIONS[theme].find((one) => one.slug === variationKey)
+  return variation?.motion ?? THEMES.find((one) => one.slug === theme)?.motion ?? 'bounce'
+}
+
+export function ScratchFlow({ paused = false }: { paused?: boolean }) {
+  const [stage, setStage] = useState<ScratchStage>({ kind: 'subject' })
+
+  /**
+   * 이 세션의 재생 목록 (§7.3 R2 · R7).
+   *
+   * 회전 값은 판이 서는 순간 한 번 읽고 세션 내내 그대로다 — S1의 노출 변주가 고정되는
+   * 것과 같은 시점, 같은 이유다 (결정 025). 아이나 보호자가 고르면 그 카드가 맨 앞으로
+   * 당겨지고 나머지 순서는 보존된다 (R4 · R5).
+   */
+  const [list, setList] = useState<readonly PaperChoice[]>(() =>
+    sessionPlaylist(currentRotation()),
+  )
+
+  /** 줄의 어디까지 왔는가. 렌더에 쓰이지 않으므로 상태가 아니다. */
+  const cursor = useRef(0)
+
+  /** 몇 번째 종이인가 — 보드의 `key`가 되어 새 종이를 빈 종이로 만든다 (결정 056). */
+  const sheets = useRef(0)
+
+  /** 지금 아이 앞에 있는 종이의 레코드 (§11.2). 고르는 판에서는 없다. */
+  const record = useRef<string | null>(null)
+
+  /**
+   * 마지막으로 본 종이 (§11.2 갱신 시점).
+   *
+   * 렌더에 쓰이지 않으므로 ref다 — 자국 하나마다 화면을 다시 그리지 않고, 서랍도 매
+   * 자국마다 열지 않는다. 무대가 걷히는 순간 이 값이 그대로 담긴다 (§9.3).
+   */
+  const latest = useRef<ScratchArtwork | null>(null)
+
+  /** 공개는 한 번뿐인 사건이라 서랍도 한 번만 연다 (§11.2 갱신 시점 — 공개). */
+  const saved = useRef(false)
+
+  const send = (event: ScratchEvent) => setStage((current) => nextStage(current, event))
+
+  /** 새 종이 = 새 레코드. 앞 장의 것을 하나도 물려받지 않는다. */
+  const freshPaper = () => {
+    record.current = null
+    latest.current = null
+    saved.current = false
+    sheets.current += 1
+    return sheets.current
+  }
+
+  /*
+   * 시계가 어디서 끝나든 그 시점까지가 담긴다 (§9.3).
+   *
+   * `ended`는 페이지가 판정하고(결정 037), 그 판정의 결과가 이 상자의 언마운트다 — 그래서
+   * 만료를 여기서 다시 세지 않아도 마지막 종이가 서랍에 들어간다. 벽시계를 읽지 않으므로
+   * 시간 계산이 두 곳으로 갈라지지도 않는다. 정지는 언마운트가 아니라 커버라(§9.4) 여기
+   * 걸리지 않는다.
+   *
+   * 담기는 것은 그리다 만 그대로다 — 공개하지 않고, 마저 칠하지도 않는다 (§9.3 SF 행).
+   */
+  useEffect(() => {
+    return () => {
+      const id = record.current
+      const paper = latest.current
+      if (id === null || paper === null) return
+
+      drawingsStore.update(id, { scratch: paper })
+    }
+  }, [])
+
+  /**
+   * 보호자 코너의 열쇠 (§7.4 · §8.2).
+   *
+   * S5에서만 걸린다. 함수가 매 렌더 새로 만들어지면 코너가 매 렌더 다시 걸리므로
+   * `useCallback`으로 붙들어 둔다 — 상태를 읽지 않는 순수한 신호라 갱신할 것도 없다.
+   */
+  const openBoard = useCallback(() => send({ kind: 'pickBoard' }), [])
+  usePickBoardKey(stage.kind === 'alive' ? openBoard : null)
+
+  return (
+    /*
+     * 정지 중에는 무대 위에서 도는 것이 전부 선다 (§9.4 / D-60). 커버는 이 상자 밖에
+     * 있어(page.tsx) 커버 자신은 계속 살아 있다.
+     */
+    <div
+      data-testid="play-flow"
+      className={`flex min-h-0 w-full flex-1 flex-col ${paused ? 'play-paused' : ''}`}
+    >
+      {stage.kind === 'subject' ? (
+        <SubjectBoards
+          onConfirm={(theme, variationKey) => {
+            /* 아이가 가리킨 것이 다음 1번이다 — 나머지 줄은 그대로 (§7.3 R4 · R5). */
+            const pulled = first(list, theme, variationKey)
+            setList(pulled)
+            cursor.current = 0
+            send({ kind: 'confirm', choice: pulled[0]!, sheet: freshPaper() })
+          }}
+        />
+      ) : stage.kind === 'paper' ? (
+        <PaperArrival
+          paused={paused}
+          under={
+            stage.leaving === null ? null : (
+              <AliveStill motion={stage.leaving.motion}>
+                <ScratchArtworkLayers artwork={stage.leaving.artwork} />
+              </AliveStill>
+            )
+          }
+          onSettled={() => {
+            /* 종이가 앉은 이 순간이 종이가 아이 앞에 놓인 순간이다 (§11.2 생성 시점).
+               내려오는 중에 시계가 끝났다면 여기까지 오지 않는다 — 레코드도 없다. */
+            if (record.current === null) {
+              record.current = drawingsStore.openScratch(
+                stage.choice.theme,
+                stage.choice.variationKey,
+                motionOf(stage.choice.theme, stage.choice.variationKey),
+              )
+            }
+            send({ kind: 'settled' })
+          }}
+        />
+      ) : stage.kind === 'filling' ? (
+        <FillingBoard
+          /* 종이 한 장에 보드 하나 (결정 056). 새 종이는 빈 상태로 다시 태어난다. */
+          key={stage.sheet}
+          silhouette={silhouetteArtFor(stage.choice.theme)}
+          theme={stage.choice.theme}
+          variationKey={stage.choice.variationKey}
+          paused={paused}
+          onArtwork={(artwork) => {
+            latest.current = artwork
+
+            /* 공개도 갱신 시점이다 (§11.2) — 그 뒤로는 무대가 바뀔 때 담는다. */
+            if (artwork.revealed && !saved.current && record.current !== null) {
+              saved.current = true
+              drawingsStore.update(record.current, { scratch: artwork })
+            }
+          }}
+          onComeAlive={(artwork) => {
+            if (record.current !== null) {
+              drawingsStore.update(record.current, { stage: 'alive', scratch: artwork })
+            }
+            /* 결정본이 들어갔다 — 무대가 걷힐 때 같은 것을 한 번 더 밀지 않는다. */
+            latest.current = null
+            send({ kind: 'comeAlive', artwork })
+          }}
+        />
+      ) : (
+        <ScratchAliveBoard
+          artwork={stage.artwork}
+          motion={motionOf(stage.choice.theme, stage.choice.variationKey)}
+          paused={paused}
+          onDrawAgain={() => turnPage(stage)}
+          onNextPaper={() => turnPage(stage)}
+        />
+      )}
+    </div>
+  )
+
+  /**
+   * 다음 종이로 (§7.2 · §7.4).
+   *
+   * 아이의 「또 그리기」와 조용한 시계가 **같은 곳으로 간다** — 어느 쪽이든 잃는 것은
+   * 보고 있던 애니메이션뿐이고 작품은 이미 서랍에 있다. 앞 그림은 걸어 나가지 않고
+   * 새 종이 아래로 들어간다.
+   */
+  function turnPage(from: Extract<ScratchStage, { kind: 'alive' }>) {
+    cursor.current += 1
+
+    send({
+      kind: 'nextPaper',
+      choice: paperAt(list, cursor.current),
+      sheet: freshPaper(),
+      leaving: {
+        artwork: from.artwork,
+        motion: motionOf(from.choice.theme, from.choice.variationKey),
+      },
+    })
+  }
+}

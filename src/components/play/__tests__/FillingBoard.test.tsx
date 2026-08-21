@@ -61,6 +61,7 @@ function mount(
     variationKey?: string | null
     paused?: boolean
     onProgress?: (p: FillProgress) => void
+    onArtwork?: (artwork: ScratchArtwork) => void
     onComeAlive?: (artwork: ScratchArtwork) => void
   } = {},
 ) {
@@ -74,6 +75,7 @@ function mount(
         variationKey={props.variationKey}
         paused={props.paused}
         onProgress={props.onProgress}
+        onArtwork={props.onArtwork}
         onComeAlive={props.onComeAlive}
       />
     </LocaleProvider>,
@@ -510,5 +512,34 @@ describe('FillingBoard — revealed (§6.5 · §6.6)', () => {
     expect(artwork?.revealed).toBe(true)
     expect(artwork?.marks.length).toBe(marks().length)
     expect(artwork?.marks[0].colour).toBe('red')
+  })
+})
+
+describe('FillingBoard — 서랍이 보고 있다 (§11.2 갱신 시점)', () => {
+  it('자국이 늘어날 때마다 지금 종이를 넘긴다 — 언제 멈춰도 그 시점까지 (PRD 4.2)', () => {
+    const onArtwork = vi.fn<(artwork: ScratchArtwork) => void>()
+    const { surface } = mount({ art: CORNER, onArtwork, variationKey: 'hat' })
+
+    sweep(surface, { x: 200, y: 200 }, { x: 600, y: 200 })
+
+    const paper = onArtwork.mock.lastCall?.[0]
+    expect(paper?.theme).toBe('cat')
+    expect(paper?.variationKey).toBe('hat')
+    expect(paper?.marks.length).toBeGreaterThan(0)
+    /* 아직 색 뭉치다 — 갤러리는 구분하되 판정하지 않는다 (§11.2). */
+    expect(paper?.revealed).toBe(false)
+  })
+
+  it('공개도 갱신이다 — 자국이 늘지 않아도 종이가 달라졌다', () => {
+    const onArtwork = vi.fn<(artwork: ScratchArtwork) => void>()
+    reveal({ onArtwork })
+
+    /* 손을 뗀 순간 윤곽이 그어지기 시작한다 — 아직 공개가 끝난 것은 아니다 (§9.3). */
+    expect(phase()).toBe('revealing')
+    expect(onArtwork.mock.lastCall?.[0].revealed).toBe(false)
+
+    tick(REVEAL_MS)
+
+    expect(onArtwork.mock.lastCall?.[0].revealed).toBe(true)
   })
 })

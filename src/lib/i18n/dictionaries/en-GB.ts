@@ -175,6 +175,9 @@ export const enGB: Messages = {
   'alive.heading': "It's alive!",
   'alive.again': 'Draw again',
 
+  // ── Guardian corner (S5) — scratch-loop §7.4 · §12.4 ──
+  'guardian.pickBoard': 'Pick a subject',
+
   // ── Goodbye · today's activity (S6) — flows §7 · §9.3 ──
   'session.end.heading': "That's all for today!",
   'session.end.body': 'Your drawings are safely put away',

@@ -7,6 +7,7 @@ import { PadRow } from './PadRow'
 import { CornerLabel, PaperCorner } from './PaperDoor'
 import { PlayStage } from './PlayStage'
 import { Sparkle } from './Sparkle'
+import { SubjectName } from './SubjectName'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import { createFillTally, type FillProgress } from '@/lib/fill/coverage'
 import { revealThreshold } from '@/lib/fill/reveal'
@@ -88,6 +89,7 @@ export function FillingBoard({
   variationKey,
   paused = false,
   onProgress,
+  onArtwork,
   onComeAlive,
 }: {
   /** 이 종이의 소재 — 오려낼 형상과 공개 때 그어질 윤곽 (§10.1 ①·②). */
@@ -105,6 +107,14 @@ export function FillingBoard({
    * 이제 밖에서 들여다보는 창일 뿐이다.
    */
   onProgress?: (progress: FillProgress) => void
+  /**
+   * 지금 종이의 모습 — 자국이 늘어날 때마다, 그리고 국면이 바뀔 때마다 (§11.2 갱신 시점).
+   *
+   * "언제 멈춰도 그 시점까지가 완성작"(PRD 4.2)이 성립하려면 서랍이 이 종이를 계속
+   * 보고 있어야 한다. 나가는 문(`onComeAlive`)과 나눠 둔 이유는 S3의 `onArtwork`와
+   * 같다 — 종이를 넘기는 신호와 종이의 모습은 다른 사건이다.
+   */
+  onArtwork?: (artwork: ScratchArtwork) => void
   /** 들린 모서리를 톡 쳤다 — 한 번만, 그 순간의 종이와 함께 (§6.6 · §11.1). */
   onComeAlive?: (artwork: ScratchArtwork) => void
 }) {
@@ -165,6 +175,11 @@ export function FillingBoard({
   useEffect(() => {
     report.current = onProgress
   }, [onProgress])
+
+  const hand = useRef(onArtwork)
+  useEffect(() => {
+    hand.current = onArtwork
+  }, [onArtwork])
 
   /**
    * 붓이 지나갔다 (§6.1).
@@ -239,19 +254,39 @@ export function FillingBoard({
   const revealed = phase === 'revealed'
   const showing = phase !== 'blank'
 
+  /**
+   * 지금 종이 한 장 (§11.1 두 겹).
+   *
+   * 서랍이 받는 것과 문 밖으로 나가는 것이 **같은 한 장**이다 — 두 곳에서 다르게
+   * 조립하면 무대에 오른 그림과 저장된 그림이 갈린다 (PRD 4.7).
+   */
+  const paper = (made: readonly ScratchMark[], done: boolean): ScratchArtwork => ({
+    theme,
+    variationKey: variationKey ?? null,
+    silhouette,
+    marks: made,
+    revealed: done,
+  })
+
+  /** 지금 국면 — 자국을 넘길 때 읽는 자리 (핸들러가 렌더 사이에 갇히지 않게). */
+  const shown = useRef(false)
+
+  /** 공개도 갱신 시점이다 (§11.2) — 자국이 늘지 않아도 종이가 달라졌다. */
+  useEffect(() => {
+    shown.current = phase === 'revealed'
+    if (phase === 'blank') return
+
+    hand.current?.(paper(marks.current, shown.current))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase])
+
   /** 이름표가 읽을 줄기 — 변주가 있으면 변주 이름, 없으면 테마 이름 (§6.4). */
   const stem = subjectNameStem(theme, variationKey)
 
   const comeAlive = () => {
     if (left.current) return
     left.current = true
-    onComeAlive?.({
-      theme,
-      variationKey: variationKey ?? null,
-      silhouette,
-      marks: marks.current,
-      revealed,
-    })
+    onComeAlive?.(paper(marks.current, revealed))
   }
 
   return (
@@ -274,6 +309,7 @@ export function FillingBoard({
           onSweep={sweep}
           onMarks={(made) => {
             marks.current = made
+            hand.current?.(paper(made, shown.current))
           }}
         />
 
@@ -281,7 +317,7 @@ export function FillingBoard({
         {showing ? <RevealLayer art={silhouette} /> : null}
 
         {showing ? (
-          <SubjectName label={t(`${stem}.name`)} alt={t(`${stem}.nameAlt`)} />
+          <SubjectName arriving label={t(`${stem}.name`)} alt={t(`${stem}.nameAlt`)} />
         ) : null}
 
         {/* 문은 공개 직후에 생긴다 — 그전에는 색 뭉치가 살아 움직일 뿐이다 (§6.6). */}
@@ -340,25 +376,3 @@ function RevealLayer({ art }: { art: SilhouetteArt }) {
   )
 }
 
-/**
- * 소재의 이름표 — 마스킹테이프 한 장 (§6.4 · §2.7 모티프 ⑤).
- *
- * `revealed` 국면에서 **화면의 메시지**는 이것 하나다. 문장을 만들지 않고 이름만 놓는다
- * (결정 015 / D-12 — 보간하지 않는다): "공룡이다!"는 화면이 아이 대신 하는 말이고,
- * 이름은 보호자가 읽어 줄 자리다 (PRD 4.6).
- *
- * 자리는 종이 **안** 오른쪽 띠다 — 자산이 닿지 않는 250단위(결정 050). 작품 위에 글자를
- * 얹지 않는다는 결정 043의 요구가 그 띠 안에서 지켜지고, 플랩과 「움직여 봐!」 아래에
- * 서므로 문을 가리지도 않는다.
- *
- * 신규 i18n 키는 하나도 쓰지 않는다 (§12.1 — 재사용, 새 자리).
- */
-function SubjectName({ label, alt }: { label: string; alt: string }) {
-  return (
-    <p data-testid="scratch-name" className="play-scratch-name font-display leading-tight text-ink">
-      <span>{label}</span>
-      <span className="text-ink-soft"> · </span>
-      <span className="text-ink-soft">{alt}</span>
-    </p>
-  )
-}

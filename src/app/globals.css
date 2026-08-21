@@ -217,6 +217,21 @@
   --play-making-sparkle-delay: 640ms;
 
   /*
+   * 종이 오기 — 단계 1 (scratch-loop §4.2 · 결정 052 / D-64).
+   *
+   * 0.8초 = 내려앉음 0.6초 + 숨 0.2초. `PaperArrival`의 `ARRIVAL_MS`와 반드시 같아야
+   * 한다 — 길면 다 앉은 종이가 잠깐 서 있고, 짧으면 내려오는 중에 칠하기가 열린다.
+   *
+   * 첫 종이(S1 확정 뒤)와 자동 다음 종이(S5 뒤)가 같은 값을 쓴다: 아이가 배워야 할
+   * 문법이 하나다 (§4.2 · §7.2).
+   */
+  --play-arrival: 800ms;
+  --play-arrival-drop: 600ms;
+  --play-arrival-sparkle-delay: 600ms;
+  /* 위에서 **살짝 기울어** 내려온다 — 자로 내린 종이가 아니다 (톤앤매너 7장). */
+  --play-arrival-tilt: -1.4deg;
+
+  /*
    * 공개 (play-loop §3.3 / D-42) — **0.6초 이하**. 상한 그대로 쓴다: 가이드가 한 번에
    * 떠오르는 연출이라 더 짧으면 나타난 것이 아니라 켜진 것이 된다.
    *
@@ -870,6 +885,85 @@ textarea {
   transform-box: fill-box;
   transform-origin: center;
   animation: sparkle-pop 520ms ease-out var(--play-making-sparkle-delay) both;
+}
+
+/* --- S2 종이 오기 · 단계 1 (scratch-loop §4.2) --------------------------- */
+
+/*
+ * 빈 종이 한 장이 위에서 내려와 무대에 앉는다.
+ *
+ * 무대 종이 안의 한 겹이라 `overflow: hidden`이 위쪽을 잘라 준다 — 종이는 화면 밖에서
+ * 들어오는 것이 아니라 **무대 위쪽에서** 내려온다. 그리고 불투명하므로, 앞 그림이 아래에
+ * 남아 있어도 새 종이가 그것을 덮는다 (§7.2 — 걸어 나가지 않고 아래로 들어간다).
+ *
+ * 마지막 세 박자가 도장 팝이다 (`scale 0.9 → 1.05 → 1`, 톤앤매너 8장): S1의 카드가
+ * 찍히는 것과 같은 몸짓이라 아이에게 "놓였다"로 읽힌다. 기울기는 내려오는 동안만
+ * 있고 앉으면서 반듯해진다.
+ */
+@keyframes paper-arrival {
+  0% {
+    translate: 0 -102%;
+    rotate: var(--play-arrival-tilt);
+    scale: 1;
+    /* 내려오는 구간은 고르게 — 여기에 도장의 튐을 걸면 종이가 순간이동한다. */
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  62% {
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 0.9;
+    /* 앉고 나서가 도장 팝이다 (톤앤매너 8장 · `stamp-pop`과 같은 곡선). */
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  82% {
+    scale: 1.05;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1;
+  }
+}
+
+@utility play-paper-arrival {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: var(--color-card);
+  /*
+   * 내려오는 종이의 **앞 가장자리** 한 줄.
+   *
+   * 없으면 이 연출이 보이지 않는다: 새 종이와 무대 종이가 같은 크림이라, 가장자리가
+   * 없으면 0.8초 동안 화면에 아무 일도 일어나지 않는 것으로 보인다. 손으로 자른 종이의
+   * 가장자리와 같은 굵기·같은 잉크이고(`play-stage-paper`의 테두리), 다 내려오면 무대
+   * 종이의 아래 테두리와 겹쳐 사라진다.
+   */
+  border-block-end: var(--stroke-hand) solid var(--color-ink);
+  /* 내려오는 동안 앞의 것 위에 그늘이 진다 — 종이가 종이 위에 얹히는 표시. */
+  box-shadow: var(--shadow-print);
+  transform-origin: center;
+  /* 박자마다 곡선이 다르다 (키프레임 안) — 여기서는 자리만 내어 준다. */
+  animation: paper-arrival var(--play-arrival-drop) linear both;
+
+  /* 무대 종이와 같은 결 한 겹 (`play-stage-paper`의 것과 같은 타일). */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* 숨 0.2초의 반짝이 하나 (§4.2). 종이가 앉고 나서 튄다. */
+@utility play-arrival-sparkle {
+  fill: none;
+  stroke: var(--color-mustard-deep);
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkle-pop 520ms ease-out var(--play-arrival-sparkle-delay) both;
 }
 
 /*
@@ -1942,6 +2036,10 @@ html {
  *
  * 테이프는 살짝 기울어 붙는다 (톤앤매너 §7 — 손으로 붙인 것). 이름표는 조작 요소가
  * 아니라 화면의 메시지이므로 손을 받지 않는다.
+ *
+ * **붙는 박자는 따로 있다** (`play-scratch-name-in`). 이름표는 공개의 마지막 박자에
+ * 붙고 그다음 S5까지 따라가는데(§6.4), 따라간 자리에서도 테이프가 다시 붙으면 무대가
+ * 바뀔 때마다 이름이 새로 붙는 것으로 보인다 — 자리와 박자를 나눠 둔 이유다.
  */
 @utility play-scratch-name {
   position: absolute;
@@ -1957,6 +2055,10 @@ html {
   background-color: color-mix(in srgb, var(--color-mustard) 45%, var(--color-card));
   border-radius: var(--radius-wobbly-pill);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+/* 공개의 마지막 박자에 테이프가 붙는다 (§6.3 이름 0.3초). SF에서만 걸린다. */
+@utility play-scratch-name-in {
   animation: scratch-name-pop var(--play-scratch-name-in) cubic-bezier(0.34, 1.56, 0.64, 1)
     var(--play-scratch-name-at) both;
 }
