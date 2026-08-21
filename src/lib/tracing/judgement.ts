@@ -12,10 +12,11 @@
  * pointer move is judged as the segment from the previous point to this one:
  * every sample it passes within its own radius of is covered, on every stroke
  * at once (no attribution — play-loop §5.1, "겹치는 경우"). Coverage is a set of
- * samples, so going over the same place again adds nothing. A stroke at 65% is
+ * samples, so going over the same place again adds nothing. A stroke at 80% is
  * complete for good, counts as its whole length, and leaves the judgement; the
- * whole picture at 65% of the length-weighted total is complete for good, and
- * that is the signal S4 waits for (§5.8).
+ * whole picture is complete for good at 65% of the length-weighted total **and**
+ * a quarter of every stroke on its own (결정 050), and that is the signal S4
+ * waits for (§5.8).
  *
  * 획 순서는 없다 (D-45): every stroke is live from the first frame to the last,
  * and the judge never asks which one the child meant.
@@ -50,11 +51,34 @@ export const NARROW_DISTANCE_FACTOR = 3
 /** 좁혀진 반경 R = 0.45 × D — 0.45 + 0.45 < 1이라 두 획의 영역이 겹치지 않는다. */
 export const NARROW_RADIUS_FACTOR = 0.45
 
-/** 획 완성 임계. PRD 3장 60~70%의 가운데 — 튜닝은 낮추는 쪽으로만 (결정 038). */
-export const STROKE_COMPLETE_FRACTION = 0.65
+/**
+ * 획 완성 임계 — 여기 닿으면 나머지가 이어 그려진다 (§5.3 ②).
+ *
+ * 0.65 → 0.80 (결정 050). 오너가 실기기에서 본 것은 "보조가 너무 일찍 들어온다"였다:
+ * 3분의 1이 남은 획이 저절로 이어지면 아이가 그은 것보다 앱이 그린 것이 더 눈에 띈다.
+ * 마지막 20%만 보조가 받으면 이어 그리기는 여운으로 남고 획은 아이 것이 된다.
+ */
+export const STROKE_COMPLETE_FRACTION = 0.8
 
-/** 전체 완성 임계 — S4 자동 전이 (play-loop §5.8). 같은 이유로 낮추는 쪽으로만. */
+/**
+ * 전체 완성 임계 — S4 자동 전이 (play-loop §5.8). PRD 3장 60~70%의 가운데 그대로.
+ *
+ * 이 값만으로는 부족하다는 것이 결정 050의 관찰이다 — `STROKE_TOUCH_FRACTION` 참고.
+ */
 export const TOTAL_COMPLETE_FRACTION = 0.65
+
+/**
+ * 전체 완성의 두 번째 조건 — 모든 획이 이만큼은 지나가 있어야 한다 (결정 050).
+ *
+ * 길이 가중만으로 판정하면 긴 획 두 개가 짧은 획들을 대신 완성시킨다: 공룡의 등과 배는
+ * 합쳐서 77%라, 다리를 한 번도 건드리지 않은 아이의 화면에서 다리 두 개가 저절로
+ * 그려졌다. "스스로 그린다는 느낌이 안 든다"가 오너의 말이고, 그 느낌의 원인이 이것이다.
+ *
+ * 25%는 획 완성(80%)보다 한참 낮다 — 요구하는 것은 완성이 아니라 **손을 댄 적이 있는가**
+ * 이고, 손을 댄 획은 나머지를 이어 받을 자격이 있다 (§5.3 ②의 첫 번째 조건과 같은 규칙).
+ * 그리고 막다른 길이 아니다: 아이는 언제든 크레용 통 문으로 색칠에 갈 수 있다 (D-50).
+ */
+export const STROKE_TOUCH_FRACTION = 0.25
 
 /**
  * Float slack on the radius comparison, in stage units.
@@ -78,7 +102,7 @@ export type StrokeProgress = {
    * lives in `TracingProgress.total`, and `complete` is the flag to render off.
    */
   readonly covered: number
-  /** covered가 한 번 65%에 닿으면 true로 고정(sticky). 이후 이 획은 판정에서 빠진다 */
+  /** covered가 한 번 80%에 닿으면 true로 고정(sticky). 이후 이 획은 판정에서 빠진다 */
   readonly complete: boolean
   /**
    * 채워진 구간 — 중심선 위 위치(0..1)의 병합된 구간 목록. 정렬돼 있고 서로 붙지 않는다.
@@ -93,7 +117,7 @@ export type TracingProgress = {
   readonly strokes: readonly StrokeProgress[]
   /** 길이 가중 전체 커버율. complete 획은 길이 전부로 센다(D-47) */
   readonly total: number
-  /** total이 한 번 65%에 닿으면 true 고정(sticky) — S4 자동 전이 신호 */
+  /** 65% + 모든 획 25%에 한 번 닿으면 true 고정(sticky) — S4 자동 전이 신호 (결정 050) */
   readonly complete: boolean
 }
 
@@ -275,6 +299,18 @@ export function createTracingJudge(art: TracingArt): TracingJudge {
     return Math.min(1, weighted / artLength)
   }
 
+  /**
+   * 아이가 모든 획에 손을 댔는가 (결정 050).
+   *
+   * 길이가 없는 획은 묻지 않는다 — 읽히지 않은 경로에는 지나갈 중심선이 없고, 전체
+   * 커버율에도 들어가지 않는다. 완성된 획은 이미 80%를 지났으므로 자동으로 통과한다.
+   */
+  const everyStrokeTouched = (): boolean =>
+    plans.every((plan, index) => {
+      if (!(plan.length > 0)) return true
+      return states[index].coveredLength / plan.length >= STROKE_TOUCH_FRACTION
+    })
+
   const build = (): TracingProgress => ({
     strokes: plans.map((plan, index) => ({
       covered: plan.length > 0 ? states[index].coveredLength / plan.length : 0,
@@ -361,7 +397,11 @@ export function createTracingJudge(art: TracingArt): TracingJudge {
 
     snapshot = null
     // Sticky: the picture cannot come back off a child who reached it (§5.8).
-    if (totalCoverage() >= TOTAL_COMPLETE_FRACTION) pictureComplete = true
+    // 두 조건이 함께 참일 때만이다 (결정 050): 길이 가중 65%이면서, 손대지 않은 획이
+    // 하나도 남아 있지 않아야 한다.
+    if (totalCoverage() >= TOTAL_COMPLETE_FRACTION && everyStrokeTouched()) {
+      pictureComplete = true
+    }
   }
 
   return {

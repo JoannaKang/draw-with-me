@@ -231,7 +231,7 @@ describe('TracingSurface', () => {
   })
 })
 
-/** 획 하나를 처음부터 끝까지 — 커버율이 65%를 넘겨 완성에 닿는다. */
+/** 획 하나를 처음부터 끝까지 — 커버율이 80%를 넘겨 완성에 닿는다 (결정 050). */
 function traceStroke(surface: HTMLElement, index: number) {
   const spine = samplePath(DINOSAUR_TRACING.strokes[index].d)
 
@@ -240,6 +240,26 @@ function traceStroke(surface: HTMLElement, index: number) {
 
   const last = spine[spine.length - 1]
   fireEvent.pointerUp(surface, at(last.x, last.y))
+}
+
+/** 획 하나를 4분의 1만 — 전체 완성이 모든 획에 요구하는 흔적만큼 (결정 050). */
+function touchStroke(surface: HTMLElement, index: number) {
+  const spine = samplePath(DINOSAUR_TRACING.strokes[index].d)
+  const run = spine.slice(0, Math.ceil(spine.length / 4))
+
+  fireEvent.pointerDown(surface, at(run[0].x, run[0].y))
+  for (const point of run.slice(1)) fireEvent.pointerMove(surface, at(point.x, point.y))
+
+  const last = run[run.length - 1]
+  fireEvent.pointerUp(surface, at(last.x, last.y))
+}
+
+/** 그림이 온전해지는 최소 — 등과 배를 긋고 다리 둘을 지나간다 (§5.8 · 결정 050). */
+function traceWholePicture(surface: HTMLElement) {
+  traceStroke(surface, 0)
+  traceStroke(surface, 1)
+  touchStroke(surface, 2)
+  touchStroke(surface, 3)
 }
 
 const joins = () =>
@@ -313,7 +333,13 @@ describe('TracingSurface — 완성 연출 (play-loop §5.3 ② · §5.8)', () =
     traceStroke(surface, 0)
     expect(onPictureComplete).not.toHaveBeenCalled()
 
+    // 등과 배로 길이 가중 77%. 다리에 손을 대기 전까지는 그림이 온전해지지 않는다
+    // (결정 050) — 옛 규칙에서 여기가 다리가 저절로 그려지던 자리다.
     traceStroke(surface, 1)
+    expect(onPictureComplete).not.toHaveBeenCalled()
+
+    touchStroke(surface, 2)
+    touchStroke(surface, 3)
     // The joining-up and the sparkles come first; the screen does not change yet.
     expect(onPictureComplete).not.toHaveBeenCalled()
 
@@ -336,8 +362,7 @@ describe('TracingSurface — 완성 연출 (play-loop §5.3 ② · §5.8)', () =
   it('joins up every remaining stroke when the picture is whole', () => {
     const surface = mount()
 
-    traceStroke(surface, 0)
-    traceStroke(surface, 1)
+    traceWholePicture(surface)
 
     const strokes = new Set(joins().map((path) => path.getAttribute('data-stroke')))
     expect(strokes).toEqual(new Set(['0', '1', '2', '3']))
@@ -346,8 +371,7 @@ describe('TracingSurface — 완성 연출 (play-loop §5.3 ② · §5.8)', () =
   it('keeps taking the child’s hand all through the finale (결정 012)', () => {
     const surface = mount({}, { onPictureComplete: () => undefined })
 
-    traceStroke(surface, 0)
-    traceStroke(surface, 1)
+    traceWholePicture(surface)
     const before = trails().length
 
     fireEvent.pointerDown(surface, at(120, 60))
