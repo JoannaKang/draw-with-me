@@ -43,6 +43,9 @@ export const metadata: Metadata = {
     statusBarStyle: 'black-translucent',
   },
   formatDetection: { telephone: false, email: false, address: false },
+  /* 홈 화면 아이콘 (4라운드 D). 매니페스트가 부르는 것과 같은 파일이라, 홈 화면에서든
+     설치 프롬프트에서든 같은 크레용이 뜬다. 원본은 `public/icon.svg`. */
+  icons: { apple: '/icon-180.png', icon: '/icon-512.png' },
 }
 
 export const viewport: Viewport = {
