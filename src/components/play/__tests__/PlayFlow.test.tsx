@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ARRIVING_MS } from '../AliveBoard'
 import { MAKING_MS } from '../MakingScene'
 import { PlayFlow, nextStage, type PlayStage } from '../PlayFlow'
+import { PICTURE_HANDOVER_MS } from '../TracingSurface'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
@@ -12,7 +13,7 @@ import { regionShapes } from '@/lib/paint/regions'
 import { colouringArtFor, tracingArtFor } from '@/lib/subjects/artRegistry'
 import type { ThemeSlug } from '@/lib/subjects/themes'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
-import type { StagePoint } from '@/lib/tracing/centreline'
+import { samplePath, type StagePoint } from '@/lib/tracing/centreline'
 
 function mountFlow(paused = false) {
   return render(
@@ -84,6 +85,43 @@ function traceOne() {
   fireEvent.pointerDown(surface, { pointerId: 1, pointerType: 'pen', clientX: 90, clientY: 940 })
   fireEvent.pointerMove(surface, { pointerId: 1, pointerType: 'pen', clientX: 240, clientY: 960 })
   fireEvent.pointerUp(surface, { pointerId: 1, pointerType: 'pen', clientX: 240, clientY: 960 })
+}
+
+/** S3에서 획 하나를 끝까지 — 펜은 떼지 않는다. */
+function traceStrokeHolding(surface: HTMLElement, index: number, upTo = 1) {
+  const spine = samplePath(tracingArtFor('dinosaur').strokes[index].d)
+  const run = spine.slice(0, Math.max(2, Math.ceil(spine.length * upTo)))
+
+  fireEvent.pointerDown(surface, {
+    pointerId: 1,
+    pointerType: 'pen',
+    buttons: 1,
+    clientX: run[0].x,
+    clientY: run[0].y,
+  })
+  for (const point of run.slice(1)) {
+    fireEvent.pointerMove(surface, {
+      pointerId: 1,
+      pointerType: 'pen',
+      buttons: 1,
+      clientX: point.x,
+      clientY: point.y,
+    })
+  }
+}
+
+/** 획 하나를 그리고 손을 뗀다. */
+function traceStrokeWhole(surface: HTMLElement, index: number, upTo = 1) {
+  traceStrokeHolding(surface, index, upTo)
+  const spine = samplePath(tracingArtFor('dinosaur').strokes[index].d)
+  const last = spine[Math.max(1, Math.ceil(spine.length * upTo)) - 1]
+  fireEvent.pointerUp(surface, {
+    pointerId: 1,
+    pointerType: 'pen',
+    buttons: 0,
+    clientX: last.x,
+    clientY: last.y,
+  })
 }
 
 beforeEach(() => {
@@ -188,6 +226,77 @@ describe('PlayFlow — 한 바퀴 (play-loop §2.2 · 결정 038)', () => {
       'true',
     )
     expect(screen.queryByTestId('play-stage')).toBeNull()
+  })
+})
+
+describe('PlayFlow — 자동 완성은 아이가 네 획을 다 지난 뒤에 (결정 050)', () => {
+  /** S3까지 간다 — 종이가 아이 앞에 놓인 상태. */
+  function toTracing() {
+    mountFlow()
+    confirm('dinosaur')
+    tick(MAKING_MS)
+    return measure(screen.getByTestId('tracing-surface'))
+  }
+
+  it('등과 배만 그린 그림은 저절로 완성되지 않는다 — 다리는 아이 몫이다', () => {
+    const surface = toTracing()
+
+    traceStrokeWhole(surface, 0)
+    traceStrokeWhole(surface, 1)
+    tick(10 * PICTURE_HANDOVER_MS)
+
+    // 색칠로 넘어가지 않았다: 아직 S3의 종이다.
+    expect(screen.getByTestId('tracing-surface')).toBeInTheDocument()
+    expect(screen.queryByTestId('paint-surface')).toBeNull()
+
+    // 그리고 막다른 길이 아니다 — 통을 열면 언제든 색칠로 간다 (D-50).
+    fireEvent.click(screen.getByTestId('crayon-tin'))
+    expect(screen.getByTestId('paint-surface')).toBeInTheDocument()
+  })
+
+  it('네 획을 각각 지나가면 그림이 온전해지고 색칠이 열린다', () => {
+    const surface = toTracing()
+
+    traceStrokeWhole(surface, 0)
+    traceStrokeWhole(surface, 1)
+    traceStrokeWhole(surface, 2, 0.25)
+    traceStrokeWhole(surface, 3, 0.25)
+
+    tick(PICTURE_HANDOVER_MS)
+
+    expect(screen.getByTestId('paint-surface')).toBeInTheDocument()
+  })
+
+  it('펜을 뗀 적 없이 S4로 넘어가도 종이에 빨간 점이 남지 않는다 (관찰 3)', () => {
+    const surface = toTracing()
+
+    traceStrokeWhole(surface, 0)
+    traceStrokeWhole(surface, 1)
+    traceStrokeWhole(surface, 2, 0.25)
+    // 마지막 획에서 손을 대고 있는 채로 그림이 온전해진다 — 연출도 전이도 그 손 위에서.
+    traceStrokeHolding(surface, 3, 0.25)
+
+    tick(PICTURE_HANDOVER_MS)
+
+    const paint = measure(screen.getByTestId('paint-surface'))
+    const spine = samplePath(tracingArtFor('dinosaur').strokes[3].d)
+    const carriedOn = spine[Math.ceil(spine.length * 0.25)]!
+
+    // 이어지던 펜이 그대로 움직인다. 예전에는 여기서 기본 색(빨강) 자국이 찍혔다.
+    fireEvent.pointerMove(paint, {
+      pointerId: 1,
+      pointerType: 'pen',
+      buttons: 1,
+      clientX: carriedOn.x,
+      clientY: carriedOn.y,
+    })
+
+    expect(screen.getByTestId('paint-scribbles').querySelectorAll('path')).toHaveLength(0)
+    expect(document.querySelectorAll('[data-testid="paint-fill"]')).toHaveLength(0)
+
+    // 새로 대면 평소대로 칠해진다.
+    paintOne('dinosaur')
+    expect(document.querySelectorAll('[data-testid="paint-fill"]').length).toBeGreaterThan(0)
   })
 })
 

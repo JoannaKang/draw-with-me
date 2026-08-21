@@ -192,6 +192,59 @@ describe('TracingSurface', () => {
     expect(drawn.some((d) => d?.includes('300 900 L 1100'))).toBe(false)
   })
 
+  /*
+   * 새 포인터 요구 (오너 실기기 관찰 3).
+   *
+   * 종이가 놓이는 순간 이미 유리에 눌려 있던 손·펜은 이 종이의 것이 아니다. 자국은
+   * 새 pointerdown에서만 시작한다 — 그래야 앞 장면에서 이어진 손끝이 다음 종이의
+   * 첫 자국이 되지 않는다.
+   */
+  it('does not take a pointer that was already down when the paper arrived', () => {
+    const surface = mount()
+
+    fireEvent.pointerMove(surface, at(200, 900))
+    fireEvent.pointerMove(surface, at(300, 900))
+
+    expect(trails()).toHaveLength(0)
+
+    // 다시 대면 그때부터가 이 종이의 첫 자국이다.
+    fireEvent.pointerDown(surface, at(400, 900))
+    fireEvent.pointerMove(surface, at(500, 900))
+
+    expect(trails().map((path) => path.getAttribute('d'))).toEqual(['M 400 900 L 500 900'])
+  })
+
+  it('still picks the hand back up when it comes in from off the stage (§5.6)', () => {
+    const surface = mount()
+
+    // 무대 위에서 시작해 가장자리로 나갔다 — 손은 떼지 않았다.
+    fireEvent.pointerDown(surface, at(200, 900))
+    fireEvent.pointerMove(surface, at(300, 900))
+    fireEvent.pointerLeave(surface, at(300, 900))
+
+    // 같은 손이 그대로 무대로 돌아온다. 새 자국으로 이어지되 다리는 놓이지 않는다.
+    fireEvent.pointerMove(surface, at(1100, 900))
+    fireEvent.pointerMove(surface, at(1200, 900))
+
+    expect(trails().map((path) => path.getAttribute('d'))).toEqual([
+      'M 200 900 L 300 900',
+      'M 1100 900 L 1200 900',
+    ])
+  })
+
+  it('lets go of a cancelled pointer for good — 이어지던 손은 다시 눌러야 한다', () => {
+    const surface = mount()
+
+    fireEvent.pointerDown(surface, at(200, 900))
+    fireEvent.pointerMove(surface, at(300, 900))
+    fireEvent.pointerCancel(surface, at(300, 900))
+
+    // 취소된 자리에서 확정된다 (무손실), 그리고 그 포인터는 더 그리지 않는다.
+    fireEvent.pointerMove(surface, at(400, 900))
+
+    expect(trails().map((path) => path.getAttribute('d'))).toEqual(['M 200 900 L 300 900'])
+  })
+
   it('hands the stage over when the pen arrives on top of a resting palm', () => {
     const surface = mount()
 
