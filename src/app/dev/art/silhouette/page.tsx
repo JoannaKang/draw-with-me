@@ -1,0 +1,194 @@
+import { PlayStage } from '@/components/play/PlayStage'
+import { TimerBar } from '@/components/session/TimerBar'
+import { CRAYON_COLOURS, crayonVar } from '@/lib/paint/palette'
+import { silhouetteArtFor, type SilhouetteArt } from '@/lib/subjects/silhouette'
+import { PLACEHOLDER_THEMES } from '@/lib/subjects/silhouetteArt/placeholders'
+import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
+
+/**
+ * 실루엣 검수대 — 단계 1 자산을 세 가지로 본다 (scratch-loop §10.4 A4).
+ *
+ * `/dev/art`가 단계 2의 두 레이어를 겹쳐 보는 자리라면 여기는 단계 1의 자리다.
+ * A4가 기계에 맡기지 못한 것들 — R1(알아보임)·R2(자세)·R3(정체성 부위)·R7(내부 선) —
+ * 은 결국 사람이 눈으로 보는 수밖에 없고, 그 눈이 무엇을 봐야 하는지가 세 모드다:
+ *
+ *   `?mode=outline`  윤곽만. **R1 검수 화면이다** — 색 없이 이것만 보고 이름이
+ *                    나오지 않으면 자산을 고친다.
+ *   `?mode=cutout`   오려내기 미리보기. 잡색 낙서 위에 실루엣 clip을 얹어, 공개
+ *                    직후 무대가 어떻게 보이는지를 그대로 만든다 (§6.3).
+ *   `?mode=fill`     실루엣 덩어리 + 윤곽. 형상 자체를 보는 기본 모드.
+ *
+ * `?theme=all`은 여덟을 한 장에 늘어놓는다 — 실작 셋과 임시 다섯이 나란히 서야
+ * 무엇이 아직 안 그려졌는지가 한눈에 보인다.
+ *
+ * 아이의 경로에서는 아무 데서도 이리로 오지 않는다.
+ */
+
+const MODES = ['fill', 'outline', 'cutout'] as const
+type Mode = (typeof MODES)[number]
+
+const isTheme = (value: string | undefined): value is ThemeSlug =>
+  THEMES.some((theme) => theme.slug === value)
+
+const isMode = (value: string | undefined): value is Mode =>
+  MODES.some((mode) => mode === value)
+
+const only = (value: string | string[] | undefined) =>
+  Array.isArray(value) ? value[0] : value
+
+/**
+ * `?weight=0.7` — 윤곽 굵기를 W의 몇 배로 그을지. 기본값 1은 §6.3이 정한 하한(≥ W)
+ * 그대로이고, 그보다 얇게 그어 보는 것은 자산이 아니라 **렌더 결정**이 형상을 얼마나
+ * 잡아먹는지 눈으로 재기 위해서다 (§16 질문 5가 열어 둔 자리).
+ */
+const readWeight = (value: string | undefined) => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 2 ? parsed : 1
+}
+
+/**
+ * 아이가 종이를 덮은 자국을 흉내 낸 낙서. 자산이 아니라 검수용 배경이므로 좌표를
+ * 손으로 적어 두었다 — 무작위였다면 스크린샷 두 장이 서로 달라 비교가 안 된다.
+ */
+const SCRIBBLE: readonly string[] = [
+  'M 120 180 C 520 120 980 240 1780 150',
+  'M 140 340 C 620 420 1180 260 1760 360',
+  'M 110 520 C 560 460 1120 600 1790 500',
+  'M 150 700 C 640 780 1200 640 1770 720',
+  'M 130 880 C 600 820 1140 940 1780 870',
+  'M 320 90 C 260 400 400 700 300 930',
+  'M 760 80 C 700 380 840 660 780 940',
+  'M 1240 90 C 1180 400 1320 700 1260 930',
+  'M 1620 80 C 1560 380 1700 660 1640 940',
+]
+
+function Scribble() {
+  return (
+    <g fill="none" strokeLinecap="round" strokeWidth={GUIDE_WIDTH * 1.6}>
+      {SCRIBBLE.map((d, index) => (
+        <path key={d} d={d} style={{ stroke: crayonVar(CRAYON_COLOURS[index % 6]) }} />
+      ))}
+    </g>
+  )
+}
+
+function Outlines({ art, weight }: { art: SilhouetteArt; weight: number }) {
+  return (
+    <g
+      fill="none"
+      stroke="var(--color-ink)"
+      strokeWidth={GUIDE_WIDTH * weight}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {art.outlines.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </g>
+  )
+}
+
+function SilhouetteSvg({
+  art,
+  mode,
+  weight,
+}: {
+  art: SilhouetteArt
+  mode: Mode
+  weight: number
+}) {
+  const clipId = `silhouette-clip-${art.theme}`
+
+  return (
+    <svg
+      data-testid={`silhouette-${art.theme}-${mode}`}
+      aria-hidden="true"
+      viewBox={`0 0 ${STAGE_VIEWBOX.width} ${STAGE_VIEWBOX.height}`}
+      className="absolute inset-0 h-full w-full"
+    >
+      {mode !== 'cutout' ? null : (
+        <>
+          <defs>
+            <clipPath id={clipId}>
+              <path d={art.silhouette} />
+            </clipPath>
+          </defs>
+          {/* 실루엣 밖 — 지워지지 않고 한 겹 물러난다 (§6.3). */}
+          <g opacity="0.22">
+            <Scribble />
+          </g>
+          {/* 실루엣 안 — 아이가 칠한 색 그대로. 앱이 손댄 곳은 없다 (PRD 4.7). */}
+          <g clipPath={`url(#${clipId})`}>
+            <Scribble />
+          </g>
+        </>
+      )}
+
+      {mode !== 'fill' ? null : (
+        <path d={art.silhouette} fill="var(--color-ink-soft)" fillOpacity="0.22" />
+      )}
+
+      <Outlines art={art} weight={weight} />
+    </svg>
+  )
+}
+
+function Caption({ theme, mode }: { theme: ThemeSlug; mode: Mode }) {
+  const temporary = PLACEHOLDER_THEMES.includes(theme)
+
+  return (
+    <p className="text-ink-soft text-center text-sm">
+      {theme} · {mode}
+      {temporary ? ' · 임시' : ''}
+    </p>
+  )
+}
+
+function Board({ mode, weight }: { mode: Mode; weight: number }) {
+  return (
+    <div className="relative z-10 grid min-h-dvh w-full grid-cols-2 gap-6 p-6">
+      {THEMES.map((theme) => {
+        const art = silhouetteArtFor(theme.slug)
+        return (
+          <div key={theme.slug} className="flex flex-col gap-1">
+            <div
+              className="play-stage-paper relative"
+              style={{ aspectRatio: `${STAGE_VIEWBOX.width} / ${STAGE_VIEWBOX.height}` }}
+            >
+              <SilhouetteSvg art={art} mode={mode} weight={weight} />
+            </div>
+            <Caption theme={theme.slug} mode={mode} />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export default async function SilhouettePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const query = await searchParams
+  const wantedTheme = only(query.theme)
+  const wantedMode = only(query.mode)
+
+  const mode: Mode = isMode(wantedMode) ? wantedMode : 'fill'
+  const weight = readWeight(only(query.weight))
+
+  if (wantedTheme === 'all') return <Board mode={mode} weight={weight} />
+
+  const theme: ThemeSlug = isTheme(wantedTheme) ? wantedTheme : 'dinosaur'
+
+  return (
+    <div className="relative z-10 flex h-dvh w-full flex-col overflow-hidden">
+      <TimerBar />
+
+      <PlayStage>
+        <SilhouetteSvg art={silhouetteArtFor(theme)} mode={mode} weight={weight} />
+      </PlayStage>
+    </div>
+  )
+}
