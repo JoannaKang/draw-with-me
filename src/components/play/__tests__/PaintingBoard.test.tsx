@@ -330,14 +330,20 @@ describe('PaintingBoard — 들린 종이 모서리 (play-loop §6.7 · D-55)', 
     expect(corner()).toHaveClass('play-paper-corner-lifted')
   })
 
-  it('keeps its label out in the margin, off the drawing (결정 043)', () => {
+  it('stands its label beside the flap, in the band the drawing never reaches (§6.7)', () => {
     const surface = mountBoard()
 
     touch(surface, middleOf('back'))
 
+    /*
+     * 4라운드: 종이가 19:10으로 넓어지며 좌우 여백이 21px씩만 남아, 결정 043이 이름을
+     * 세워 두었던 종이 밖 자리가 없어졌다. 대신 자산(1400단위 폭)이 절대 닿지 않는 종이
+     * 오른쪽 띠가 생겼고 — 이름은 그 안, 플랩 바로 밑이다. 043이 지키려던 것(작품 위에
+     * 글자를 얹지 않는다)은 그대로 지켜진다.
+     */
     const label = screen.getByText('움직여 봐!')
-    expect(screen.getByTestId('play-stage-overlay')).toContainElement(label)
-    expect(screen.getByTestId('play-stage')).not.toContainElement(label)
+    expect(screen.getByTestId('play-stage')).toContainElement(label)
+    expect(screen.queryByTestId('play-stage-overlay')).not.toBeInTheDocument()
     // 플랩과 한 덩어리다 — 라벨을 톡 쳐도 같은 문이 열린다.
     expect(screen.getByTestId('paper-corner')).toHaveAccessibleName('움직여 봐!')
   })

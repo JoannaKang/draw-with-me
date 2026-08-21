@@ -175,19 +175,28 @@
    *          never squeezed by the palette arriving. 200 = a crayon's long side
    *          (a child target: 20% of the 810px short side = 162px) + the tin
    *          lip + the single line that names the colour in hand (§6.1).
-   *   = 524  stage height. 524 × 1.4 = 734 wide, inside the 1032px left by the
+   *   = 524  stage height. 524 × 1.9 = 996 wide, inside the 1032px left by the
    *          gutters, and 524 / 810 = 65% of the screen's short side — clear of
    *          the 55% floor D-43 sets.
    *
-   * 7:5 is the sheet-of-paper ratio (A-series is 1.414) rounded to a number a
-   * hand can divide, and the ~173px it leaves either side is not waste: that is
-   * where S4's lifted paper corner and its label sit (§6.1). If the budget ever
-   * gets tight, D-43 says the tool strip gives way, never the stage.
+   * **19:10 — 종이를 가로로 넓힌 판 (4라운드, 오너 실기기 관찰).** 7:5는 좌우에 173px씩을
+   * 남겼고, 사파리 크롬이 세로 100px을 가져가는 실기기에서는 그 여백이 250px씩으로 벌어졌다
+   * (무대 580 × 414 = 화면 폭의 54%). 세로 예산은 그대로 두고 좌우 여백을 종이가 먹는다:
+   * 1080 × 810에서 996 × 524 (폭의 92%), 1080 × 700에서 787 × 414 (73%).
+   *
+   * 상한은 1032 / 524 = 1.969다 — 더 넓히면 폭이 먼저 걸려 무대가 **높이**를 잃고, 높이가
+   * 곧 도안의 크기다 (px/단위 배율 = 무대 높이 / 1000). 1.9는 그 아래에서 좌우에 21px씩
+   * 숨을 남긴다. 가로 거터는 1.5rem 그대로다: 이 화면에서 종이는 높이로 잡히므로 거터를
+   * 줄여도 종이는 한 픽셀도 넓어지지 않고, 12.9" 같은 넓은 화면에서만 숨으로 남는다.
+   *
+   * 커지는 것은 종이와 자유 낙서 공간이다. 도안 자산은 1400 × 1000 그대로 x만 +250 밀려
+   * 가운데에 서고, 그래서 획 굵기도 획 사이 거리도 변하지 않는다. S4의 들린 모서리와 그
+   * 이름은 새로 생긴 종이 오른쪽 빈 띠에 선다 (`play-paper-corner-label`).
    *
    * Drawing coordinates for the same stage live in src/lib/subjects/tracing.ts
-   * (1400 × 1000 viewBox, guide width 100 = 52.4px = 10.1mm on screen).
+   * (1900 × 1000 viewBox, guide width 100 = 52.4px = 10.1mm on screen).
    */
-  --play-stage-ratio: 1.4;
+  --play-stage-ratio: 1.9;
   --play-band-height: 1.25rem;
   --play-tools-height: 12.5rem;
   --play-stage-gutter: 1.5rem;
@@ -258,9 +267,13 @@
    * 솟아오른다 (§6.3 선택 표시).
    *
    * 통의 폭은 크레용에서 나온다: 여덟 칸이 자루 폭의 1.4375배씩(= 사이 간격이 자루 폭의
-   * 43%, §6.3의 25% 하한 위) 나눠 가지므로 11.5자루 폭이다. 결과가 무대 종이 폭(734px)과
-   * 1~2% 안에서 만나는 것은 우연이 아니라 둘 다 화면 짧은 변에서 나오기 때문이고, 덕분에
-   * 통이 종이 아래에 나란히 선다.
+   * 43%, §6.3의 25% 하한 위) 나눠 가지므로 11.5자루 폭이다 — 810px 화면에서 745px.
+   *
+   * **종이를 따라 넓히지 않는다 (4라운드).** 종이가 19:10으로 넓어지면서 996px이 되었지만
+   * 통은 745px 그대로 가운데 선다. 통의 폭은 여덟 칸의 간격 규칙에서 나온 값이지 종이에서
+   * 나온 값이 아니고(둘이 810px에서 1~2% 안으로 만난 것은 우연이다 — 700px 화면에서는
+   * 이미 통이 종이보다 넓었다), 통을 종이 폭까지 늘리면 여덟 자루가 34% 더 벌어져 아이의
+   * 손이 가로지를 거리만 길어진다. 탭 판정은 이미 칸 전체라 넓혀서 얻을 것이 없다.
    */
   --play-tin-lip: 1.5rem;
   --play-palette-width: calc(var(--play-crayon-width) * 11.5);
@@ -695,9 +708,15 @@ textarea {
 }
 
 /*
- * 종이 밖 여백 (결정 043 · D-43). 7:5 종이 옆에 남는 폭 그대로 — `100cqi`는 무대 줄
- * 전체이고 `100%`는 종이라, 그 차의 절반이 한쪽 여백이다. 여백이 없는 좁은 화면에서는
- * 폭 0으로 접히고 안의 것이 넘칠 뿐, 종이를 밀지 않는다.
+ * 종이 밖 여백 (결정 043 · D-43). 종이 옆에 남는 폭 그대로 — `100cqi`는 무대 줄 전체이고
+ * `100%`는 종이라, 그 차의 절반이 한쪽 여백이다. 여백이 없는 좁은 화면에서는 폭 0으로
+ * 접히고 안의 것이 넘칠 뿐, 종이를 밀지 않는다.
+ *
+ * **지금 이 슬롯은 비어 있다 (4라운드).** 종이가 19:10으로 넓어지면서 여백은 810px 화면에서
+ * 21px, 사파리 크롬 화면에서 147px로 화면마다 달라졌고, 그 폭에 기대는 것은 한쪽 화면에서
+ * 반드시 깨진다 — 첫 입주자였던 S4의 이름은 종이 안 오른쪽 띠로 옮겼다. 슬롯은 남겨 둔다:
+ * 여백에 걸치는 것을 종이 밖에 두는 방법이 이것 하나이고, 무대에 얹히지 않는다는 D-43의
+ * 요구는 그대로다.
  */
 @utility play-stage-overlay {
   position: absolute;
@@ -1134,20 +1153,29 @@ textarea {
 }
 
 /*
- * 모서리의 이름 (§6.7 라벨 · 결정 043) — 종이 밖 여백, 플랩과 같은 높이.
+ * 모서리의 이름 (§6.7 "모서리 옆에 작게 상시 노출") — 플랩 바로 아래, 종이 오른쪽 빈 띠.
  *
- * 접힌 종이의 뒷면이 글자 밑까지 이어진 것으로 읽히도록 종이색을 깔았다. 무대 위가
- * 아니므로 이제 작품을 가릴 일이 없고, 대신 여백 폭 안에서 줄이 접힌다 — 두 언어 모두
- * 짧은 문구이고, 여백은 무대 짧은 변의 1/3쯤이다. 자리·크기는 ui 라운드 항목.
+ * **자리를 옮겼다 (4라운드 — 결정 043의 여백 배치를 대체한다).** 043이 이름을 종이 밖으로
+ * 내보낸 이유는 하나였다: 무대 위 글자는 아이의 그림을 덮는다. 종이가 19:10으로 넓어지면서
+ * 그 이유가 옮겨 갈 자리를 함께 만들었다 — 자산은 1400단위 폭이라 종이 오른쪽에 250단위
+ * (= 종이 폭의 13.2%)의 **도안이 절대 닿지 않는 띠**가 생긴다. 이름은 그 띠 안, 플랩 바로
+ * 밑에 선다. 덮는 것은 여전히 없고, 대신 이름이 제가 여는 문 옆으로 돌아왔다.
+ *
+ * 종이 밖에 남을 수는 없었다: 넓어진 종이가 좌우 여백을 21px씩만 남기므로 여백에는 어떤
+ * 글자도 서지 못한다. 폭 상한 13%가 띠의 폭이고, 이름이 그보다 길면 띠 안에서 줄이 접힌다.
+ *
+ * 바탕은 접힌 종이의 뒷면색이다 — 플랩의 뒷면이 글자 밑까지 이어진 것으로 읽히고, 그래서
+ * 플랩과 이름이 두 물건이 아니라 한 문으로 보인다.
  */
 @utility play-paper-corner-label {
-  display: block;
-  margin-block-start: 0.35rem;
-  margin-inline-start: 0.5rem;
+  position: absolute;
+  inset-block-start: var(--play-child-target);
+  inset-inline-end: 0.4rem;
+  max-inline-size: 13%;
   padding-inline: 0.4rem;
   padding-block: 0.15rem;
-  text-align: start;
-  background-color: var(--color-paper);
+  text-align: end;
+  background-color: var(--color-paper-back);
   border-radius: var(--radius-wobbly-pill);
 }
 

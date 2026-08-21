@@ -183,13 +183,6 @@ export function PaintingBoard({
       tools={
         <Palette picked={picked} onPick={setPicked} />
       }
-      /* 모서리 라벨은 종이 밖 여백에 선다 (§6.1 도면 · 결정 043). 무대 위 글자는 아이의
-         그림을 덮는다 — 플랩은 종이 자신의 가장자리라 안에 남고, 이름만 밖으로 나온다. */
-      overlay={
-        fills.length === 0 ? null : (
-          <CornerLabel onTap={comeAlive} label={t('paint.comeAlive')} />
-        )
-      }
     >
       {/* 색은 그림 아래로 간다 — 아이가 그은 선이 칠에 묻히지 않게 (PRD 4.7). */}
       <Blooms regions={colouring.regions} fills={fills} />
@@ -218,9 +211,14 @@ export function PaintingBoard({
         }}
       />
 
-      {/* 첫 색이 칠해진 뒤에만. 그전에는 문이 없다 (§6.7 · §6.8 `fresh`). */}
+      {/* 첫 색이 칠해진 뒤에만. 그전에는 문이 없다 (§6.7 · §6.8 `fresh`).
+          플랩과 이름은 한 문의 두 자리다 — 이름은 플랩 바로 밑, 도안이 닿지 않는 종이
+          오른쪽 띠에 선다 (4라운드, `play-paper-corner-label` 주석). */}
       {fills.length === 0 ? null : (
-        <PaperCorner lifted={everyArea} onTap={comeAlive} label={t('paint.comeAlive')} />
+        <>
+          <PaperCorner lifted={everyArea} onTap={comeAlive} label={t('paint.comeAlive')} />
+          <CornerLabel onTap={comeAlive} label={t('paint.comeAlive')} />
+        </>
       )}
     </PlayStage>
   )
@@ -443,11 +441,11 @@ function PaperCorner({
 }
 
 /**
- * 모서리의 이름, 종이 밖 여백에 (play-loop §6.1 도면 · 결정 043).
+ * 모서리의 이름, 플랩 바로 아래에 (play-loop §6.7 "모서리 옆에 작게 상시 노출").
  *
  * 조작 요소의 이름이지 화면이 하는 말이 아니다 (§10.1) — 그래서 작고, 상시 있고, 플랩과
- * 나란히 선다. 무대 위가 아닌 이유는 §7.2와 같다: 작품 위에 글자를 얹으면 그만큼 아이의
- * 그림이 가려진다.
+ * 나란히 선다. 종이가 넓어지며 도안이 닿지 않는 띠가 생겼고(4라운드), 이름은 그 안에 서서
+ * 작품을 한 픽셀도 가리지 않는다 — 결정 043이 이름을 종이 밖으로 내보낸 이유가 그것이었다.
  */
 function CornerLabel({ label, onTap }: { label: string; onTap: () => void }) {
   return (

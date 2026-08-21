@@ -31,14 +31,20 @@ import type { StagePoint } from '@/lib/tracing/centreline'
  */
 export const MAKING_MS = 1200
 
-/** 크레용이 긋는 한 획. 도안이 아니라 연출이라 테마와 무관하게 언제나 같다. */
-const MARK = 'M 320 560 q 127 -140 253 0 q 127 140 253 0 q 127 -140 253 0'
+/**
+ * 크레용이 긋는 한 획. 도안이 아니라 연출이라 테마와 무관하게 언제나 같다.
+ *
+ * 길이(759단위)와 마루·골은 그대로 두고 시작점만 무대와 함께 옮겼다 (4라운드, 무대 폭
+ * 1400 → 1900): 획의 가운데가 무대의 가운데(950)에 오도록 x + 250. `globals.css`의
+ * `making-crayon` 궤적은 이 시작점 기준의 상대 좌표라 손댈 것이 없다.
+ */
+const MARK = 'M 570 560 q 127 -140 253 0 q 127 140 253 0 q 127 -140 253 0'
 
 /** 획이 시작되는 자리 — 크레용 그룹의 원점이다. */
-const MARK_START: StagePoint = { x: 320, y: 560 }
+const MARK_START: StagePoint = { x: 570, y: 560 }
 
 /** 반짝이 하나 (§3.1 ⑥ 손그림 반짝이). 그은 획 아래, 획이 반쯤 그어졌을 즈음. */
-const SPARKLE_AT: StagePoint = { x: 700, y: 700 }
+const SPARKLE_AT: StagePoint = { x: 950, y: 700 }
 
 const SPARKLE_SIZE = GUIDE_WIDTH * 0.9
 const INK_WIDTH = GUIDE_WIDTH * 0.14

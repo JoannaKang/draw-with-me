@@ -16,10 +16,13 @@ import type { ReactNode } from 'react'
  * than four screens about the same drawing, and their strokes stay exactly the
  * size they drew them (PRD 4.7). All of the measurements are in globals.css.
  *
- * 종이 밖 슬롯 하나 (`overlay`, 결정 043). 7:5 종이가 화면 가운데 서면 좌우에 여백이
- * 남고, D-43은 그 여백을 무대에 걸치는 것들의 자리로 지목했다 — S4의 「움직여 봐!」가
- * 첫 입주자다. 종이 안이 아닌 이유는 하나다: 무대 위는 아이가 그리는 자리이고, 그 위에
- * 글자를 얹으면 아이의 그림을 덮는다 (PRD 4.7).
+ * 종이 밖 슬롯 하나 (`overlay`, 결정 043). 종이가 화면 가운데 서면 좌우에 여백이 남고,
+ * D-43은 그 여백을 무대에 걸치는 것들의 자리로 지목했다. 종이 안이 아닌 이유는 하나다:
+ * 무대 위는 아이가 그리는 자리이고, 그 위에 글자를 얹으면 아이의 그림을 덮는다 (PRD 4.7).
+ *
+ * 4라운드에 종이가 19:10으로 넓어지면서 **지금은 아무도 들어 있지 않다** — 여백이 화면마다
+ * 21~147px로 갈리기 때문이다. 첫 입주자였던 S4의 「움직여 봐!」는 종이 안, 도안이 닿지 않는
+ * 오른쪽 띠로 옮겼다 (`play-paper-corner-label`).
  */
 export function PlayStage({
   children,
