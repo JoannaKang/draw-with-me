@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Home from '../page'
 import { HOLD_MS } from '@/components/HoldButton'
-import { MAKING_MS } from '@/components/play/MakingScene'
+import { ARRIVAL_MS } from '@/components/play/PaperArrival'
 import { FAREWELL_MS } from '@/components/session/SessionEnd'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
@@ -19,7 +19,7 @@ function renderHome() {
   )
 }
 
-/** S1a → S1b → 확정 → 1.2초. 종이가 아이 앞에 놓인다 (§8.3). */
+/** S1a → S1b → 확정 → 0.8초. 종이가 아이 앞에 놓인다 (scratch-loop §11.2). */
 function layOutPaper(theme = 'dinosaur') {
   fireEvent.click(screen.getByTestId(`theme-card-${theme}`))
   act(() => {
@@ -30,7 +30,7 @@ function layOutPaper(theme = 'dinosaur') {
     vi.advanceTimersByTime(POP_MS)
   })
   act(() => {
-    vi.advanceTimersByTime(MAKING_MS)
+    vi.advanceTimersByTime(ARRIVAL_MS)
   })
 }
 
@@ -93,17 +93,17 @@ describe('Home', () => {
       vi.advanceTimersByTime(POP_MS)
     })
 
-    // S2 — 크레용이 종이 위로 올라온다. 개발용 대기 판은 없다 (play-loop §3).
-    expect(screen.getByTestId('making-scene')).toBeInTheDocument()
+    // S2 — 빈 종이 한 장이 내려앉는다 (scratch-loop §4.2 · 결정 052의 기본값).
+    expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
     expect(screen.queryByTestId('picked')).toBeNull()
 
     act(() => {
-      vi.advanceTimersByTime(MAKING_MS)
+      vi.advanceTimersByTime(ARRIVAL_MS)
     })
 
-    // S3 — 같은 자리, 같은 크기의 무대 위에 도안이 놓인다 (§2.2 / D-43).
-    expect(screen.getByTestId('start-arrow')).toBeInTheDocument()
-    expect(screen.getByTestId('crayon-tin')).toBeInTheDocument()
+    // SF — 같은 자리, 같은 크기의 무대 위에서 아이가 칠하기 시작한다 (§9.2 / D-43).
+    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
+    expect(screen.getByTestId('pad-row')).toBeInTheDocument()
   })
 
   it('shows the crayon as a preview before the session starts — grey, and nothing to hold', () => {
@@ -250,9 +250,8 @@ describe('Home — 오늘 그린 그림 (play-loop §8.4 / D-58)', () => {
     renderHome()
     holdStart()
 
+    // 한 획도 긋지 않고 시계가 끝나도 — 그래도 종이 한 장이다 (§11.3).
     layOutPaper('dinosaur')
-    // 그리다 말고 새 바퀴로 — 그래도 종이 한 장이다.
-    fireEvent.click(screen.getByTestId('crayon-tin'))
 
     act(() => {
       vi.advanceTimersByTime(15 * MINUTE)

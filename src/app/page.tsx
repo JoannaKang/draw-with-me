@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from 'react'
 
-import { PlayFlow } from '@/components/play/PlayFlow'
+import { PickBoardProvider, usePickBoardCorner } from '@/components/play/PickBoardDoor'
+import { ScratchFlow } from '@/components/play/ScratchFlow'
 import { LanguageToggle } from '@/components/LanguageToggle'
 import { PauseCover } from '@/components/session/PauseCover'
 import { SessionEnd } from '@/components/session/SessionEnd'
@@ -28,6 +29,15 @@ export default function Home() {
    */
   const now = useSessionTick()
   const phase = phaseOf(session, now)
+
+  /*
+   * 보호자 코너의 한 자리 (scratch-loop §7.4 · §8.2).
+   *
+   * 코너는 L1 안이고 놀이 화면은 그 아래 상자 안이라 한쪽이 다른 쪽의 자손이 아니다.
+   * 그래서 페이지가 자리를 내어 주고, 놀이 화면이 S5일 때만 「고르는 판」을 건다 —
+   * 스트립은 자기 위에 무엇이 서는지 알 필요가 없다.
+   */
+  const { door, slot } = usePickBoardCorner()
 
   const inPreview = phase === 'preview'
   const ended = phase === 'ended'
@@ -59,7 +69,16 @@ export default function Home() {
           보호자 영역이 이 한 줄이다 (결정 039): 언어 토글은 아래에 줄을 하나 더 만들지
           않고 이 줄의 오른쪽 끝, 보호자 코너에 선다 (screen-map §0.2). 그 줄이 없어진
           만큼이 그대로 무대의 세로 예산으로 돌아간다. */}
-      {ended ? null : <TimerBar corner={<LanguageToggle />} />}
+      {ended ? null : (
+        <TimerBar
+          corner={
+            <div className="flex items-center gap-3">
+              {door}
+              <LanguageToggle />
+            </div>
+          }
+        />
+      )}
 
       <main
         className={`relative z-10 mx-auto flex w-full min-h-0 flex-1 flex-col px-6 ${
@@ -98,7 +117,12 @@ export default function Home() {
              놀이 루프 한 바퀴가 통째로 이 상자 안이다 (play-loop §2.2): S1의 판도, S2의
              연출도, 종이 위 세 장면도 전부 커버 아래로 함께 들어간다 (§8.2). */
           <div className="relative flex min-h-0 flex-1 flex-col">
-            <PlayFlow paused={isPaused} />
+            {/* 단계 1(채우기)이 기본값이다 (결정 052 · scratch-loop §2.3 규칙 1):
+                처음 여는 가정에서 아무도 아무것도 고르지 않아도 만 2세가 놀 수 있어야
+                한다. 단계 2(`PlayFlow`)는 휴면 중이고 전환 UI는 다음 라운드다. */}
+            <PickBoardProvider value={slot}>
+              <ScratchFlow paused={isPaused} />
+            </PickBoardProvider>
             {isPaused ? <PauseCover /> : null}
           </div>
         )}

@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { drawingsStore } from '../drawingsStore'
 import type { PaintedArtwork } from '@/components/play/PaintingBoard'
+import type { ScratchArtwork } from '@/components/play/FillingBoard'
 import type { TracedArtwork } from '@/components/play/TracingSurface'
 import { colouringArtFor, tracingArtFor } from '@/lib/subjects/artRegistry'
+import { silhouetteArtFor } from '@/lib/subjects/silhouette'
 
 const T0 = 1_700_000_000_000
 
@@ -78,9 +80,13 @@ describe('drawingsStore — 종이가 놓인다 (§8.3 생성 시점 · D-58)', 
       variationKey: 'swim',
       /* 변주가 프리셋을 자체 지정하므로 테마 slug만으로는 복원할 수 없다 (결정 025). */
       motion: 'swim',
+      /* 따라 그리기 종이다 — 단계 2 (scratch-loop §11.1 · 결정 052). */
+      level: 2,
       stage: 'tracing',
       traced: null,
       painted: null,
+      scratch: null,
+      revealedAt: null,
       createdAt: T0,
       updatedAt: T0,
     })
@@ -187,5 +193,76 @@ describe('drawingsStore — 진행이 담긴다 (§8.3 갱신 시점)', () => {
     const record = drawingsStore.getSnapshot()[0]!
     expect(record.stage).toBe('colouring')
     expect(record.traced).toBe(paper)
+  })
+})
+
+describe('drawingsStore — 단계 1의 종이 (scratch-loop §11.1 · §11.2)', () => {
+  /** 겹 ① 아이의 채움 + 겹 ② 소재. 안팎을 구분해 담지 않는다 (§11.1). */
+  function scratch(revealed = false): ScratchArtwork {
+    return {
+      theme: 'cat',
+      variationKey: 'hat',
+      silhouette: silhouetteArtFor('cat'),
+      marks: [{ d: 'M 100 100 L 400 400', colour: 'red', width: 160 }],
+      revealed,
+    }
+  }
+
+  it('빈 종이 한 장으로 열린다 — 단계와 국면이 함께 담긴다', () => {
+    const id = drawingsStore.openScratch('cat', 'hat', 'walk')
+
+    expect(drawingsStore.getSnapshot()[0]).toEqual({
+      id,
+      theme: 'cat',
+      variationKey: 'hat',
+      motion: 'walk',
+      level: 1,
+      stage: 'filling',
+      traced: null,
+      painted: null,
+      scratch: null,
+      revealedAt: null,
+      createdAt: T0,
+      updatedAt: T0,
+    })
+  })
+
+  it('칠한 것이 그대로 들어온다 — 두 단계의 종이가 한 서랍에 있다', () => {
+    const id = drawingsStore.openScratch('cat', 'hat', 'walk')
+    drawingsStore.open('dinosaur', 'plain', 'run')
+    const paper = scratch()
+
+    drawingsStore.update(id, { scratch: paper })
+
+    const records = drawingsStore.getSnapshot()
+    expect(records[0]!.scratch).toBe(paper)
+    expect(records[0]!.level).toBe(1)
+    /* 단계 2의 종이는 자기 겹을 그대로 쓴다 — 스키마가 서로를 밀어내지 않는다. */
+    expect(records[1]!.level).toBe(2)
+    expect(records[1]!.scratch).toBeNull()
+  })
+
+  it('공개한 시각을 한 번 찍는다 — 갤러리는 구분하되 판정하지 않는다 (§11.2)', () => {
+    const id = drawingsStore.openScratch('cat', 'hat', 'walk')
+    drawingsStore.update(id, { scratch: scratch() })
+    expect(drawingsStore.getSnapshot()[0]!.revealedAt).toBeNull()
+
+    vi.spyOn(Date, 'now').mockReturnValue(T0 + 30_000)
+    drawingsStore.update(id, { scratch: scratch(true) })
+    vi.spyOn(Date, 'now').mockReturnValue(T0 + 90_000)
+    drawingsStore.update(id, { stage: 'alive', scratch: scratch(true) })
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.revealedAt).toBe(T0 + 30_000)
+    expect(record.stage).toBe('alive')
+  })
+
+  it('국면은 앞으로만 간다 — 살아난 종이는 칠하기로 되감기지 않는다', () => {
+    const id = drawingsStore.openScratch('cat', 'hat', 'walk')
+    drawingsStore.update(id, { stage: 'alive', scratch: scratch(true) })
+
+    drawingsStore.update(id, { stage: 'filling' })
+
+    expect(drawingsStore.getSnapshot()[0]!.stage).toBe('alive')
   })
 })

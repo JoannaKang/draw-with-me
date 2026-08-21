@@ -5,7 +5,7 @@ import { FillingBoard, REVEAL_HOLD_MS, REVEAL_MS, type ScratchArtwork } from '..
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import type { FillProgress } from '@/lib/fill/coverage'
-import { crayonVar } from '@/lib/paint/palette'
+import { crayonVar, type PadColour } from '@/lib/paint/palette'
 import type { SilhouetteArt } from '@/lib/subjects/silhouette'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
@@ -59,8 +59,10 @@ function mount(
   props: {
     art?: SilhouetteArt
     variationKey?: string | null
+    initialColour?: PadColour
     paused?: boolean
     onProgress?: (p: FillProgress) => void
+    onArtwork?: (artwork: ScratchArtwork) => void
     onComeAlive?: (artwork: ScratchArtwork) => void
   } = {},
 ) {
@@ -72,8 +74,10 @@ function mount(
         silhouette={art}
         theme={art.theme}
         variationKey={props.variationKey}
+        initialColour={props.initialColour}
         paused={props.paused}
         onProgress={props.onProgress}
+        onArtwork={props.onArtwork}
         onComeAlive={props.onComeAlive}
       />
     </LocaleProvider>,
@@ -179,6 +183,22 @@ describe('FillingBoard — blank (scratch-loop §5.1)', () => {
       crayonVar('red'),
       crayonVar('purple'),
     ])
+  })
+
+  /**
+   * 종이가 오는 동안(S2) 아이가 이미 색을 집었다면 그 색으로 시작한다 (§4.1 · D-64).
+   *
+   * 이 보드는 그 색을 **처음 상태로만** 받는다 — 이후 어느 패드가 집혀 있는지는 이
+   * 종이의 일이고, 밖에서 다시 정해 주지 않는다.
+   */
+  it('starts in the pad picked while the paper was still coming (§4.3)', () => {
+    const { surface } = mount({ initialColour: 'blue' })
+
+    expect(screen.getByTestId('pad-colour-name')).toHaveTextContent('파랑 · Blue')
+
+    sweep(surface, { x: 300, y: 300 }, { x: 400, y: 300 })
+
+    expect(marks().map((path) => path.getAttribute('stroke'))).toEqual([crayonVar('blue')])
   })
 
   it('tallies what has been covered, without showing any of it', () => {
@@ -510,5 +530,34 @@ describe('FillingBoard — revealed (§6.5 · §6.6)', () => {
     expect(artwork?.revealed).toBe(true)
     expect(artwork?.marks.length).toBe(marks().length)
     expect(artwork?.marks[0].colour).toBe('red')
+  })
+})
+
+describe('FillingBoard — 서랍이 보고 있다 (§11.2 갱신 시점)', () => {
+  it('자국이 늘어날 때마다 지금 종이를 넘긴다 — 언제 멈춰도 그 시점까지 (PRD 4.2)', () => {
+    const onArtwork = vi.fn<(artwork: ScratchArtwork) => void>()
+    const { surface } = mount({ art: CORNER, onArtwork, variationKey: 'hat' })
+
+    sweep(surface, { x: 200, y: 200 }, { x: 600, y: 200 })
+
+    const paper = onArtwork.mock.lastCall?.[0]
+    expect(paper?.theme).toBe('cat')
+    expect(paper?.variationKey).toBe('hat')
+    expect(paper?.marks.length).toBeGreaterThan(0)
+    /* 아직 색 뭉치다 — 갤러리는 구분하되 판정하지 않는다 (§11.2). */
+    expect(paper?.revealed).toBe(false)
+  })
+
+  it('공개도 갱신이다 — 자국이 늘지 않아도 종이가 달라졌다', () => {
+    const onArtwork = vi.fn<(artwork: ScratchArtwork) => void>()
+    reveal({ onArtwork })
+
+    /* 손을 뗀 순간 윤곽이 그어지기 시작한다 — 아직 공개가 끝난 것은 아니다 (§9.3). */
+    expect(phase()).toBe('revealing')
+    expect(onArtwork.mock.lastCall?.[0].revealed).toBe(false)
+
+    tick(REVEAL_MS)
+
+    expect(onArtwork.mock.lastCall?.[0].revealed).toBe(true)
   })
 })

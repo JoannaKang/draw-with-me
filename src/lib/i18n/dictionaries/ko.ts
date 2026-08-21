@@ -175,6 +175,11 @@ export const ko = {
   'alive.heading': '살아났다!',
   'alive.again': '또 그리기',
 
+  // ── 보호자 코너 (S5) — scratch-loop §7.4 · §12.1 ────
+  // 아이 영역에는 고르는 판으로 가는 문이 없다 (§8.2): 매 바퀴 고르게 되면 자동
+  // 추천이 뒤집힌다. 이 열쇠는 보호자 스트립 코너에, S5에서만 선다.
+  'guardian.pickBoard': '고르는 판',
+
   // ── 마무리 · 오늘의 활동 (S6) — flows §7 · §9.2 ─────
   'session.end.heading': '오늘은 여기까지!',
   'session.end.body': '그린 그림은 잘 넣어 뒀어요',
