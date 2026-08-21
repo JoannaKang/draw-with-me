@@ -3,6 +3,7 @@ import { Baloo_2, Gaegu, Jua } from 'next/font/google'
 import type { ReactNode } from 'react'
 
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
+import { ServiceWorkerRegistrar } from '@/lib/offline/ServiceWorkerRegistrar'
 import './globals.css'
 
 /*
@@ -74,6 +75,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`h-full ${jua.variable} ${baloo.variable} ${gaegu.variable}`}
     >
       <body className="min-h-full">
+        {/* 비행기에서도 앱이 열리도록 (6라운드 오프라인 트랙). 화면에는 아무것도
+            그리지 않고, 프로덕션 빌드에서만 `public/sw.js`를 등록한다. */}
+        <ServiceWorkerRegistrar />
         <LocaleProvider>{children}</LocaleProvider>
       </body>
     </html>
