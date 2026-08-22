@@ -7,7 +7,11 @@ import { MIN_WATCH_MS, QUIET_MS, ScratchAliveBoard } from '../ScratchAliveBoard'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { crayonVar } from '@/lib/paint/palette'
-import { silhouetteArtFor } from '@/lib/subjects/silhouette'
+import {
+  IDENTITY_WIDTH,
+  OUTLINE_WIDTH,
+  silhouetteArtFor,
+} from '@/lib/subjects/silhouette'
 
 /**
  * S5 살아나는 그림 — 단계 1의 겹 (scratch-loop §7.1 · §7.2).
@@ -84,6 +88,26 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
     expect(outline.querySelectorAll('path').length).toBe(
       silhouetteArtFor('cat').outlines.length,
     )
+  })
+
+  /**
+   * 무대에 오른 윤곽은 SF의 마지막 프레임과 **같은 굵기**여야 한다 (결정 044 · 058).
+   * 굵기는 두 화면이 각자 적어 두는 수가 아니라 자산 레이어의 상수 하나에서 온다.
+   */
+  it('경계는 OUTLINE_WIDTH, 정체성 획은 IDENTITY_WIDTH로 오른다 (결정 058)', () => {
+    mount()
+
+    const drawn = Array.from(
+      screen.getByTestId('scratch-alive-outline').querySelectorAll('path'),
+    )
+
+    expect(drawn[0]).toHaveAttribute('data-edge', 'boundary')
+    expect(Number(drawn[0].getAttribute('stroke-width'))).toBe(OUTLINE_WIDTH)
+
+    for (const path of drawn.slice(1)) {
+      expect(path).toHaveAttribute('data-edge', 'identity')
+      expect(Number(path.getAttribute('stroke-width'))).toBe(IDENTITY_WIDTH)
+    }
   })
 
   it('두 겹이 한 덩어리로 움직인다 — 겹마다 따로 놀지 않는다 (§7.1)', () => {
