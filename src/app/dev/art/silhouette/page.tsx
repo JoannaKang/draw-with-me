@@ -11,7 +11,6 @@ import {
   DINOSAUR_SPECIES,
   type DinosaurSpecies,
 } from '@/lib/subjects/silhouetteArt'
-import { PLACEHOLDER_THEMES } from '@/lib/subjects/silhouetteArt/placeholders'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
 
@@ -28,8 +27,8 @@ import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
  *                    직후 무대가 어떻게 보이는지를 그대로 만든다 (§6.3).
  *   `?mode=fill`     실루엣 덩어리 + 윤곽. 형상 자체를 보는 기본 모드.
  *
- * `?theme=all`은 여덟을 한 장에 늘어놓는다 — 실작 셋과 임시 다섯이 나란히 서야
- * 무엇이 아직 안 그려졌는지가 한눈에 보인다.
+ * `?theme=all`은 여덟을 한 장에 늘어놓는다 — 여덟이 나란히 서야 카테고리 판에 뜰 그림들이
+ * 서로 구분되는지가 한눈에 보인다 (자리표시자 다섯은 결정 063 뒤 실작으로 교체됐다).
  *
  * **`?theme=dinos`는 공룡 블록 넉 장을 한 장에 늘어놓는다** (scratch-loop §8.6). R1은
  * 이 도안들에 두 가지를 요구한다 — 혼자 보고 이름이 나오는 것, 그리고 **나란히 놓았을
@@ -46,19 +45,16 @@ type Mode = (typeof MODES)[number]
 type Subject = {
   readonly slug: string
   readonly art: SilhouetteArt
-  readonly temporary: boolean
 }
 
 const themeSubject = (slug: ThemeSlug): Subject => ({
   slug,
   art: silhouetteArtFor(slug),
-  temporary: PLACEHOLDER_THEMES.includes(slug),
 })
 
 const speciesSubject = (slug: DinosaurSpecies): Subject => ({
   slug,
   art: DINOSAUR_SPECIES[slug],
-  temporary: false,
 })
 
 /** 공룡 블록 회전 0 — 대표 + 종 셋 (§8.6). */
@@ -194,7 +190,6 @@ function Caption({ subject, mode }: { subject: Subject; mode: Mode }) {
   return (
     <p className="text-ink-soft text-center text-sm">
       {subject.slug} · {mode}
-      {subject.temporary ? ' · 임시' : ''}
     </p>
   )
 }
