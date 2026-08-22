@@ -253,7 +253,7 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
              * 순서를 지킨 채 밀린다 (R5'). 어느 쪽이든 한 장도 잃지 않는다.
              *
              * 아직 자기 실루엣이 없는 소품 변주 카드는 줄에 없으므로, 그 카드를 고르면
-             * 조용히 **그 카테고리의 대표부터** 시작한다 (자산 게이트 — `playlist.ts`).
+             * 조용히 **그 소재 자신의 종이**로 내려앉는다 (자산 게이트 — `playlist.ts`).
              */
             const pulled =
               sheets.current === 0

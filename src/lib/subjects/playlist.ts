@@ -150,17 +150,27 @@ export function paperAt(list: Playlist, index: number): PaperChoice {
  * 고른 카드가 가리키는, **줄 안에 실제로 있는** 종이 (§7.3 자산 게이트).
  *
  * 소품 변주 카드는 아직 자기 실루엣이 없어 줄에 없다. 그때 고른 것을 억지로 앞에
- * 세우면 그림이 보증하지 못하는 이름이 이름표에 선다 — 그래서 **조용히 그 카테고리의
- * 대표부터** 시작한다. 거절도, 흔들림도, 「없어요」도 없다: 아이가 가리킨 묶음은
- * 그대로 존중되고 첫 장만 대표로 바뀐다 (CLAUDE.md 규칙 4).
+ * 세우면 그림이 보증하지 못하는 이름이 이름표에 선다 — 그래서 **조용히 내려앉는다.**
+ * 거절도, 흔들림도, 「없어요」도 없다 (CLAUDE.md 규칙 4).
+ *
+ * 내려앉는 자리는 둘이고 순서가 있다:
+ *
+ *   ① **같은 테마의 plain 도안** — 아이가 가리킨 것은 강아지이지 동물 무리가 아니다.
+ *      "공 물고 오는 강아지"에서 지킬 수 있는 것은 강아지이고, 그 종이가 그대로 온다.
+ *   ② 그것도 줄에 없으면 **그 카테고리의 대표** — 묶음까지는 지킨다.
+ *
+ * 어느 쪽이든 블록은 그대로 1번 블록이 되므로(R4'·R5') 아이가 가리킨 묶음이 통째로
+ * 이어서 온다.
  */
 function resolve(list: Playlist, theme: ThemeSlug, variationKey: string): PaperChoice {
-  const design = findDesign(theme, variationKey)
+  const flat = papers(list)
+  const has = (wanted: PaperChoice) => flat.some((paper) => same(paper, wanted))
 
-  if (design !== null) {
-    const wanted = paperOf(design)
-    if (papers(list).some((paper) => same(paper, wanted))) return wanted
-  }
+  const design = findDesign(theme, variationKey)
+  if (design !== null && has(paperOf(design))) return paperOf(design)
+
+  const plain: PaperChoice = { theme, variationKey: PLAIN_CARD }
+  if (has(plain)) return plain
 
   const category = categoryOfTheme(theme)
   return list.find((block) => block.category === category)?.papers[0] ?? paperAt(list, 0)

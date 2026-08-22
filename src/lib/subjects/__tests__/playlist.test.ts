@@ -216,7 +216,23 @@ describe("first — 아이가 고른 도안이 1번, 그 블록이 1번 블록 (
     }
   })
 
-  it('게이트에 걸린 카드를 고르면 그 카테고리 대표부터 조용히 시작한다 (§7.3)', () => {
+  /**
+   * 게이트에 걸린 카드는 **그 소재 자신**으로 내려앉는다 (§7.3 · CTO 판정).
+   *
+   * 아이가 가리킨 것은 강아지이지 동물 무리가 아니다 — 같은 테마의 plain 도안이
+   * 줄에 있으면 그쪽이 먼저이고, 대표는 그마저 없을 때의 답이다.
+   */
+  it('게이트에 걸린 카드는 같은 테마의 plain 도안으로 내려앉는다 (§7.3)', () => {
+    const list = sessionPlaylist(0)
+
+    const pulled = first(list, 'dog', 'ball')
+
+    expect(pulled[0]!.category).toBe('animal')
+    expect(papers(pulled)[0]).toEqual({ theme: 'dog', variationKey: PLAIN_CARD })
+    expect(papers(pulled)).toHaveLength(11)
+  })
+
+  it('그 테마가 곧 대표면 대표가 온다 — 공룡 plain은 둘이 같은 자리다', () => {
     const list = sessionPlaylist(1)
 
     const pulled = first(list, 'dinosaur', 'football')
@@ -229,9 +245,30 @@ describe("first — 아이가 고른 도안이 1번, 그 블록이 1번 블록 (
   it('모르는 카드도 같은 답이다 — 아이의 선택이 실패가 되지 않는다', () => {
     const list = sessionPlaylist(0)
 
-    const pulled = first(list, 'cat', '그런 도안은 없다')
+    const pulled = first(list, 'butterfly', '그런 도안은 없다')
 
-    expect(pulled[0]!.category).toBe('animal')
+    expect(pulled[0]!.category).toBe('nature')
+    expect(papers(pulled)[0]).toEqual({ theme: 'butterfly', variationKey: PLAIN_CARD })
+  })
+
+  /**
+   * 그 테마의 plain조차 줄에 없을 때만 대표로 간다.
+   *
+   * 지금 카탈로그에서는 일어나지 않지만(plain 여덟이 전부 게이트를 통과한다) 우주처럼
+   * plain 없이 도안이 서는 카테고리가 오면 이 자리가 답한다 — 빈 종이를 내지 않는다.
+   */
+  it('그 테마의 plain이 줄에 없으면 카테고리 대표로 간다 (무실패)', () => {
+    const list = sessionPlaylist(0).map((block) =>
+      block.category === 'animal'
+        ? {
+            category: block.category,
+            papers: block.papers.filter((paper) => paper.theme !== 'dog'),
+          }
+        : block,
+    )
+
+    const pulled = first(list, 'dog', 'ball')
+
     expect(papers(pulled)[0]).toEqual({ theme: 'cat', variationKey: PLAIN_CARD })
   })
 })
@@ -300,12 +337,17 @@ describe("nextBlock — 보호자가 고른 것이 다음 블록의 머리 (§7.
     }
   })
 
-  it('게이트에 걸린 카드는 그 카테고리 대표로 조용히 바뀐다', () => {
+  it('게이트에 걸린 카드는 그 소재의 plain 도안으로 조용히 바뀐다', () => {
     const list = sessionPlaylist(0)
 
-    const pulled = nextBlock(list, 2, 'cat', 'hat')
-
-    expect(papers(pulled)[0]).toEqual({ theme: 'cat', variationKey: PLAIN_CARD })
+    expect(papers(nextBlock(list, 2, 'cat', 'hat'))[0]).toEqual({
+      theme: 'cat',
+      variationKey: PLAIN_CARD,
+    })
+    expect(papers(nextBlock(list, 2, 'dog', 'ball'))[0]).toEqual({
+      theme: 'dog',
+      variationKey: PLAIN_CARD,
+    })
   })
 
   it('아직 한 장도 안 펼쳤으면 first와 같은 답이다', () => {

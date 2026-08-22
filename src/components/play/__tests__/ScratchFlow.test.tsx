@@ -470,27 +470,44 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
   })
 
   /**
-   * 자산 게이트에 걸린 카드 — **조용히 그 카테고리의 대표부터** (§7.3 · 결정 059).
+   * 자산 게이트에 걸린 카드 — **조용히 그 소재 자신으로** (§7.3 · 결정 059).
    *
    * 소품 변주는 아직 자기 실루엣이 없어 재생 목록에 없다. 빌려 온 실루엣으로 내보내면
-   * 축구공이 없는 그림이 "축구하는 공룡"이라 불린다 — 그림이 보증하지 못하는 이름이다.
-   * 그렇다고 거절하지도 않는다: 아이가 가리킨 묶음은 그대로 존중되고 첫 장만 대표로
-   * 바뀐다 (CLAUDE.md 규칙 4).
+   * 공이 없는 그림이 "공 물고 오는 강아지"라 불린다 — 그림이 보증하지 못하는 이름이다.
+   * 그렇다고 거절하지도 않는다: 아이가 가리킨 것은 **강아지**이지 동물 무리가 아니므로
+   * 강아지 종이가 그대로 온다 (CLAUDE.md 규칙 4).
    */
-  it('아직 실루엣이 없는 변주를 고르면 그 카테고리 대표가 온다 (§7.3 자산 게이트)', () => {
+  it('아직 실루엣이 없는 변주를 고르면 그 소재의 plain이 온다 (§7.3 자산 게이트)', () => {
     mountFlow()
-    confirm('dinosaur', 'swim')
+    confirm('dog', 'ball')
 
     tick(ARRIVAL_MS)
 
     expect(records()).toHaveLength(1)
     expect(records()[0]).toMatchObject({
+      theme: 'dog',
+      variationKey: 'plain',
+      motion: 'walk',
+    })
+    /* 거절도, 흔들림도, 빈 화면도 없다 — 종이는 그대로 아이 앞에 있다. */
+    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
+  })
+
+  it('공룡은 plain이 곧 대표라 브라키오사우루스가 온다 (§8.6)', () => {
+    mountFlow()
+    confirm('dinosaur', 'swim')
+
+    tick(ARRIVAL_MS)
+    fillUntilRevealed()
+
+    expect(records()[0]).toMatchObject({
       theme: 'dinosaur',
       variationKey: 'plain',
       motion: 'run',
     })
-    /* 거절도, 흔들림도, 빈 화면도 없다 — 종이는 그대로 아이 앞에 있다. */
-    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent(
+      '브라키오사우루스 · Brachiosaurus',
+    )
   })
 
   it('드러나면 그 시점의 종이가 서랍에 들어간다 (§11.2 갱신 시점)', () => {
