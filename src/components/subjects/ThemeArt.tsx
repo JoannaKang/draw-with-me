@@ -26,16 +26,35 @@ import type { ThemeSlug } from '@/lib/subjects/themes'
  * no bared faces — every face here is smiling or blank.
  */
 
-const FILL_OPACITY = 0.3
+/**
+ * 옅게 한 톤 (theme-variations §2.3 P3) — 칠해 놓은 완성 예시로 읽히지 않을 만큼.
+ * 카드 그림은 어느 레이어의 것이든 이 값을 함께 쓴다.
+ */
+export const FILL_OPACITY = 0.3
 
-function Art({ slug, fill, children }: { slug: ThemeSlug; fill: string; children: ReactNode }) {
+/**
+ * 테마마다 정해진 한 톤. **소재의 색이지 화면의 색이 아니다** — 같은 소재는 어느
+ * 그림(테마 드로잉 · 실루엣)으로 나타나든 같은 톤을 깐다.
+ */
+export const THEME_TINT: Record<ThemeSlug, string> = {
+  dinosaur: 'var(--color-point-olive)',
+  cat: 'var(--color-point-pink)',
+  dog: 'var(--color-mustard)',
+  fish: 'var(--color-point-blue)',
+  car: 'var(--color-point-red)',
+  butterfly: 'var(--color-point-pink)',
+  apple: 'var(--color-point-red)',
+  flower: 'var(--color-mustard)',
+}
+
+function Art({ slug, children }: { slug: ThemeSlug; children: ReactNode }) {
   return (
     <svg
       data-testid={`theme-art-${slug}`}
       aria-hidden="true"
       viewBox="0 0 48 48"
       className="h-full w-full text-ink"
-      fill={fill}
+      fill={THEME_TINT[slug]}
       fillOpacity={FILL_OPACITY}
       stroke="currentColor"
       strokeWidth="2"
@@ -62,7 +81,7 @@ function Dot({ cx, cy, r = 1.3 }: { cx: number; cy: number; r?: number }) {
  */
 function Dinosaur() {
   return (
-    <Art slug="dinosaur" fill="var(--color-point-olive)">
+    <Art slug="dinosaur">
       <path
         d={
           'M 5 32.6 C 9 28.8 11.6 24.8 17.4 22.8 C 22 21.2 25.2 21 27.6 21.4' +
@@ -97,7 +116,7 @@ function Dinosaur() {
  */
 function Cat() {
   return (
-    <Art slug="cat" fill="var(--color-point-pink)">
+    <Art slug="cat">
       <path
         d={
           'M 15.6 12.4 C 14.4 8.6 13.8 5.6 14.6 4.2 C 15.4 3 17.4 4 20.6 6.6' +
@@ -148,7 +167,7 @@ function Cat() {
  */
 function Dog() {
   return (
-    <Art slug="dog" fill="var(--color-mustard)">
+    <Art slug="dog">
       <path
         d={
           'M 19.6 9.8 C 21.8 7.6 26.2 7.6 28.4 9.8 C 31.4 9 33.6 10.4 34 13.4' +
@@ -193,7 +212,7 @@ function Dog() {
  */
 function Fish() {
   return (
-    <Art slug="fish" fill="var(--color-point-blue)">
+    <Art slug="fish">
       <path
         d={
           'M 13.6 24.4 C 15.6 15.4 23.6 10.6 31.8 12 C 39 13.4 43.6 18.6 43.4 24.4' +
@@ -233,7 +252,7 @@ function Fish() {
  */
 function Car() {
   return (
-    <Art slug="car" fill="var(--color-point-red)">
+    <Art slug="car">
       <g transform="translate(0 -2.4)">
         <path
           d={
@@ -275,7 +294,7 @@ function Car() {
  */
 function Butterfly() {
   return (
-    <Art slug="butterfly" fill="var(--color-point-pink)">
+    <Art slug="butterfly">
       <path
         d={
           'M 22.4 19.4 C 19.4 12.4 13.8 8 9.4 8.8 C 5.4 9.6 4.4 14 6.8 18.2' +
@@ -322,7 +341,7 @@ function Butterfly() {
 /** 사과 — a heart-shouldered apple with a dipped top, a stalk and one leaf. */
 function Apple() {
   return (
-    <Art slug="apple" fill="var(--color-point-red)">
+    <Art slug="apple">
       <path
         d={
           'M 24 16.6 C 21.6 12.6 15.2 12.4 11.6 16.8 C 8 21.2 8.6 28.8 11.6 34.6' +
@@ -351,7 +370,7 @@ function Apple() {
  */
 function Flower() {
   return (
-    <Art slug="flower" fill="var(--color-mustard)">
+    <Art slug="flower">
       <path
         d={
           'M 29.5 17 C 39.2 16.2 31 30.6 26.8 21.8 C 32.2 30 15.8 29.4 21.2 21.8' +

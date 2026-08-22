@@ -61,11 +61,12 @@ describe('VARIATIONS — the catalogue', () => {
     }
   })
 
-  it('asks every theme its own question (§9.6)', () => {
-    for (const slug of THEME_SLUGS) {
-      expect(ko[`subject.${slug}.question`]).toBeTruthy()
-    }
-  })
+  /*
+   * 테마마다 하나씩이던 질문(`subject.<theme>.question`)은 여기서 사라졌다 —
+   * 도안 판의 머리는 전 카테고리 공통 한 줄 「뭐 그릴까?」다 (결정 060 ·
+   * scratch-loop §12.6 개정). 그 한 줄이 실제로 걸리는지는 판이 아는 일이라
+   * `SubjectBoards` 쪽에서 본다.
+   */
 })
 
 describe('visibleVariations — the rotation (§6.8)', () => {

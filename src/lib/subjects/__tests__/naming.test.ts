@@ -62,7 +62,7 @@ describe('subjectNameStem (scratch-loop §6.4)', () => {
     expect(ko[`${stem}.nameAlt`]).toBe('Dinosaur playing football')
 
     const species = subjectNameStem('dinosaur', 'stegosaurus')
-    expect(ko[`${species}.name`]).toBe('스테고')
+    expect(ko[`${species}.name`]).toBe('스테고사우루스')
     expect(ko[`${species}.nameAlt`]).toBe('Stegosaurus')
   })
 })

@@ -3,7 +3,6 @@ import type { Messages } from './ko'
 /** British English (PRD 4.6): favour -our / -ise spellings throughout. */
 export const enGB: Messages = {
   'app.title': 'Draw With Me',
-  'app.tagline': 'Drawing time for two-year-olds',
 
   // ── Session setup (S0) — flows §2 · §9.3 ──────────
   'session.setup.heading': 'How long shall we play?',
@@ -41,10 +40,27 @@ export const enGB: Messages = {
   'subject.mode.pick': 'Pick one',
   'subject.mode.say': 'Say it',
 
-  // ── Theme board (S1a) · variations board (S1b) — flows §9.3 ──
+  // ── Category board (S1a) · design board (S1b) — flows §9.3 ──
   'subject.showAll': 'See them all',
 
-  // ── Theme board (S1a) — name pairs, this locale first ──
+  // ── Category board (S1a) — name pairs, this locale first ──
+  'category.dinosaur.name': 'Dinosaurs',
+  'category.dinosaur.nameAlt': '공룡',
+  'category.animal.name': 'Animals',
+  'category.animal.nameAlt': '동물',
+  'category.vehicle.name': 'Vehicles',
+  'category.vehicle.nameAlt': '탈것',
+  'category.nature.name': 'Nature',
+  'category.nature.nameAlt': '자연',
+  'category.sea.name': 'Sea',
+  'category.sea.nameAlt': '바다',
+  'category.space.name': 'Space',
+  'category.space.nameAlt': '우주',
+
+  // ── Design board (S1b) heading — one line for every category ──
+  'category.question': 'What shall we draw?',
+
+  // ── Subject name pairs — design cards and name tags alike ──
   'subject.dinosaur.name': 'Dinosaur',
   'subject.dinosaur.nameAlt': '공룡',
   'subject.cat.name': 'Cat',
@@ -62,27 +78,17 @@ export const enGB: Messages = {
   'subject.flower.name': 'Flower',
   'subject.flower.nameAlt': '꽃',
 
-  // ── Variations board questions (S1b) — one per theme, no interpolation ──
-  'subject.dinosaur.question': 'What kind of dinosaur?',
-  'subject.cat.question': 'What kind of cat?',
-  'subject.dog.question': 'What kind of dog?',
-  'subject.fish.question': 'What kind of fish?',
-  'subject.car.question': 'What kind of car?',
-  'subject.butterfly.question': 'What kind of butterfly?',
-  'subject.apple.question': 'What kind of apple?',
-  'subject.flower.question': 'What kind of flower?',
-
   // ── Dinosaur design names (name tape) — scratch-loop §8.6 · §12.6, decisions 060·061.
   //    The lead is the existing artwork renamed (a long neck is exactly how a
   //    Brachiosaurus is known); the other three are the new species designs.
   'variation.dinosaur.brachiosaurus.name': 'Brachiosaurus',
   'variation.dinosaur.brachiosaurus.nameAlt': '브라키오사우루스',
   'variation.dinosaur.stegosaurus.name': 'Stegosaurus',
-  'variation.dinosaur.stegosaurus.nameAlt': '스테고',
+  'variation.dinosaur.stegosaurus.nameAlt': '스테고사우루스',
   'variation.dinosaur.pteranodon.name': 'Pteranodon',
   'variation.dinosaur.pteranodon.nameAlt': '프테라노돈',
   'variation.dinosaur.triceratops.name': 'Triceratops',
-  'variation.dinosaur.triceratops.nameAlt': '트리케라',
+  'variation.dinosaur.triceratops.nameAlt': '트리케라톱스',
 
   // ── Variation names (S1b cards) — theme-variations §3 · §5.
   //    The pair is flipped here: `name` is always this locale's (decision 015).
