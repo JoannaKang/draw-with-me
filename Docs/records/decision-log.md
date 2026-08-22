@@ -1012,3 +1012,24 @@ CSS 커스텀 프로퍼티로 넘긴다. 팔레트가 8색으로 절제된 상�
   "폭 160 미만은 끝 마감분에 한한다" 이행).
 - 카탈로그 배선 전이라 `DINOSAUR_SPECIES` 별도 export — 놀이 화면에는 아직 안 나온다.
   스크래치 루프 위 실검증은 §19 단계 1·2(모델·화면) 이후.
+
+---
+
+## 062. 카테고리 모델·재생 목록 구현 (카테고리 라운드 단계 1)
+**날짜** 2026-08-22 · **상태** 확정 · 근거: coder 보고 + CTO 리뷰 (§19 단계 1)
+
+- `categories.ts` 신설 — Category {slug, lead, pool} / Design {theme, variationKey, key,
+  motion}. 종 3종은 variationKey에 종 slug로 태워 PaperChoice·레코드·이름표 계약 무변경.
+  lead=null(우주)은 판에도 목록에도 서지 않음. 카탈로그 43 도안, 삭제 0.
+- **Design.motion 신설 승인**(계획 밖) — 종이 VARIATIONS에 없어 §8.6 프리셋(스테고 walk·
+  프테라노돈 fly·트리케라 walk)을 카탈로그가 든다.
+- playlist = Block 이어붙임. first(R4')·nextBlock(R5') 두 함수, 한 몸통(pull) —
+  R4'는 "진행 중 블록 없음"인 R5'. R5'의 미명세(진행 블록의 펼친 장) = "잔여 먼저,
+  펼친 것 나중"으로 뒤에 붙임(무손실·R3' 유지) 승인.
+- **자산 게이트 폴백(CTO 정정 1회)**: 게이트에 걸린 카드 확정 시 ① 같은 테마 plain →
+  ② 카테고리 대표 → ③ 줄 첫 장. 최초 구현(카테고리 대표 직행)은 dog+ball→고양이가
+  되어 기각 — 아이가 가리킨 것은 강아지이지 동물 무리가 아니다.
+- 실루엣 해석 한 곳: silhouetteArtOf(theme, variationKey) + hasOwnSilhouette 게이트.
+  이름표 4쌍 선반영(브라키오사우루스·스테고·프테라노돈·트리케라) — 종 종이가 이 단계
+  부터 실제로 돌므로. 검사 851건 통과. 프로덕션 관통: 둘째 종이가 스테고 실루엣 +
+  「스테고 · Stegosaurus」 확인.
