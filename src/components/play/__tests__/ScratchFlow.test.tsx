@@ -11,8 +11,10 @@ import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
+import { categoryOfTheme } from '@/lib/subjects/categories'
 import { papers, sessionPlaylist } from '@/lib/subjects/playlist'
 import { silhouetteArtFor, silhouetteArtOf } from '@/lib/subjects/silhouette'
+import type { ThemeSlug } from '@/lib/subjects/themes'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
@@ -53,11 +55,15 @@ function tick(ms: number) {
   })
 }
 
-/** S1a → S1b → 확정. 도장 한 박자가 두 번 (session-setup §6.6 · §6.10). */
-function confirm(theme: string, card = 'plain') {
-  fireEvent.click(screen.getByTestId(`theme-card-${theme}`))
+/**
+ * S1a 카테고리 판 → S1b 도안 판 → 확정 (session-setup §6.6 · §6.10 · scratch-loop §8.4).
+ *
+ * 도장 한 박자가 두 번. 첫 탭은 소재가 속한 묶음이고, 두 번째 탭이 도안이다.
+ */
+function confirm(theme: ThemeSlug, card = 'plain') {
+  fireEvent.click(screen.getByTestId(`category-card-${categoryOfTheme(theme)}`))
   tick(POP_MS)
-  fireEvent.click(screen.getByTestId(`variation-card-${card}`))
+  fireEvent.click(screen.getByTestId(`design-card-${theme}-${card}`))
   tick(POP_MS)
 }
 
@@ -105,7 +111,7 @@ function fillUntilRevealed() {
 }
 
 /** 확정 → 종이 도착 → 칠하기 → 드러남 → 모서리 탭. 한 바퀴가 S5에 닿는다. */
-function playOneRound(theme = 'dinosaur', card = 'plain') {
+function playOneRound(theme: ThemeSlug = 'dinosaur', card = 'plain') {
   confirm(theme, card)
   tick(ARRIVAL_MS)
   fillUntilRevealed()
@@ -470,16 +476,19 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
   })
 
   /**
-   * 자산 게이트에 걸린 카드 — **조용히 그 소재 자신으로** (§7.3 · 결정 059).
+   * 판에 선 카드가 그대로 그 종이가 된다 (§7.3 자산 게이트 · §8.4).
    *
-   * 소품 변주는 아직 자기 실루엣이 없어 재생 목록에 없다. 빌려 온 실루엣으로 내보내면
-   * 공이 없는 그림이 "공 물고 오는 강아지"라 불린다 — 그림이 보증하지 못하는 이름이다.
-   * 그렇다고 거절하지도 않는다: 아이가 가리킨 것은 **강아지**이지 동물 무리가 아니므로
-   * 강아지 종이가 그대로 온다 (CLAUDE.md 규칙 4).
+   * 자산 게이트는 이제 **판에서도** 작동한다: 자기 실루엣이 없는 소품 변주는 블록에
+   * 오르지 않으므로 도안 판에 카드로도 서지 않는다. 그래서 아이가 가리킨 것과 오는
+   * 종이가 갈라질 자리가 애초에 없다 — 빌려 온 실루엣이 "공 물고 오는 강아지"라
+   * 불리는 일이 여기서 끝난다.
+   *
+   * (판을 거치지 않고 게이트에 걸린 값이 들어오는 경우 — SX 생성물·보호자 경로 —
+   * 조용히 그 소재의 plain으로 내려앉는 것은 그대로이고, `playlist.test.ts`가 본다.)
    */
-  it('아직 실루엣이 없는 변주를 고르면 그 소재의 plain이 온다 (§7.3 자산 게이트)', () => {
+  it('도안 판이 내놓은 카드는 그대로 그 종이가 된다 (§7.3 자산 게이트)', () => {
     mountFlow()
-    confirm('dog', 'ball')
+    confirm('dog')
 
     tick(ARRIVAL_MS)
 
@@ -495,7 +504,7 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
 
   it('공룡은 plain이 곧 대표라 브라키오사우루스가 온다 (§8.6)', () => {
     mountFlow()
-    confirm('dinosaur', 'swim')
+    confirm('dinosaur')
 
     tick(ARRIVAL_MS)
     fillUntilRevealed()

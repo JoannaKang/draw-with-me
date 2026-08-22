@@ -10,6 +10,8 @@ import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
+import { categoryOfTheme } from '@/lib/subjects/categories'
+import type { ThemeSlug } from '@/lib/subjects/themes'
 
 function renderHome() {
   return render(
@@ -20,12 +22,12 @@ function renderHome() {
 }
 
 /** S1a → S1b → 확정 → 0.8초. 종이가 아이 앞에 놓인다 (scratch-loop §11.2). */
-function layOutPaper(theme = 'dinosaur') {
-  fireEvent.click(screen.getByTestId(`theme-card-${theme}`))
+function layOutPaper(theme: ThemeSlug = 'dinosaur') {
+  fireEvent.click(screen.getByTestId(`category-card-${categoryOfTheme(theme)}`))
   act(() => {
     vi.advanceTimersByTime(POP_MS)
   })
-  fireEvent.click(screen.getByTestId('variation-card-plain'))
+  fireEvent.click(screen.getByTestId(`design-card-${theme}-plain`))
   act(() => {
     vi.advanceTimersByTime(POP_MS)
   })
@@ -77,18 +79,18 @@ describe('Home', () => {
     // S0 asked the grown-up; S1 asks the child (flows §6.1).
     expect(screen.queryByText('얼마나 놀까요?')).toBeNull()
     expect(screen.getByText('뭐 그리고 싶어?')).toBeInTheDocument()
-    expect(screen.getByTestId('theme-card-dinosaur')).toBeInTheDocument()
+    expect(screen.getByTestId('category-card-dinosaur')).toBeInTheDocument()
   })
 
   it('lets a chosen card become paper — the play loop is on the child’s path', () => {
     renderHome()
     holdStart()
 
-    fireEvent.click(screen.getByTestId('theme-card-dinosaur'))
+    fireEvent.click(screen.getByTestId('category-card-dinosaur'))
     act(() => {
       vi.advanceTimersByTime(POP_MS)
     })
-    fireEvent.click(screen.getByTestId('variation-card-plain'))
+    fireEvent.click(screen.getByTestId('design-card-dinosaur-plain'))
     act(() => {
       vi.advanceTimersByTime(POP_MS)
     })

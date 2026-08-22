@@ -5,7 +5,8 @@ import { POP_MS, SubjectBoards } from '../SubjectBoards'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sessionStore } from '@/lib/session/sessionStore'
-import { THEMES } from '@/lib/subjects/themes'
+import { CATEGORIES } from '@/lib/subjects/categories'
+import { categoryBlock } from '@/lib/subjects/playlist'
 
 function renderBoards(onConfirm: () => void = () => undefined) {
   return render(
@@ -16,20 +17,25 @@ function renderBoards(onConfirm: () => void = () => undefined) {
 }
 
 /** The pop is a beat of its own; the board only turns once it is over (§6.6). */
-function tapTheme(slug: string) {
-  fireEvent.click(screen.getByTestId(`theme-card-${slug}`))
+function tapCategory(slug: string) {
+  fireEvent.click(screen.getByTestId(`category-card-${slug}`))
   act(() => {
     vi.advanceTimersByTime(POP_MS)
   })
 }
 
-/** Same beat on the variations board, where the tap is the one decision (§6.10). */
-function tapCard(slug: string) {
-  fireEvent.click(screen.getByTestId(`variation-card-${slug}`))
+/** Same beat on the design board, where the tap is the one decision (§6.10). */
+function tapDesign(id: string) {
+  fireEvent.click(screen.getByTestId(`design-card-${id}`))
   act(() => {
     vi.advanceTimersByTime(POP_MS)
   })
 }
+
+const cardIds = (kind: 'category' | 'design') =>
+  screen
+    .getAllByTestId(new RegExp(`^${kind}-card-`))
+    .map((card) => card.dataset.testid!.replace(`${kind}-card-`, ''))
 
 /** The device has started this many sessions before the board is rendered. */
 function seedSessionCount(count: number) {
@@ -76,21 +82,28 @@ describe('SubjectBoards — the shared question', () => {
   })
 })
 
-describe('SubjectBoards — the theme board', () => {
-  it('lays out all eight themes', () => {
+describe('SubjectBoards — the category board (S1a)', () => {
+  it('lays out the categories that have art, in catalogue order', () => {
     renderBoards()
 
-    for (const theme of THEMES) {
-      expect(screen.getByTestId(`theme-card-${theme.slug}`)).toBeInTheDocument()
-    }
+    // scratch-loop §8.5: 우주 is empty, so there is no 우주 square at all —
+    // no grey tile, no "coming soon", nothing to press that answers nothing.
+    expect(cardIds('category')).toEqual([
+      'dinosaur',
+      'animal',
+      'vehicle',
+      'nature',
+      'sea',
+    ])
   })
 
   it('prints both languages on every card, this locale first', () => {
     renderBoards()
-    const card = screen.getByTestId('theme-card-dinosaur')
+    const card = screen.getByTestId('category-card-dinosaur')
 
     expect(within(card).getByText('공룡')).toBeInTheDocument()
-    expect(within(card).getByText('Dinosaur')).toBeInTheDocument()
+    expect(within(card).getByText('Dinosaurs')).toBeInTheDocument()
+    expect(card).toHaveAccessibleName(/^공룡\s*Dinosaurs$/)
   })
 
   it('flips the pair when the guardian switches language', () => {
@@ -99,29 +112,63 @@ describe('SubjectBoards — the theme board', () => {
     act(() => {
       localeStore.set('en-GB')
     })
-    const card = screen.getByTestId('theme-card-butterfly')
+    const card = screen.getByTestId('category-card-sea')
 
-    expect(within(card).getByText('Butterfly')).toBeInTheDocument()
-    expect(within(card).getByText('나비')).toBeInTheDocument()
+    expect(within(card).getByText('Sea')).toBeInTheDocument()
+    expect(within(card).getByText('바다')).toBeInTheDocument()
   })
 
-  it('gives the picture to the eye and the words to the ear', () => {
+  it('shows the lead design’s own drawing, never a symbol for the group', () => {
     renderBoards()
-    const card = screen.getByTestId('theme-card-cat')
 
-    // The child picks by the drawing; the names are what a grown-up reads out.
-    expect(within(card).getByTestId('theme-art-cat')).toBeInTheDocument()
-    // Both names, this locale's first. The separator is a line break on screen;
-    // jsdom has no stylesheet, so only the order is asserted here.
-    expect(card).toHaveAccessibleName(/^고양이\s*Cat$/)
+    // §8.4: a two-year-old cannot read "dinosaurs" from a footprint. The
+    // picture is the drawing that will arrive first (R8), so the card is a
+    // promise the next sheet of paper keeps.
+    expect(
+      within(screen.getByTestId('category-card-dinosaur')).getByTestId(
+        'design-art-dinosaur-plain',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('category-card-animal')).getByTestId(
+        'design-art-cat-plain',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('stacks blank sheets behind the card, one per paper still to come', () => {
+    renderBoards()
+
+    // §8.4 겹친 장 수 = min(2, 블록의 남은 장 수). A category holding one
+    // design does not pretend to be a bundle.
+    const sheets = (slug: string) =>
+      within(screen.getByTestId(`category-card-${slug}`)).queryAllByTestId(
+        'stacked-sheet',
+      ).length
+
+    expect(sheets('dinosaur')).toBe(2)
+    expect(sheets('nature')).toBe(2)
+    expect(sheets('animal')).toBe(1)
+    expect(sheets('vehicle')).toBe(0)
+    expect(sheets('sea')).toBe(0)
+  })
+
+  it('keeps the stacked sheets blank — no picture is promised twice', () => {
+    renderBoards()
+
+    for (const sheet of within(
+      screen.getByTestId('category-card-dinosaur'),
+    ).getAllByTestId('stacked-sheet')) {
+      expect(sheet).toBeEmptyDOMElement()
+    }
   })
 
   it('tilts the paper but never the tap target (tone & manner §7)', () => {
     renderBoards()
 
-    for (const theme of THEMES) {
-      const card = screen.getByTestId(`theme-card-${theme.slug}`)
-      const tilt = within(card).getByTestId('theme-card-tilt')
+    for (const slug of cardIds('category')) {
+      const card = screen.getByTestId(`category-card-${slug}`)
+      const tilt = within(card).getByTestId('card-tilt')
 
       expect(card.className).not.toMatch(/rotate-/)
       expect(tilt.className).toMatch(/rotate-/)
@@ -129,29 +176,29 @@ describe('SubjectBoards — the theme board', () => {
   })
 })
 
-describe('SubjectBoards — tapping a theme', () => {
+describe('SubjectBoards — tapping a category', () => {
   it('stamps the card first, and turns the paper after', () => {
     renderBoards()
 
-    fireEvent.click(screen.getByTestId('theme-card-dinosaur'))
+    fireEvent.click(screen.getByTestId('category-card-dinosaur'))
 
     // Mid-pop the board is still the board — nothing has been decided yet.
-    expect(screen.getByTestId('theme-card-dinosaur')).toBeInTheDocument()
-    expect(screen.queryByTestId('variation-card-plain')).toBeNull()
+    expect(screen.getByTestId('category-card-dinosaur')).toBeInTheDocument()
+    expect(screen.queryByTestId('design-card-dinosaur-plain')).toBeNull()
 
     act(() => {
       vi.advanceTimersByTime(POP_MS)
     })
 
-    expect(screen.getByTestId('variation-card-plain')).toBeInTheDocument()
-    expect(screen.queryByTestId('theme-card-cat')).toBeNull()
+    expect(screen.getByTestId('design-card-dinosaur-plain')).toBeInTheDocument()
+    expect(screen.queryByTestId('category-card-animal')).toBeNull()
   })
 
-  it('writes nothing to the session — a theme is not a decision yet (§6.6)', () => {
+  it('writes nothing to the session — a category is not a decision yet (§6.6)', () => {
     renderBoards()
     const before = sessionStore.getSnapshot()
 
-    tapTheme('fish')
+    tapCategory('sea')
 
     expect(sessionStore.getSnapshot()).toBe(before)
   })
@@ -177,11 +224,11 @@ describe('SubjectBoards — the mode toggle', () => {
     fireEvent.click(screen.getByRole('button', { name: '말하기' }))
 
     expect(screen.getByTestId('listening-pencil')).toBeInTheDocument()
-    expect(screen.queryByTestId('theme-card-dog')).toBeNull()
+    expect(screen.queryByTestId('category-card-animal')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '고르기' }))
 
-    expect(screen.getByTestId('theme-card-dog')).toBeInTheDocument()
+    expect(screen.getByTestId('category-card-animal')).toBeInTheDocument()
     expect(screen.queryByTestId('listening-pencil')).toBeNull()
   })
 
@@ -235,73 +282,73 @@ describe('SubjectBoards — the waiting scene', () => {
   })
 })
 
-describe('SubjectBoards — the variations board (S1b)', () => {
-  it('narrows the question in the same slot, never adding a second one', () => {
+describe('SubjectBoards — the design board (S1b)', () => {
+  it('asks the one short question, in the same slot (§12.6 개정)', () => {
     renderBoards()
     const question = screen.getByRole('heading', { name: '뭐 그리고 싶어?' })
 
-    tapTheme('dinosaur')
+    tapCategory('dinosaur')
 
-    // flows §6.7: the board turns underneath one question (§6.15.1).
+    // 카테고리 이름은 방금 고른 카드가 이미 말했다 — 되풀이하지 않는다.
     expect(screen.getByRole('heading')).toBe(question)
-    expect(question).toHaveTextContent('어떤 공룡을 그리고 싶어?')
+    expect(question).toHaveTextContent('뭐 그릴까?')
     expect(screen.queryByText('뭐 그리고 싶어?')).toBeNull()
   })
 
-  it('lays out four cards with plain first, and no others', () => {
+  it('lays out this session’s block, lead first, in the order it will arrive', () => {
     renderBoards()
 
-    tapTheme('dinosaur')
+    tapCategory('dinosaur')
 
-    // Rotation 0: the top three of the pool, behind the plain card (§6.8).
-    expect(
-      screen.getAllByTestId(/^variation-card-/).map((card) => card.dataset.testid),
-    ).toEqual([
-      'variation-card-plain',
-      'variation-card-football',
-      'variation-card-swim',
-      'variation-card-fire',
+    // §8.4: 이 판이 보여주는 것은 그 세션의 블록 그대로다 — 카드 넉 장이 곧
+    // 이어서 올 넉 장이다.
+    const block = categoryBlock(CATEGORIES[0]!, 0)
+    expect(cardIds('design')).toEqual(
+      block.papers.map((paper) => `${paper.theme}-${paper.variationKey}`),
+    )
+    expect(cardIds('design')).toEqual([
+      'dinosaur-plain',
+      'dinosaur-stegosaurus',
+      'dinosaur-pteranodon',
+      'dinosaur-triceratops',
     ])
   })
 
-  it('gives the plain card the theme’s own name and picture (§6.7 P4)', () => {
+  it('shows as many cards as the block holds, and no empty seats', () => {
     renderBoards()
 
-    tapTheme('dinosaur')
-    const plain = screen.getByTestId('variation-card-plain')
+    // 자산 게이트로 얇아진 블록은 얇은 채로 선다 — 회색 칸을 채워 넣지 않는다.
+    tapCategory('animal')
+    expect(cardIds('design')).toEqual(['cat-plain', 'dog-plain'])
 
-    expect(within(plain).getByTestId('theme-art-dinosaur')).toBeInTheDocument()
-    expect(plain).toHaveAccessibleName(/^공룡\s*Dinosaur$/)
-    // No "(그냥)" badge, no smaller card: plain is one of four equals (§6.7).
-    expect(within(plain).queryByTestId(/^prop-art-/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '모두 보기' }))
+    tapCategory('sea')
+    expect(cardIds('design')).toEqual(['fish-plain'])
   })
 
-  it('prints both names on a variation card, this locale first', () => {
+  it('gives every card the design’s own drawing and its own name pair', () => {
     renderBoards()
 
-    tapTheme('dinosaur')
-    const card = screen.getByTestId('variation-card-football')
+    tapCategory('dinosaur')
+    const lead = screen.getByTestId('design-card-dinosaur-plain')
+    const stego = screen.getByTestId('design-card-dinosaur-stegosaurus')
 
-    expect(within(card).getByText('축구하는 공룡')).toBeInTheDocument()
-    expect(within(card).getByText('Dinosaur playing football')).toBeInTheDocument()
-  })
+    // 대표 공룡의 이름표는 「브라키오사우루스」다 (결정 060) — 무리 이름 "공룡"은
+    // S1a 카드가 부른다.
+    expect(lead).toHaveAccessibleName(/^브라키오사우루스\s*Brachiosaurus$/)
+    expect(within(lead).getByTestId('design-art-dinosaur-plain')).toBeInTheDocument()
 
-  it('draws the theme plus one prop, because the tracing layer is shared', () => {
-    renderBoards()
-
-    tapTheme('dinosaur')
-    const card = screen.getByTestId('variation-card-swim')
-
-    // Drawing contract 7: the four cards differ in the colouring layer only,
-    // so the prop is what the child tells them apart by (§6.7).
-    expect(within(card).getByTestId('theme-art-dinosaur')).toBeInTheDocument()
-    expect(within(card).getByTestId('prop-art-wave')).toBeInTheDocument()
+    // 종은 자기 이름을 가진 자기 그림이다 (결정 061).
+    expect(stego).toHaveAccessibleName(/^스테고\s*Stegosaurus$/)
+    expect(
+      within(stego).getByTestId('design-art-dinosaur-stegosaurus'),
+    ).toBeInTheDocument()
   })
 
   it('leaves the mode toggle where it was, on the same paper (§6.12)', () => {
     renderBoards()
 
-    tapTheme('dinosaur')
+    tapCategory('dinosaur')
 
     expect(screen.getByRole('button', { name: '고르기' })).toHaveAttribute(
       'aria-pressed',
@@ -312,50 +359,50 @@ describe('SubjectBoards — the variations board (S1b)', () => {
 })
 
 describe('SubjectBoards — choosing a card (§6.10)', () => {
-  it('takes the plain card as the theme itself', () => {
+  it('hands on the design the child pointed at', () => {
     const onConfirm = vi.fn()
     renderBoards(onConfirm)
 
-    tapTheme('cat')
-    tapCard('plain')
+    tapCategory('animal')
+    tapDesign('dog-plain')
 
-    // 그냥 카드는 테마 자신이다 (§6.7 P4) — 변주가 아니라 `plain`으로 건너간다.
-    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('cat', 'plain')
+    // 대표 도안은 테마 자신이라 `plain`으로 건너간다 (§6.7 P4 그대로).
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('dog', 'plain')
   })
 
-  it('takes a variation as that variation', () => {
+  it('hands on a species as that species', () => {
     const onConfirm = vi.fn()
     renderBoards(onConfirm)
 
-    tapTheme('cat')
-    tapCard('spaceSuit')
+    tapCategory('dinosaur')
+    tapDesign('dinosaur-pteranodon')
 
-    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('cat', 'spaceSuit')
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('dinosaur', 'pteranodon')
   })
 
   it('stamps the chosen card first, and only then hands the choice on (§6.6)', () => {
     const onConfirm = vi.fn()
     renderBoards(onConfirm)
-    tapTheme('cat')
+    tapCategory('dinosaur')
 
-    fireEvent.click(screen.getByTestId('variation-card-hat'))
+    fireEvent.click(screen.getByTestId('design-card-dinosaur-triceratops'))
 
     // The cards that were not chosen stay put — nothing flies away (§6.10).
-    expect(screen.getByTestId('variation-card-plain')).toBeInTheDocument()
+    expect(screen.getByTestId('design-card-dinosaur-plain')).toBeInTheDocument()
     expect(onConfirm).not.toHaveBeenCalled()
 
     act(() => {
       vi.advanceTimersByTime(POP_MS)
     })
 
-    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('cat', 'hat')
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('dinosaur', 'triceratops')
   })
 
   it('keeps no stand-in of its own — S2 is the screen after this one', () => {
     renderBoards()
 
-    tapTheme('cat')
-    tapCard('plain')
+    tapCategory('nature')
+    tapDesign('flower-plain')
 
     // 확정 뒤에 무엇이 오는지는 놀이 루프가 정한다. 이 화면에는 대기 판이 없다.
     expect(screen.queryByTestId('picked')).toBeNull()
@@ -363,12 +410,12 @@ describe('SubjectBoards — choosing a card (§6.10)', () => {
 })
 
 describe('SubjectBoards — "모두 보기" (§6.9)', () => {
-  it('is offered on the variations board only', () => {
+  it('is offered on the design board only', () => {
     renderBoards()
 
     expect(screen.queryByRole('button', { name: '모두 보기' })).toBeNull()
 
-    tapTheme('dog')
+    tapCategory('nature')
     expect(screen.getByRole('button', { name: '모두 보기' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '말하기' }))
@@ -378,54 +425,52 @@ describe('SubjectBoards — "모두 보기" (§6.9)', () => {
   it('widens the question back out, with nothing undone', () => {
     const onConfirm = vi.fn()
     renderBoards(onConfirm)
-    tapTheme('dog')
+    tapCategory('nature')
 
     fireEvent.click(screen.getByRole('button', { name: '모두 보기' }))
 
     expect(screen.getByRole('heading')).toHaveTextContent('뭐 그리고 싶어?')
-    expect(screen.getByTestId('theme-card-dog')).toBeInTheDocument()
-    expect(screen.queryByTestId('variation-card-plain')).toBeNull()
+    expect(screen.getByTestId('category-card-nature')).toBeInTheDocument()
+    expect(screen.queryByTestId('design-card-flower-plain')).toBeNull()
     // Nothing was decided, so nothing is being reset (§6.6).
     expect(onConfirm).not.toHaveBeenCalled()
   })
 })
 
 describe('SubjectBoards — leaving and coming back (§6.14.4)', () => {
-  it('comes back to the board it left, keeping the variation context', () => {
+  it('comes back to the board it left, keeping the category context', () => {
     renderBoards()
-    tapTheme('fish')
+    tapCategory('sea')
 
     fireEvent.click(screen.getByRole('button', { name: '말하기' }))
     fireEvent.click(screen.getByRole('button', { name: '고르기' }))
 
-    expect(screen.getByTestId('variation-card-plain')).toBeInTheDocument()
-    expect(screen.getByRole('heading')).toHaveTextContent('어떤 물고기를 그리고 싶어?')
+    expect(screen.getByTestId('design-card-fish-plain')).toBeInTheDocument()
+    expect(screen.getByRole('heading')).toHaveTextContent('뭐 그릴까?')
   })
 
-  it('comes back to the theme board when that is where it left from', () => {
+  it('comes back to the category board when that is where it left from', () => {
     renderBoards()
 
     fireEvent.click(screen.getByRole('button', { name: '말하기' }))
     fireEvent.click(screen.getByRole('button', { name: '고르기' }))
 
-    expect(screen.getByTestId('theme-card-fish')).toBeInTheDocument()
+    expect(screen.getByTestId('category-card-sea')).toBeInTheDocument()
   })
 })
 
-describe('SubjectBoards — the pool turns between sessions (§6.8)', () => {
+describe('SubjectBoards — the block turns between sessions (§8.4 회전 표)', () => {
   it('opens on the top of the pool for a device’s first session', () => {
     seedSessionCount(1)
     renderBoards()
 
-    tapTheme('dinosaur')
+    tapCategory('nature')
 
-    expect(
-      screen.getAllByTestId(/^variation-card-/).map((card) => card.dataset.testid),
-    ).toEqual([
-      'variation-card-plain',
-      'variation-card-football',
-      'variation-card-swim',
-      'variation-card-fire',
+    // 대표(꽃)는 고정, 나머지는 풀에서 연속으로 밀어 고른다.
+    expect(cardIds('design')).toEqual([
+      'flower-plain',
+      'butterfly-plain',
+      'apple-plain',
     ])
   })
 
@@ -433,35 +478,29 @@ describe('SubjectBoards — the pool turns between sessions (§6.8)', () => {
     seedSessionCount(2)
     renderBoards()
 
-    tapTheme('dinosaur')
+    tapCategory('nature')
 
-    expect(
-      screen.getAllByTestId(/^variation-card-/).map((card) => card.dataset.testid),
-    ).toEqual([
-      'variation-card-plain',
-      'variation-card-swim',
-      'variation-card-fire',
-      'variation-card-cake',
+    expect(cardIds('design')).toEqual([
+      'flower-plain',
+      'apple-plain',
+      'butterfly-plain',
     ])
   })
 
-  it('shows the same three all session long, however often the theme is opened', () => {
+  it('shows the same cards all session long, however often it is opened', () => {
     seedSessionCount(2)
     renderBoards()
 
-    tapTheme('dinosaur')
+    tapCategory('nature')
     fireEvent.click(screen.getByRole('button', { name: '모두 보기' }))
     // Even if the device count moves on underneath, this session is fixed.
     seedSessionCount(9)
-    tapTheme('dinosaur')
+    tapCategory('nature')
 
-    expect(
-      screen.getAllByTestId(/^variation-card-/).map((card) => card.dataset.testid),
-    ).toEqual([
-      'variation-card-plain',
-      'variation-card-swim',
-      'variation-card-fire',
-      'variation-card-cake',
+    expect(cardIds('design')).toEqual([
+      'flower-plain',
+      'apple-plain',
+      'butterfly-plain',
     ])
   })
 })

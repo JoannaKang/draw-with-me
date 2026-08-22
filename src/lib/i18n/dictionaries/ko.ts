@@ -4,7 +4,6 @@
  */
 export const ko = {
   'app.title': '그려봐',
-  'app.tagline': '두 살 아이와 함께 그리는 시간',
 
   // ── 세션 설정 (S0) — flows §2 · §9.2 ──────────────
   'session.setup.heading': '얼마나 놀까요?',
@@ -42,10 +41,31 @@ export const ko = {
   'subject.mode.pick': '고르기',
   'subject.mode.say': '말하기',
 
-  // ── 테마판 (S1a) · 변주판 (S1b) — flows §9.2 ────────
+  // ── 카테고리판 (S1a) · 도안판 (S1b) — flows §9.2 ────
   'subject.showAll': '모두 보기',
 
-  // ── 테마판 (S1a) — 이름 쌍 (flows §9.1 · 결정 015) ──
+  // ── 카테고리판 (S1a) — 이름 쌍 (scratch-loop §12.6 · 결정 015) ──
+  // 무리 이름은 카드가 부르고 개체 이름은 이름표가 부른다 (§8.6). 우주는 아트가
+  // 오는 날 여섯 번째 칸으로 서고(§8.5), 이름은 같은 한 줄이 그때 그대로 읽는다.
+  'category.dinosaur.name': '공룡',
+  'category.dinosaur.nameAlt': 'Dinosaurs',
+  'category.animal.name': '동물',
+  'category.animal.nameAlt': 'Animals',
+  'category.vehicle.name': '탈것',
+  'category.vehicle.nameAlt': 'Vehicles',
+  'category.nature.name': '자연',
+  'category.nature.nameAlt': 'Nature',
+  'category.sea.name': '바다',
+  'category.sea.nameAlt': 'Sea',
+  'category.space.name': '우주',
+  'category.space.nameAlt': 'Space',
+
+  // ── 도안판 (S1b) 머리 — 전 카테고리 공통 한 줄 (§12.6 개정 · 결정 060) ──
+  // 카테고리 이름은 방금 고른 카드가 이미 말했다. 되풀이하지 않고, 이름이 아니라
+  // 질문이므로 병기하지 않는다.
+  'category.question': '뭐 그릴까?',
+
+  // ── 소재 이름 쌍 — 도안 카드와 이름표가 함께 읽는다 (flows §9.1 · 결정 015) ──
   'subject.dinosaur.name': '공룡',
   'subject.dinosaur.nameAlt': 'Dinosaur',
   'subject.cat.name': '고양이',
@@ -62,16 +82,6 @@ export const ko = {
   'subject.apple.nameAlt': 'Apple',
   'subject.flower.name': '꽃',
   'subject.flower.nameAlt': 'Flower',
-
-  // ── 변주판 질문 (S1b) — 테마마다 한 개, 보간 없음 (flows §9.6) ──
-  'subject.dinosaur.question': '어떤 공룡을 그리고 싶어?',
-  'subject.cat.question': '어떤 고양이를 그리고 싶어?',
-  'subject.dog.question': '어떤 강아지를 그리고 싶어?',
-  'subject.fish.question': '어떤 물고기를 그리고 싶어?',
-  'subject.car.question': '어떤 자동차를 그리고 싶어?',
-  'subject.butterfly.question': '어떤 나비를 그리고 싶어?',
-  'subject.apple.question': '어떤 사과를 그리고 싶어?',
-  'subject.flower.question': '어떤 꽃을 그리고 싶어?',
 
   // ── 공룡 도안 이름 (이름표) — scratch-loop §8.6 · §12.6 · 결정 060·061 ──
   // 대표는 개칭된 기존 실작(긴 목 = 브라키오의 R1 근거), 셋은 새 종 도안이다.

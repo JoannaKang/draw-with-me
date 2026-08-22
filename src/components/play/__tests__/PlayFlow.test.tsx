@@ -11,6 +11,7 @@ import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { regionShapes } from '@/lib/paint/regions'
 import { colouringArtFor, tracingArtFor } from '@/lib/subjects/artRegistry'
+import { categoryOfTheme } from '@/lib/subjects/categories'
 import type { ThemeSlug } from '@/lib/subjects/themes'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import { samplePath, type StagePoint } from '@/lib/tracing/centreline'
@@ -29,11 +30,16 @@ function tick(ms: number) {
   })
 }
 
-/** S1a → S1b → 확정. 도장 한 박자가 두 번 (§6.6 · §6.10). */
-function confirm(theme: string, card = 'plain') {
-  fireEvent.click(screen.getByTestId(`theme-card-${theme}`))
+/**
+ * S1a 카테고리 판 → S1b 도안 판 → 확정. 도장 한 박자가 두 번 (§6.6 · §6.10).
+ *
+ * 소재는 이제 카테고리 아래에 있으므로(scratch-loop §8.4) 첫 탭은 그 소재가 속한
+ * 묶음이고, 두 번째 탭이 도안이다 — 아이가 밟는 길은 그대로 둘이다.
+ */
+function confirm(theme: ThemeSlug, card = 'plain') {
+  fireEvent.click(screen.getByTestId(`category-card-${categoryOfTheme(theme)}`))
   tick(POP_MS)
-  fireEvent.click(screen.getByTestId(`variation-card-${card}`))
+  fireEvent.click(screen.getByTestId(`design-card-${theme}-${card}`))
   tick(POP_MS)
 }
 
@@ -207,9 +213,9 @@ describe('PlayFlow — 한 바퀴 (play-loop §2.2 · 결정 038)', () => {
     expect(screen.getByTestId('traced-layer')).toBeInTheDocument()
   })
 
-  it('「또 그리기」는 고르기 테마판으로 돌아간다 (D-39 · §7.5)', () => {
+  it('「또 그리기」는 고르기 카테고리 판으로 돌아간다 (D-39 · §7.5)', () => {
     mountFlow()
-    confirm('dinosaur', 'football')
+    confirm('dinosaur', 'stegosaurus')
     tick(MAKING_MS)
     fireEvent.click(screen.getByTestId('crayon-tin'))
     paintOne('dinosaur')
@@ -218,9 +224,9 @@ describe('PlayFlow — 한 바퀴 (play-loop §2.2 · 결정 038)', () => {
 
     fireEvent.click(screen.getByTestId('draw-again'))
 
-    // 되돌아오는 기본 판은 언제나 S1a 테마판이고, 모드는 「고르기」다.
-    expect(screen.getByTestId('theme-card-dinosaur')).toBeInTheDocument()
-    expect(screen.queryByTestId('variation-card-plain')).toBeNull()
+    // 되돌아오는 기본 판은 언제나 S1a 카테고리 판이고, 모드는 「고르기」다.
+    expect(screen.getByTestId('category-card-dinosaur')).toBeInTheDocument()
+    expect(screen.queryByTestId('design-card-dinosaur-plain')).toBeNull()
     expect(screen.getByRole('button', { name: '고르기' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -382,7 +388,7 @@ describe('PlayFlow — 작품 레코드 (play-loop §8.3 · §8.4)', () => {
 
   it('종이가 아이 앞에 놓이면 레코드 하나가 생긴다 (D-58)', () => {
     mountFlow()
-    confirm('dinosaur', 'swim')
+    confirm('dinosaur', 'stegosaurus')
 
     tick(MAKING_MS)
 
@@ -390,9 +396,11 @@ describe('PlayFlow — 작품 레코드 (play-loop §8.3 · §8.4)', () => {
     expect(records).toHaveLength(1)
     expect(records[0]).toMatchObject({
       theme: 'dinosaur',
-      variationKey: 'swim',
-      /* 변주가 프리셋을 자체 지정한다 — 테마 기본(run)이 아니다 (결정 025). */
-      motion: 'swim',
+      /* 아이가 가리킨 도안이 그대로 레코드의 한 쌍이 된다. */
+      variationKey: 'stegosaurus',
+      /* 단계 2의 `motionOf`는 아직 소품 변주 풀만 읽으므로 종은 테마 기본(run)으로
+         떨어진다 — 단계 2가 깨어날 때 카탈로그로 합치는 이월 항목이다(handover §6). */
+      motion: 'run',
       stage: 'tracing',
       traced: null,
       painted: null,
@@ -520,17 +528,24 @@ describe('PlayFlow — 자산은 언제나 registry를 거친다', () => {
     expect(screen.getByTestId('alive-backdrop')).toHaveAttribute('data-backdrop', 'water')
   })
 
-  it('변주는 동작을 자체 지정한다 — 수영하는 공룡은 헤엄친다 (결정 025 / D-30)', () => {
+  /*
+   * 도안 판이 카테고리 체계로 바뀌면서 소품 변주 카드(수영하는 공룡 등)는 S1에서
+   * 사라졌다 — 자기 실루엣이 없어 이 세션의 블록에 오르지 못한다(scratch-loop §7.3
+   * 자산 게이트). "변주가 프리셋을 자체 지정한다"(결정 025 / D-30)는 그래서 이 판에서
+   * 밟을 수 없는 길이 되었고, 카탈로그 쪽 단언(`variations.test.ts`)이 그 약속을
+   * 계속 지킨다. 여기서 볼 수 있는 것은 **종 카드가 같은 테마 자산으로 무대에 선다**는
+   * 계약 7항이다 — 단계 2가 깨어날 때 종의 프리셋을 카탈로그에서 읽는 일이 남는다.
+   */
+  it('종 카드도 테마의 자산 한 벌로 무대에 선다 (계약 7항)', () => {
     mountFlow()
-    confirm('dinosaur', 'swim')
+    confirm('dinosaur', 'stegosaurus')
     tick(MAKING_MS)
 
     fireEvent.click(screen.getByTestId('crayon-tin'))
     paintOne('dinosaur')
     fireEvent.click(screen.getByTestId('paper-corner'))
 
-    // 테마 기본(run)이 아니라 변주의 swim이 무대를 정한다.
-    expect(screen.getByTestId('alive-backdrop')).toHaveAttribute('data-backdrop', 'water')
+    expect(screen.getByTestId('alive-backdrop')).toHaveAttribute('data-backdrop', 'grass')
   })
 })
 

@@ -1,28 +1,31 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-import { PropArt } from './PropArt'
-import { ThemeArt } from './ThemeArt'
+import { DesignArt } from './DesignArt'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
+import { CATEGORIES, type Category, type CategorySlug } from '@/lib/subjects/categories'
+import { subjectNameStem } from '@/lib/subjects/naming'
+import { categoryBlock, type Block, type PaperChoice } from '@/lib/subjects/playlist'
 import { currentRotation } from '@/lib/subjects/rotation'
-import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
-import {
-  visibleVariations,
-  type PropKind,
-  type Variation,
-} from '@/lib/subjects/variations'
+import type { ThemeSlug } from '@/lib/subjects/themes'
 
 /**
- * S1 — "뭐 그리고 싶어?" (flows §6).
+ * S1 — 두 판과 한 질문 (scratch-loop §8.4 · session-setup §6).
  *
- * One question with boards turning underneath it. The question is the screen's
- * message; the boards are where an answer can be pointed at (§6.1), and the two
- * paper tabs are the two ways of answering — pointing or speaking (§6.14).
+ * 판 위에 서는 것은 **카테고리**이고(자산이 있는 것만), 그 아래 판은 그 카테고리의
+ * **도안 판**이다. 아이가 밟는 길은 그대로 둘이다 — 가리키면 판이 넘어가고, 한 번 더
+ * 가리키면 그것이 확정이다. 6 → 4 → 끝은 8 → 4보다 오히려 가볍다 (§8.4).
  *
- * Nothing here can go wrong: no confirmation step, no board that rejects a tap,
- * no timer nudging a choice along (§6.11 · PRD 4.2). Tapping the tab that is
- * already at the front does nothing at all, which is a feature, not an omission.
+ * **여기서 고르는 것은 첫 종이 한 장이 아니라 블록 하나다** (§8.1 · R4'). 도안 판에 선
+ * 카드가 곧 이어서 올 종이들이고, 고르지 않은 카드는 사라지는 것이 아니라 차례를
+ * 기다린다. 그래서 이 판이 보여주는 것은 제 나름의 목록이 아니라 **재생 목록이 이 세션에
+ * 이미 정해 둔 블록 그대로**여야 하고, 같은 순수 함수(`categoryBlock`)를 같은 회전으로
+ * 부르는 것이 그 방법이다 — 판과 줄이 갈라지면 카드가 지키지 못할 약속을 한 것이 된다.
+ *
+ * 실패할 수 있는 자리는 여전히 없다: 확인 단계도, 탭을 거절하는 판도, 고르라고 재촉하는
+ * 시계도 없다 (§6.11 · PRD 4.2). 앞에 나와 있는 탭을 다시 눌러도 아무 일도 일어나지
+ * 않는 것이 그 원칙의 가장 작은 판이다.
  */
 
 /**
@@ -33,31 +36,52 @@ export const POP_MS = 220
 
 type Mode = 'pick' | 'say'
 
-/** What the child pointed at, once — the plain card is the theme itself (§6.7). */
-type Choice = { theme: ThemeSlug; variation: Variation | null }
-
-/** One face of the variations board: a picture, a prop and a pair of names. */
-type Card = {
-  id: string
-  /** i18n stem; the pair is `${key}.name` / `${key}.nameAlt` (§9.6). */
-  key: Variation['key'] | `subject.${ThemeSlug}`
-  prop: PropKind | null
-}
-
 /** The stamp in progress, and what it turns into when the beat is over. */
 type Pop = { card: string; commit: () => void }
 
-function cardOf({ theme, variation }: Choice): Card {
-  // Plain borrows the theme's own name and picture so it reads as "the one I
-  // just pointed at" rather than as a fifth option (§6.7 P4 · §9.6).
-  return variation === null
-    ? { id: 'plain', key: `subject.${theme}`, prop: null }
-    : { id: variation.slug, key: variation.key, prop: variation.prop }
-}
+/** 이 세션에 판 위에 설 카테고리 한 칸 — 카드의 그림도 겹친 장 수도 블록이 정한다. */
+type Board = { category: Category; block: Block }
+
+/** 한 도안 카드의 id — 같은 `plain`이 두 테마에서 오므로 테마까지 함께 부른다. */
+const idOf = (paper: PaperChoice) => `${paper.theme}-${paper.variationKey}`
+
+/**
+ * 카드 뒤에 겹치는 빈 종이 — **min(2, 블록의 남은 장 수)** (§8.4).
+ *
+ * "이 안에 여러 장이 들어 있다"를 글자 없이 말하는 유일한 방법이고, 동시에 정직해야 하는
+ * 자리다: 도안이 하나뿐인 카테고리의 카드는 겹치지 않는다. 자산이 얇은 묶음이 두꺼운
+ * 척하면 카드가 지키지 못할 약속을 한 것이 된다.
+ */
+const stackedSheets = (block: Block) => Math.min(2, block.papers.length - 1)
 
 /** Hand-pinned, not machine-set (tone & manner §7): the paper leans, the tap
  *  target stays square. Literal classes so Tailwind can see them. */
 const TILT = ['rotate-1', '-rotate-2', 'rotate-2', '-rotate-1'] as const
+
+/** 겹친 장의 어긋남 — 각각 1~2도, 앞장 밖으로 가장자리만 (§8.4 · §16 질문 16). */
+const SHEET_TILT = [
+  'rotate-2 translate-x-1 -translate-y-1',
+  '-rotate-1 -translate-x-1 translate-y-1',
+] as const
+
+/** 한 줄에 세 칸 (§8.4 그리드 규격 — 2 × 3 고정, 스크롤 없음). */
+const PER_ROW = 3
+
+/**
+ * 마지막 줄이 짧으면 가운데로 (§8.4 "5칸일 때 윗줄 3 · 아랫줄 2").
+ *
+ * 열을 여섯으로 잡고 카드가 두 열씩 차지한다 — 그래야 남은 한두 칸을 반 칸씩 밀어
+ * 가운데에 세울 수 있다. 칸 수가 바뀌어도 배치가 저절로 따라오므로, 우주가 서는
+ * 날(§8.5) 이 함수는 손대지 않은 채로 꽉 찬 2 × 3을 만든다.
+ */
+function offsetOf(index: number, total: number): string {
+  const lastRow = total - (total % PER_ROW || PER_ROW)
+  if (index !== lastRow) return ''
+
+  const left = total - lastRow
+  if (left === 2) return 'col-start-2'
+  return left === 1 ? 'col-start-3' : ''
+}
 
 export function SubjectBoards({
   onConfirm,
@@ -65,24 +89,42 @@ export function SubjectBoards({
   /**
    * 카드가 확정됐다 — 도장이 찍히고 난 뒤에 (§6.6 · §6.10).
    *
-   * 이 화면이 아는 것은 여기까지다. 확정 뒤에 무엇이 오는지(S2 연출 · 도안)는 놀이 루프가
-   * 알고 있고, 여기서 넘기는 것은 아이가 가리킨 것 그대로 두 값뿐이다 — 테마와, 그 테마의
-   * 어느 카드였는지. 그냥 카드는 테마 자신이라 `'plain'`으로 간다 (§6.7 P4).
+   * 이 화면이 아는 것은 여기까지다. 확정 뒤에 무엇이 오는지(S2 연출 · 재생 목록)는 놀이
+   * 루프가 알고 있고, 여기서 넘기는 것은 아이가 가리킨 도안 그대로 두 값뿐이다 — 어느
+   * 테마의, 어느 카드였는지. 대표 도안은 테마 자신이라 `'plain'`으로 간다 (§6.7 P4).
    */
   onConfirm: (theme: ThemeSlug, variationKey: string) => void
 }) {
   const { t } = useLocale()
   const [mode, setMode] = useState<Mode>('pick')
-  /* The card being stamped and the theme whose board is showing. Local state on
-     purpose: the mode is not remembered across sessions (decision 030) and a
-     theme is not a decision yet (§6.6). The one decision of this turn does not
-     live here at all — it leaves through `onConfirm`. */
+  /* The card being stamped and the category whose board is showing. Local state
+     on purpose: the mode is not remembered across sessions (decision 030) and a
+     category is not a decision yet (§6.6). The one decision of this turn does
+     not live here at all — it leaves through `onConfirm`. */
   const [pop, setPop] = useState<Pop | null>(null)
-  const [theme, setTheme] = useState<ThemeSlug | null>(null)
+  const [category, setCategory] = useState<CategorySlug | null>(null)
   /* Read once, when the board comes up with the session, and held for the
-     whole of it: the three cards a theme shows may not change underfoot
-     (§6.8). The count itself moves at the S0 start hold. */
+     whole of it: the cards a category shows may not change underfoot (§6.8 ·
+     §8.4 회전 표). The count itself moves at the S0 start hold. */
   const [rotation] = useState(currentRotation)
+
+  /*
+   * 이 세션의 판 — 자산이 있는 카테고리만, 카탈로그 순서 그대로 (§8.4 · §8.5).
+   *
+   * **빈 블록은 칸을 갖지 않는다.** 회색 칸도 "준비 중"도 잠금 표시도 두지 않으므로,
+   * 아트가 없다는 사실이 판에서 조용히 사라지는 것으로만 나타난다 (screen-map §4).
+   *
+   * 판의 순서는 회전하지 않는다 — 도는 것은 재생 목록의 블록 순서와 블록 안 도안 창이고
+   * (§8.4 회전 표), 카드 자리는 아이가 세션을 거듭하며 외우는 자리다.
+   */
+  const boards: readonly Board[] = useMemo(
+    () =>
+      CATEGORIES.map((one) => ({
+        category: one,
+        block: categoryBlock(one, rotation),
+      })).filter((board) => board.block.papers.length > 0),
+    [rotation],
+  )
 
   useEffect(() => {
     if (pop === null) return
@@ -109,12 +151,13 @@ export function SubjectBoards({
   }
 
   const writing = mode === 'say'
-  const onVariations = !writing && theme !== null
+  const open = boards.find((board) => board.category.slug === category) ?? null
+  const onDesigns = !writing && open !== null
 
   return (
     /* 판의 폭은 판이 정한다 (`--container-board`). 놀이 루프의 무대는 남은 자리를 전부
-       쓰는 것이 규칙이고(play-loop §2.2), S1의 판은 여덟 칸이 한 판으로 읽히는 폭에서
-       멈추는 것이 규칙이라(§6.3), 둘을 한 `main`의 폭 제약으로 묶을 수 없다.
+       쓰는 것이 규칙이고(play-loop §2.2), S1의 판은 칸이 한 판으로 읽히는 폭에서
+       멈추는 것이 규칙이라(§8.4), 둘을 한 `main`의 폭 제약으로 묶을 수 없다.
 
        위 여백은 중립 띠와 같은 높이다 (`--play-band-height`, screen-map §0.2 원칙 3):
        보호자 스트립 바로 아래에 아이의 판이 붙지 않게 하는 완충이 S1에도 필요하고,
@@ -124,27 +167,27 @@ export function SubjectBoards({
       className="mx-auto flex w-full max-w-board flex-col items-center gap-4 pt-5"
     >
       {/* The one message on the screen, shared by every board and never moved
-          when the paper turns (§6.15.1). On the variations board the same slot
-          asks the narrower question (§6.7); the writing board keeps the open
-          one, because nothing there is bound to a theme (§6.12). */}
+          when the paper turns (§6.15.1). 도안 판에서는 같은 자리가 짧은 한 줄을
+          묻는다 — 카테고리 이름은 방금 고른 카드가 이미 말했다 (§12.6 개정). 쓰기
+          판은 열린 질문을 그대로 든다, 거기에는 묶인 것이 없으므로 (§6.12). */}
       <h2 className="marker-underline font-display text-3xl text-anchor">
-        {t(writing || theme === null ? 'subject.heading' : `subject.${theme}.question`)}
+        {t(onDesigns ? 'category.question' : 'subject.heading')}
       </h2>
 
       {/* The grown-up's line, quieter and lower than the child's (§8.1). The
           arrow is a doodle pointing at the next step, never a control (§6.2).
           "모두 보기" sits at the end of this line — the grown-up's voice, and
-          out of the way of the four cards (§6.9). */}
+          out of the way of the cards (§6.9). */}
       <div className="relative flex w-full items-center justify-center">
         <p className="flex items-center gap-2 text-sm text-ink-soft">
           {t('subject.guardianNote')}
           {writing ? null : <GuardianArrow />}
         </p>
 
-        {onVariations ? (
+        {onDesigns ? (
           <button
             type="button"
-            onClick={() => setTheme(null)}
+            onClick={() => setCategory(null)}
             className="absolute right-0 text-sm text-ink-soft underline decoration-dotted underline-offset-4"
           >
             {t('subject.showAll')}
@@ -160,20 +203,21 @@ export function SubjectBoards({
         <div className="paper-card w-full p-4">
           {writing ? (
             <WritingBoard />
-          ) : theme === null ? (
-            <ThemeGrid
+          ) : open === null ? (
+            <CategoryGrid
+              boards={boards}
               popping={pop?.card ?? null}
-              onPick={(slug) => stamp(slug, () => setTheme(slug))}
+              onPick={(slug) => stamp(`category-${slug}`, () => setCategory(slug))}
             />
           ) : (
-            <VariationBoard
-              theme={theme}
-              rotation={rotation}
+            <DesignBoard
+              block={open.block}
               popping={pop?.card ?? null}
-              onPick={(choice) => {
-                const { id } = cardOf(choice)
-                stamp(id, () => onConfirm(choice.theme, id))
-              }}
+              onPick={(paper) =>
+                stamp(`design-${idOf(paper)}`, () =>
+                  onConfirm(paper.theme, paper.variationKey),
+                )
+              }
             />
           )}
         </div>
@@ -225,48 +269,62 @@ function ModeTabs({ mode, onChoose }: { mode: Mode; onChoose: (mode: Mode) => vo
 }
 
 /**
- * Eight themes, two rows of four, all on one screen (§6.3): a two-year-old
- * cannot scroll on purpose, so there is nothing to scroll.
+ * S1a — 카테고리 판 (§8.4).
  *
- * The button carries padding the drawing does not, so the tap area reaches into
- * the gap between cards — the same generosity the drawing surface gives to a
- * traced line (§6.3, PRD 4.2).
+ * 두 줄에 세 칸씩, 전부 한 화면에 (§6.3 계승): 두 살은 스크롤을 뜻대로 하지 못하므로
+ * 스크롤할 것을 두지 않는다.
+ *
+ * 버튼이 카드보다 넉넉한 것은 그대로다 — 탭 판정이 카드 사이 간격의 절반까지, 그리고
+ * **겹친 장 바깥까지** 미친다 (§8.4 탭 판정 · §3.1 규칙 6).
  */
-function ThemeGrid({
+function CategoryGrid({
+  boards,
   popping,
   onPick,
 }: {
+  boards: readonly Board[]
   popping: string | null
-  onPick: (slug: ThemeSlug) => void
+  onPick: (slug: CategorySlug) => void
 }) {
   const { t } = useLocale()
 
   return (
-    <div className="grid grid-cols-4 gap-3">
-      {THEMES.map((theme, index) => (
+    /* 간격은 카드 한 변의 25% (§8.4) — 버튼의 `p-2`가 그 절반을 탭 판정으로 도로
+       가져가므로, 눈에 보이는 간격은 넓고 손에 닿는 간격은 좁다. */
+    <div className="grid grid-cols-6 gap-10">
+      {boards.map(({ category, block }, index) => (
         <button
-          key={theme.slug}
+          key={category.slug}
           type="button"
-          data-testid={`theme-card-${theme.slug}`}
-          onClick={() => onPick(theme.slug)}
-          className="flex p-2"
+          data-testid={`category-card-${category.slug}`}
+          onClick={() => onPick(category.slug)}
+          className={`col-span-2 flex p-2 ${offsetOf(index, boards.length)}`}
         >
           <span
-            data-testid="theme-card-tilt"
-            className={`paper-card flex w-full flex-col items-center gap-1 p-3 ${
-              TILT[index % TILT.length]
-            } ${popping === theme.slug ? 'stamp-pop' : ''}`}
+            data-testid="card-tilt"
+            className={`relative flex w-full ${TILT[index % TILT.length]} ${
+              popping === `category-${category.slug}` ? 'stamp-pop' : ''
+            }`}
           >
-            <span className="flex h-24 w-24 items-center justify-center">
-              <ThemeArt slug={theme.slug} />
-            </span>
-            {/* Decision 015: this locale's name above, the other language
-                below, split by a line break rather than a separator. */}
-            <span className="font-display text-2xl leading-tight text-ink">
-              {t(`subject.${theme.slug}.name`)}
-            </span>
-            <span className="text-sm leading-tight text-ink-soft">
-              {t(`subject.${theme.slug}.nameAlt`)}
+            <StackedSheets count={stackedSheets(block)} />
+
+            <span className="paper-card relative flex w-full flex-col items-center gap-1 p-3">
+              {/* 그림은 대표 도안의 것 그대로 — 묶음을 뜻하는 기호를 두지 않는다.
+                  그리고 그 그림이 첫 종이로 오므로(R8) 카드가 곧 약속이 된다. */}
+              <span className="flex aspect-[19/10] w-full items-center justify-center">
+                <DesignArt
+                  theme={block.papers[0]!.theme}
+                  variationKey={block.papers[0]!.variationKey}
+                />
+              </span>
+              {/* Decision 015: this locale's name above, the other language
+                  below, split by a line break rather than a separator. */}
+              <span className="font-display text-2xl leading-tight text-ink">
+                {t(`category.${category.slug}.name`)}
+              </span>
+              <span className="text-sm leading-tight text-ink-soft">
+                {t(`category.${category.slug}.nameAlt`)}
+              </span>
             </span>
           </span>
         </button>
@@ -276,94 +334,83 @@ function ThemeGrid({
 }
 
 /**
- * S1b — the same question, narrowed (§6.7).
+ * 카드 뒤로 살짝 어긋난 빈 종이 (§8.4).
  *
- * Four cards in one row: plain first and always in the same place, then the
- * three variations this session turned up (§6.8). Four rather than eight, and
- * each card bigger than a theme card, so the second board is easier to hit than
- * the first — the load of choosing goes down, not up (§6.11).
+ * **가장자리만 삐져나오고 안은 비어 있다.** 다른 도안의 그림을 미리 보여 주면, 그 그림이
+ * 그 세션 블록에 없을 때 화면이 거짓말을 한 것이 된다 — 겹친 장이 말하는 것은 "무엇이
+ * 들었나"가 아니라 "여럿 들었다" 하나뿐이다.
  */
-function VariationBoard({
-  theme,
-  rotation,
+function StackedSheets({ count }: { count: number }) {
+  return (
+    <>
+      {SHEET_TILT.slice(0, count).map((tilt) => (
+        <span
+          key={tilt}
+          data-testid="stacked-sheet"
+          aria-hidden="true"
+          className={`paper-card absolute inset-0 bg-paper-back ${tilt}`}
+        />
+      ))}
+    </>
+  )
+}
+
+/**
+ * S1b — 도안 판 (§8.4).
+ *
+ * **이 판이 보여주는 것은 그 세션의 블록 그대로다.** 첫 자리는 언제나 대표 도안이고
+ * (최단 경로가 늘 같은 자리에 있다), 그 뒤는 이 세션이 이어서 내어 줄 순서 그대로다.
+ * 블록이 짧으면 짧은 채로 선다 — 빈 자리를 채워 넣지 않는다.
+ *
+ * 카드가 카테고리 칸보다 크고 수가 적으므로, 두 번째 판이 첫 번째보다 **누르기 쉽다**:
+ * 고르는 부담이 올라가지 않고 내려간다 (§6.11).
+ */
+function DesignBoard({
+  block,
   popping,
   onPick,
 }: {
-  theme: ThemeSlug
-  rotation: number
+  block: Block
   popping: string | null
-  onPick: (choice: Choice) => void
+  onPick: (paper: PaperChoice) => void
 }) {
-  const choices: Choice[] = [
-    { theme, variation: null },
-    ...visibleVariations(theme, rotation).map((variation) => ({ theme, variation })),
-  ]
+  const { t } = useLocale()
 
   return (
-    <div className="grid grid-cols-4 gap-4">
-      {choices.map((choice, index) => {
-        const card = cardOf(choice)
+    <div className="flex justify-center gap-2">
+      {block.papers.map((paper, index) => {
+        const id = idOf(paper)
+        const stem = subjectNameStem(paper.theme, paper.variationKey)
 
         return (
           <button
-            key={card.id}
+            key={id}
             type="button"
-            data-testid={`variation-card-${card.id}`}
-            onClick={() => onPick(choice)}
-            className="flex p-2"
+            data-testid={`design-card-${id}`}
+            onClick={() => onPick(paper)}
+            className="flex w-1/4 p-2"
           >
             <span
               className={`paper-card flex w-full flex-col items-center gap-1 p-4 ${
                 TILT[index % TILT.length]
-              } ${popping === card.id ? 'stamp-pop' : ''}`}
+              } ${popping === `design-${id}` ? 'stamp-pop' : ''}`}
             >
-              <CardFace theme={theme} card={card} size="w-32" />
+              <span className="flex aspect-[19/10] w-full items-center justify-center">
+                <DesignArt theme={paper.theme} variationKey={paper.variationKey} />
+              </span>
+              {/* Decision 015: this locale's name above, the other language
+                  below. 도안의 이름이지 묶음의 이름이 아니다 (§8.6). */}
+              <span className="font-display text-2xl leading-tight text-ink">
+                {t(`${stem}.name`)}
+              </span>
+              <span className="text-sm leading-tight text-ink-soft">
+                {t(`${stem}.nameAlt`)}
+              </span>
             </span>
           </button>
         )
       })}
     </div>
-  )
-}
-
-/**
- * A card's picture and its two names.
- *
- * The picture is the theme's own drawing with one prop laid over it: a theme's
- * four cards share a tracing layer (drawing contract 7), so what tells them
- * apart is the colouring layer, and the prop is the visible part of it (§6.7).
- * The prop keeps to a corner — the biggest area to colour is always the subject
- * itself (theme-variations §2.2 C4).
- */
-function CardFace({
-  theme,
-  card,
-  size,
-}: {
-  theme: ThemeSlug
-  card: Card
-  size: string
-}) {
-  const { t } = useLocale()
-
-  return (
-    <>
-      <span className={`relative flex aspect-square items-center justify-center ${size}`}>
-        <ThemeArt slug={theme} />
-        {card.prop === null ? null : (
-          <span className="absolute right-0 bottom-0 h-1/2 w-1/2">
-            <PropArt kind={card.prop} />
-          </span>
-        )}
-      </span>
-      {/* Decision 015: this locale's name above, the other language below. */}
-      <span className="font-display text-2xl leading-tight text-ink">
-        {t(`${card.key}.name`)}
-      </span>
-      <span className="text-sm leading-tight text-ink-soft">
-        {t(`${card.key}.nameAlt`)}
-      </span>
-    </>
   )
 }
 
