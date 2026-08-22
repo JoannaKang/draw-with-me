@@ -73,6 +73,18 @@ export const ko = {
   'subject.apple.question': '어떤 사과를 그리고 싶어?',
   'subject.flower.question': '어떤 꽃을 그리고 싶어?',
 
+  // ── 공룡 도안 이름 (이름표) — scratch-loop §8.6 · §12.6 · 결정 060·061 ──
+  // 대표는 개칭된 기존 실작(긴 목 = 브라키오의 R1 근거), 셋은 새 종 도안이다.
+  // 무리 이름 "공룡"은 S1a 카드가 계속 부른다 — 개체 이름은 이름표가.
+  'variation.dinosaur.brachiosaurus.name': '브라키오사우루스',
+  'variation.dinosaur.brachiosaurus.nameAlt': 'Brachiosaurus',
+  'variation.dinosaur.stegosaurus.name': '스테고',
+  'variation.dinosaur.stegosaurus.nameAlt': 'Stegosaurus',
+  'variation.dinosaur.pteranodon.name': '프테라노돈',
+  'variation.dinosaur.pteranodon.nameAlt': 'Pteranodon',
+  'variation.dinosaur.triceratops.name': '트리케라',
+  'variation.dinosaur.triceratops.nameAlt': 'Triceratops',
+
   // ── 변주 이름 (S1b 카드) — theme-variations §3 · §5 ──
   'variation.dinosaur.football.name': '축구하는 공룡',
   'variation.dinosaur.football.nameAlt': 'Dinosaur playing football',

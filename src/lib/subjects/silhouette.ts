@@ -21,7 +21,7 @@
  */
 
 import type { ThemeSlug } from './themes'
-import { SILHOUETTES } from './silhouetteArt'
+import { DINOSAUR_SPECIES, SILHOUETTES, type DinosaurSpecies } from './silhouetteArt'
 
 /**
  * 실루엣 경계를 긋는 굵기 — 무대 좌표(1900 × 1000) 단위 (결정 058).
@@ -88,4 +88,50 @@ export type SilhouetteArt = {
  */
 export function silhouetteArtFor(theme: ThemeSlug): SilhouetteArt {
   return SILHOUETTES[theme]
+}
+
+const isSpecies = (value: string): value is DinosaurSpecies =>
+  Object.hasOwn(DINOSAUR_SPECIES, value)
+
+/**
+ * 도안 → 실루엣 — 해석은 여기 한 곳에서만 (scratch-loop §10.1 · 결정 061).
+ *
+ * 실루엣은 이제 테마가 아니라 **도안**의 것이다: 스테고와 브라키오는 같은 공룡 테마
+ * 안의 서로 다른 그림이고(§8.6), 종이가 어느 형상으로 오려지는지는 (테마, 변주키)
+ * 쌍이 정한다. 화면마다 제 나름의 규칙을 두면 SF가 오려낸 그림과 S5에 오른 그림이
+ * 갈라지므로, 이 함수를 부르는 것 말고 다른 길을 두지 않는다.
+ *
+ * **모르는 도안에는 테마 실루엣으로 답한다.** 던지지 않는다 — 실루엣이 없는 종이는
+ * 아이 앞에서 영원히 드러나지 않는 종이가 되고, 그것이 이 놀이가 만들지 않는 실패
+ * 상태다 (CLAUDE.md 규칙 4).
+ */
+export function silhouetteArtOf(
+  theme: ThemeSlug,
+  variationKey?: string | null,
+): SilhouetteArt {
+  if (theme === 'dinosaur' && typeof variationKey === 'string' && isSpecies(variationKey)) {
+    return DINOSAUR_SPECIES[variationKey]
+  }
+
+  return SILHOUETTES[theme]
+}
+
+/**
+ * 재생 목록의 자산 게이트 — **자기 실루엣이 있는 도안만** (§7.3 · 결정 059).
+ *
+ * 소품 변주가 테마 실루엣을 빌려 이름만 다르게 나오면, 그림이 보증하지 못하는 이름을
+ * 아이에게 가르치게 된다 — 축구공이 없는 그림이 "축구하는 공룡"이라 불린다(PRD 2장
+ * 언어/명명 발달, §6.4). 그래서 자산이 없는 도안은 카탈로그에 이름으로 존재하되
+ * **목록에는 오지 않고**, 그만큼 블록이 짧아진다. 짧은 블록은 다음 블록으로 이어붙으므로
+ * 아이 쪽 경험에 구멍이 생기지 않는다 (R6').
+ */
+export function hasOwnSilhouette(
+  theme: ThemeSlug,
+  variationKey?: string | null,
+): boolean {
+  if (variationKey === null || variationKey === undefined || variationKey === 'plain') {
+    return true
+  }
+
+  return theme === 'dinosaur' && isSpecies(variationKey)
 }
