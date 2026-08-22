@@ -7,6 +7,10 @@ import {
   silhouetteArtFor,
   type SilhouetteArt,
 } from '@/lib/subjects/silhouette'
+import {
+  DINOSAUR_SPECIES,
+  type DinosaurSpecies,
+} from '@/lib/subjects/silhouetteArt'
 import { PLACEHOLDER_THEMES } from '@/lib/subjects/silhouetteArt/placeholders'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
@@ -27,14 +31,49 @@ import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
  * `?theme=all`은 여덟을 한 장에 늘어놓는다 — 실작 셋과 임시 다섯이 나란히 서야
  * 무엇이 아직 안 그려졌는지가 한눈에 보인다.
  *
+ * **`?theme=dinos`는 공룡 블록 넉 장을 한 장에 늘어놓는다** (scratch-loop §8.6). R1은
+ * 이 도안들에 두 가지를 요구한다 — 혼자 보고 이름이 나오는 것, 그리고 **나란히 놓았을
+ * 때 서로 구분되는 것**. 뒤엣것은 한 장씩 봐서는 검수할 수 없으므로 자기 화면이
+ * 필요하다. 종 하나만 크게 보려면 `?theme=stegosaurus` 처럼 종 이름을 그대로 쓴다.
+ *
  * 아이의 경로에서는 아무 데서도 이리로 오지 않는다.
  */
 
 const MODES = ['fill', 'outline', 'cutout'] as const
 type Mode = (typeof MODES)[number]
 
+/** 검수 대상 한 칸 — 테마든 종이든 여기서는 “이름 붙은 자산”일 뿐이다. */
+type Subject = {
+  readonly slug: string
+  readonly art: SilhouetteArt
+  readonly temporary: boolean
+}
+
+const themeSubject = (slug: ThemeSlug): Subject => ({
+  slug,
+  art: silhouetteArtFor(slug),
+  temporary: PLACEHOLDER_THEMES.includes(slug),
+})
+
+const speciesSubject = (slug: DinosaurSpecies): Subject => ({
+  slug,
+  art: DINOSAUR_SPECIES[slug],
+  temporary: false,
+})
+
+/** 공룡 블록 회전 0 — 대표 + 종 셋 (§8.6). */
+const DINOSAUR_BLOCK: readonly Subject[] = [
+  themeSubject('dinosaur'),
+  speciesSubject('stegosaurus'),
+  speciesSubject('pteranodon'),
+  speciesSubject('triceratops'),
+]
+
 const isTheme = (value: string | undefined): value is ThemeSlug =>
   THEMES.some((theme) => theme.slug === value)
+
+const isSpecies = (value: string | undefined): value is DinosaurSpecies =>
+  value !== undefined && Object.hasOwn(DINOSAUR_SPECIES, value)
 
 const isMode = (value: string | undefined): value is Mode =>
   MODES.some((mode) => mode === value)
@@ -105,19 +144,21 @@ function Outlines({ art, weight }: { art: SilhouetteArt; weight: number }) {
 }
 
 function SilhouetteSvg({
+  slug,
   art,
   mode,
   weight,
 }: {
+  slug: string
   art: SilhouetteArt
   mode: Mode
   weight: number
 }) {
-  const clipId = `silhouette-clip-${art.theme}`
+  const clipId = `silhouette-clip-${slug}`
 
   return (
     <svg
-      data-testid={`silhouette-${art.theme}-${mode}`}
+      data-testid={`silhouette-${slug}-${mode}`}
       aria-hidden="true"
       viewBox={`0 0 ${STAGE_VIEWBOX.width} ${STAGE_VIEWBOX.height}`}
       className="absolute inset-0 h-full w-full"
@@ -149,34 +190,42 @@ function SilhouetteSvg({
   )
 }
 
-function Caption({ theme, mode }: { theme: ThemeSlug; mode: Mode }) {
-  const temporary = PLACEHOLDER_THEMES.includes(theme)
-
+function Caption({ subject, mode }: { subject: Subject; mode: Mode }) {
   return (
     <p className="text-ink-soft text-center text-sm">
-      {theme} · {mode}
-      {temporary ? ' · 임시' : ''}
+      {subject.slug} · {mode}
+      {subject.temporary ? ' · 임시' : ''}
     </p>
   )
 }
 
-function Board({ mode, weight }: { mode: Mode; weight: number }) {
+function Board({
+  subjects,
+  mode,
+  weight,
+}: {
+  subjects: readonly Subject[]
+  mode: Mode
+  weight: number
+}) {
   return (
     <div className="relative z-10 grid min-h-dvh w-full grid-cols-2 gap-6 p-6">
-      {THEMES.map((theme) => {
-        const art = silhouetteArtFor(theme.slug)
-        return (
-          <div key={theme.slug} className="flex flex-col gap-1">
-            <div
-              className="play-stage-paper relative"
-              style={{ aspectRatio: `${STAGE_VIEWBOX.width} / ${STAGE_VIEWBOX.height}` }}
-            >
-              <SilhouetteSvg art={art} mode={mode} weight={weight} />
-            </div>
-            <Caption theme={theme.slug} mode={mode} />
+      {subjects.map((subject) => (
+        <div key={subject.slug} className="flex flex-col gap-1">
+          <div
+            className="play-stage-paper relative"
+            style={{ aspectRatio: `${STAGE_VIEWBOX.width} / ${STAGE_VIEWBOX.height}` }}
+          >
+            <SilhouetteSvg
+              slug={subject.slug}
+              art={subject.art}
+              mode={mode}
+              weight={weight}
+            />
           </div>
-        )
-      })}
+          <Caption subject={subject} mode={mode} />
+        </div>
+      ))}
     </div>
   )
 }
@@ -193,16 +242,35 @@ export default async function SilhouettePage({
   const mode: Mode = isMode(wantedMode) ? wantedMode : 'fill'
   const weight = readWeight(only(query.weight))
 
-  if (wantedTheme === 'all') return <Board mode={mode} weight={weight} />
+  if (wantedTheme === 'all') {
+    return (
+      <Board
+        subjects={THEMES.map((theme) => themeSubject(theme.slug))}
+        mode={mode}
+        weight={weight}
+      />
+    )
+  }
 
-  const theme: ThemeSlug = isTheme(wantedTheme) ? wantedTheme : 'dinosaur'
+  if (wantedTheme === 'dinos') {
+    return <Board subjects={DINOSAUR_BLOCK} mode={mode} weight={weight} />
+  }
+
+  const subject = isSpecies(wantedTheme)
+    ? speciesSubject(wantedTheme)
+    : themeSubject(isTheme(wantedTheme) ? wantedTheme : 'dinosaur')
 
   return (
     <div className="relative z-10 flex h-dvh w-full flex-col overflow-hidden">
       <TimerBar />
 
       <PlayStage>
-        <SilhouetteSvg art={silhouetteArtFor(theme)} mode={mode} weight={weight} />
+        <SilhouetteSvg
+          slug={subject.slug}
+          art={subject.art}
+          mode={mode}
+          weight={weight}
+        />
       </PlayStage>
     </div>
   )
