@@ -84,11 +84,11 @@ export const enGB: Messages = {
   'variation.dinosaur.brachiosaurus.name': 'Brachiosaurus',
   'variation.dinosaur.brachiosaurus.nameAlt': '브라키오사우루스',
   'variation.dinosaur.stegosaurus.name': 'Stegosaurus',
-  'variation.dinosaur.stegosaurus.nameAlt': '스테고',
+  'variation.dinosaur.stegosaurus.nameAlt': '스테고사우루스',
   'variation.dinosaur.pteranodon.name': 'Pteranodon',
   'variation.dinosaur.pteranodon.nameAlt': '프테라노돈',
   'variation.dinosaur.triceratops.name': 'Triceratops',
-  'variation.dinosaur.triceratops.nameAlt': '트리케라',
+  'variation.dinosaur.triceratops.nameAlt': '트리케라톱스',
 
   // ── Variation names (S1b cards) — theme-variations §3 · §5.
   //    The pair is flipped here: `name` is always this locale's (decision 015).

@@ -339,7 +339,7 @@ describe('SubjectBoards — the design board (S1b)', () => {
     expect(within(lead).getByTestId('design-art-dinosaur-plain')).toBeInTheDocument()
 
     // 종은 자기 이름을 가진 자기 그림이다 (결정 061).
-    expect(stego).toHaveAccessibleName(/^스테고\s*Stegosaurus$/)
+    expect(stego).toHaveAccessibleName(/^스테고사우루스\s*Stegosaurus$/)
     expect(
       within(stego).getByTestId('design-art-dinosaur-stegosaurus'),
     ).toBeInTheDocument()

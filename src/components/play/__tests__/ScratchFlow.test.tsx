@@ -379,7 +379,7 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
     tick(ARRIVAL_MS)
     fillUntilRevealed()
 
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고 · Stegosaurus')
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고사우루스 · Stegosaurus')
     expect(records()[1]!.scratch?.silhouette).toBe(
       silhouetteArtOf('dinosaur', 'stegosaurus'),
     )

@@ -453,7 +453,7 @@ describe('FillingBoard — 공개 연출 (§6.3)', () => {
   it('calls a species design by its own name (결정 061)', () => {
     reveal({ art: { ...CORNER, theme: 'dinosaur' }, variationKey: 'stegosaurus' })
 
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고 · Stegosaurus')
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고사우루스 · Stegosaurus')
   })
 
   it('uses the variation name when the paper came from a variation card (§6.4)', () => {

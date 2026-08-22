@@ -86,13 +86,16 @@ export const ko = {
   // ── 공룡 도안 이름 (이름표) — scratch-loop §8.6 · §12.6 · 결정 060·061 ──
   // 대표는 개칭된 기존 실작(긴 목 = 브라키오의 R1 근거), 셋은 새 종 도안이다.
   // 무리 이름 "공룡"은 S1a 카드가 계속 부른다 — 개체 이름은 이름표가.
+  //
+  // **상한(ko 8자) 안에 들어가는 종은 정식 명칭 그대로 쓴다** (오너 확정). 축약 정책
+  // 자체는 그대로다 — 상한을 넘는 이름만 줄이고, 넷 다 상한 안이라 넷 다 정식이다.
   'variation.dinosaur.brachiosaurus.name': '브라키오사우루스',
   'variation.dinosaur.brachiosaurus.nameAlt': 'Brachiosaurus',
-  'variation.dinosaur.stegosaurus.name': '스테고',
+  'variation.dinosaur.stegosaurus.name': '스테고사우루스',
   'variation.dinosaur.stegosaurus.nameAlt': 'Stegosaurus',
   'variation.dinosaur.pteranodon.name': '프테라노돈',
   'variation.dinosaur.pteranodon.nameAlt': 'Pteranodon',
-  'variation.dinosaur.triceratops.name': '트리케라',
+  'variation.dinosaur.triceratops.name': '트리케라톱스',
   'variation.dinosaur.triceratops.nameAlt': 'Triceratops',
 
   // ── 변주 이름 (S1b 카드) — theme-variations §3 · §5 ──
