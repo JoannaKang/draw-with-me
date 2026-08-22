@@ -6,21 +6,18 @@ import { CAR_SILHOUETTE } from './car'
 import { STEGOSAURUS_SILHOUETTE } from './stegosaurus'
 import { PTERANODON_SILHOUETTE } from './pteranodon'
 import { TRICERATOPS_SILHOUETTE } from './triceratops'
-import {
-  APPLE_SILHOUETTE,
-  BUTTERFLY_SILHOUETTE,
-  DOG_SILHOUETTE,
-  FISH_SILHOUETTE,
-  FLOWER_SILHOUETTE,
-} from './placeholders'
+import { DOG_SILHOUETTE } from './dog'
+import { FISH_SILHOUETTE } from './fish'
+import { BUTTERFLY_SILHOUETTE } from './butterfly'
+import { APPLE_SILHOUETTE } from './apple'
+import { FLOWER_SILHOUETTE } from './flower'
 
 /**
  * 테마 → 실루엣 자산 (scratch-loop §10.4 A5의 첫 배포 게이트).
  *
- * 여덟 전부 들어 있되 셋만 실작이다 — 공룡·고양이·자동차(결정 052). 나머지 다섯은
- * `placeholders.ts`의 임시 형상이고, 그 파일이 왜 그렇게 생겼는지도 거기 적혀 있다.
- * 게이트가 닫히는 것은 다섯이 실작으로 바뀌는 날이지, 이 `Record`가 채워진 오늘이
- * 아니다.
+ * **여덟 전부 실작이다.** 공룡·고양이·자동차가 먼저 왔고(결정 052·055), 남은 다섯
+ * (강아지·물고기·나비·사과·꽃)이 결정 063이 예고한 아트 라운드에서 볼록 껍질 자리표시자를
+ * 대신했다. 자리표시자 파일은 남는 참조가 없어 삭제했다 — 이제 임시인 도안은 없다.
  */
 export const SILHOUETTES: Record<ThemeSlug, SilhouetteArt> = {
   dinosaur: DINOSAUR_SILHOUETTE,

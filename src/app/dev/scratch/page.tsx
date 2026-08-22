@@ -12,7 +12,7 @@ import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
  * 애플펜슬로 붓 굵기·필압·패드 규격을 확인하고, 공개가 손 밑에서 어떻게 일어나는지를
  * 눈으로 보는 자리다.
  *
- *   `?theme=cat`        여덟 테마 중 하나 (기본 `dinosaur`). 임시 실루엣 다섯도 그대로 돈다
+ *   `?theme=cat`        여덟 테마 중 하나 (기본 `dinosaur`) — 여덟 다 실작이다 (결정 063 후속)
  *   `?variation=hat`    이름표가 변주 이름을 부르는지 (기본은 테마 이름)
  *
  * 보호자 스트립은 진짜라서 무대에 남는 자리도 진짜 자리다 — 도구 띠 예산 안에 패드
