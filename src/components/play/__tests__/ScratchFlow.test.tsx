@@ -173,6 +173,32 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.getByTestId('scratch-name')).toHaveTextContent('공룡')
     expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
   })
+
+  /**
+   * 공개된 종이와 무대에 오른 그림은 **같은 선**이다 (결정 044 · 058).
+   *
+   * 두 화면이 각자 굵기를 적어 두면 한쪽만 고쳐진 순간 아이 눈앞에서 선이 굵어지거나
+   * 얇아진다 — 같은 그림이 무대에 오르는 것이 아니라 다시 그려진 것이 된다. 그래서
+   * 렌더된 굵기를 화면 너머로 맞대어 잠근다.
+   */
+  it('무대에 오른 윤곽은 공개 때와 같은 굵기다 (결정 058)', () => {
+    mountFlow()
+    confirm('dinosaur')
+    tick(ARRIVAL_MS)
+    fillUntilRevealed()
+
+    const widths = (testId: string) =>
+      Array.from(screen.getByTestId(testId).querySelectorAll('path[data-edge]')).map(
+        (path) => `${path.getAttribute('data-edge')}:${path.getAttribute('stroke-width')}`,
+      )
+
+    const revealed = widths('scratch-outline')
+    expect(revealed.length).toBeGreaterThan(1)
+
+    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+
+    expect(widths('scratch-alive-outline')).toEqual(revealed)
+  })
 })
 
 /**

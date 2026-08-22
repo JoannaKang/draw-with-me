@@ -45,6 +45,23 @@
    */
   --color-crayon-charcoal: #443c34;
 
+  /*
+   * 스스로 그어지는 윤곽의 잉크 (단계 1 공개 · 결정 058).
+   *
+   * **아이의 크레용(`--color-crayon-charcoal`)을 재활용하지 않는다** (결정 049): 그것은
+   * 아이가 문지른 왁스의 색이고 이것은 그림을 성립시키는 선이라, 한 색으로 묶으면 두
+   * 선이 서로를 가린다. 윤곽이 얇아지면서(50·30단위) 그 구분이 밝기 문제로 드러났다 —
+   * 차콜은 빨강(2.29)·초록(2.78)·파랑(2.20) 크레용 위에서 3:1에 못 미쳐, 아이가 진하게
+   * 칠한 자리에서 선이 사라진다.
+   *
+   * 이 값은 여섯 패드 중 다섯에서 대비 ≥ 3:1이다 (빡빡한 쪽부터 파랑 3.11·빨강 3.23·
+   * 초록 3.93). 남는 하나가 보라(2.69)다 — 차콜의 1.90에서 크게 올라왔지만 3:1에는
+   * 못 미치고, 여기서 더 가려면 순검정(보라 3.69)뿐인데 그것은 톤앤매너 9장이 닫아 둔
+   * 길이다. 보라 위의 윤곽은 굵기(50단위)와 종이 대비가 함께 든다. 크림 종이 위에서는
+   * 13.6:1이라 빈 자리에서 흐리지 않고, 차콜보다 한 단 어두운 같은 계열의 먹이다.
+   */
+  --color-outline-ink: #2b241e;
+
 
   /* Hand-drawn geometry (§3): asymmetric radii so nothing reads machine-cut.
      Three variants let neighbouring cards wobble in different directions. */
@@ -1949,13 +1966,13 @@ html {
 /*
  * 스스로 그어지는 윤곽 (§6.3 윤곽 · 결정 042의 `crayon-join` 재사용).
  *
- * 색은 아이의 크레용과 같은 차콜이다 — 앱이 인쇄한 선이 아니라 같은 종이 위에 그어진
- * 선으로 읽혀야 한다 (결정 041의 판단). 굵기는 자산이 아니라 렌더가 정한다 (결정 055):
- * 경계는 W, 정체성 획은 0.6 W.
+ * 색은 `--color-outline-ink` — 아이의 크레용과 **갈라져 있다** (결정 058). 같은 종이 위에
+ * 그어진 선으로 읽혀야 한다는 결정 041의 판단은 그대로이지만, 아이가 진하게 칠한 색 위에서
+ * 사라지지 않는 것이 먼저다. 굵기는 자산 레이어의 상수다 (`OUTLINE_WIDTH`·`IDENTITY_WIDTH`).
  */
 @utility play-scratch-outline {
   fill: none;
-  stroke: var(--color-crayon-charcoal);
+  stroke: var(--color-outline-ink);
   stroke-linecap: round;
   stroke-linejoin: round;
 }

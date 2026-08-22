@@ -13,9 +13,13 @@ import { createFillTally, type FillProgress } from '@/lib/fill/coverage'
 import { revealThreshold } from '@/lib/fill/reveal'
 import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
 import { subjectNameStem } from '@/lib/subjects/naming'
-import type { SilhouetteArt } from '@/lib/subjects/silhouette'
+import {
+  IDENTITY_WIDTH,
+  OUTLINE_WIDTH,
+  type SilhouetteArt,
+} from '@/lib/subjects/silhouette'
 import type { ThemeSlug } from '@/lib/subjects/themes'
-import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import type { StagePoint } from '@/lib/tracing/centreline'
 
 /**
@@ -64,9 +68,6 @@ export const REVEAL_MS = 1500
  * 그뿐이다. 자동 전이도, 진행 표시도, 몇 %가 남았다는 말도 없다. 실기기 튜닝 항목.
  */
 const CORNER_LIFT_AT = 0.85
-
-/** 윤곽 렌더 규약 (결정 055): 경계는 W, 정체성 획은 0.6 W. */
-const IDENTITY_WEIGHT = 0.6
 
 type Phase = 'blank' | 'revealing' | 'revealed'
 
@@ -349,9 +350,10 @@ export function FillingBoard({
  * **동시에 시작한다**(스태거 없음): 스태거는 "차례로 완성되는 것"으로 읽히고, 이 그림은
  * 한 번에 나타나는 하나의 형상이다.
  *
- * 굵기는 결정 055의 렌더 규약이다 — `outlines[0]`은 실루엣 경계라 W, 나머지 정체성
- * 획(눈·입·창문)은 0.6 W. 얼굴 디테일이 경계 굵기에 뭉치지 않게 하는 값이고, 자산의
- * 타입을 건드리지 않는 렌더 쪽 약속이다.
+ * 굵기는 자산 레이어의 상수다 (결정 058) — `outlines[0]`은 실루엣 경계라
+ * `OUTLINE_WIDTH`, 나머지 정체성 획(눈·입·창문)은 `IDENTITY_WIDTH`. 두 수를 여기 적어
+ * 두지 않는 이유는 S5(`ScratchAliveBoard`)가 같은 선을 다시 그리기 때문이다 — 소스가
+ * 둘이면 한쪽만 고쳐진 순간 무대에 오른 그림의 선 굵기가 달라진다.
  *
  * 이 겹이 마운트되는 순간이 곧 공개의 시작이라, 연출의 박자는 전부 CSS의 지연에 있다.
  */
@@ -378,7 +380,7 @@ function RevealLayer({ art }: { art: SilhouetteArt }) {
           d={d}
           pathLength={1}
           strokeDasharray="1 0"
-          strokeWidth={index === 0 ? GUIDE_WIDTH : GUIDE_WIDTH * IDENTITY_WEIGHT}
+          strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH}
         />
       ))}
     </svg>

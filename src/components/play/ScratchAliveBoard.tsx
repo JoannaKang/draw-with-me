@@ -8,8 +8,9 @@ import { SubjectName } from './SubjectName'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import { crayonVar } from '@/lib/paint/palette'
 import { subjectNameStem } from '@/lib/subjects/naming'
+import { IDENTITY_WIDTH, OUTLINE_WIDTH } from '@/lib/subjects/silhouette'
 import type { MotionPreset } from '@/lib/subjects/themes'
-import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
  * S5 살아나는 그림 — **단계 1의 겹과 나가는 시계** (scratch-loop §7.1 · §7.2).
@@ -33,9 +34,6 @@ export const MIN_WATCH_MS = 20_000
 
 /** 조용한 시간 — 마지막 아이 입력으로부터. 탭할 때마다 처음으로 되감긴다 (§7.2). */
 export const QUIET_MS = 8_000
-
-/** 윤곽 렌더 규약 (결정 055): 경계는 W, 정체성 획은 0.6 W. */
-const IDENTITY_WEIGHT = 0.6
 
 export function ScratchAliveBoard({
   artwork,
@@ -143,7 +141,8 @@ export function ScratchAliveBoard({
  *
  * SF의 마지막 프레임과 같은 그림이어야 한다 — 다시 그리는 것이 아니라 **같은 그림이
  * 무대에 오르는 것**이다 (결정 044). 그래서 자국은 SF가 쓰던 것과 같은 목록·같은 색·
- * 같은 굵기이고, 윤곽은 같은 렌더 규약(결정 055)을 쓴다.
+ * 같은 굵기이고, 윤곽 굵기는 SF와 **같은 상수 하나**에서 온다 (`OUTLINE_WIDTH`·
+ * `IDENTITY_WIDTH` — 결정 058).
  *
  * 다른 것은 하나뿐이다: 실루엣 **밖**의 물러난 겹이 오지 않는다. 그 겹은 종이의 것이고
  * (§6.3 — 지워지지 않고 종이에 남는다), 무대에 서는 것은 오려낸 소재다.
@@ -192,7 +191,7 @@ export function ScratchArtworkLayers({ artwork }: { artwork: ScratchArtwork }) {
             data-edge={index === 0 ? 'boundary' : 'identity'}
             className="play-scratch-outline"
             d={d}
-            strokeWidth={index === 0 ? GUIDE_WIDTH : GUIDE_WIDTH * IDENTITY_WEIGHT}
+            strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH}
           />
         ))}
       </svg>

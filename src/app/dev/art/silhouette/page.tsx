@@ -1,7 +1,12 @@
 import { PlayStage } from '@/components/play/PlayStage'
 import { TimerBar } from '@/components/session/TimerBar'
 import { CRAYON_COLOURS, crayonVar } from '@/lib/paint/palette'
-import { silhouetteArtFor, type SilhouetteArt } from '@/lib/subjects/silhouette'
+import {
+  IDENTITY_WIDTH,
+  OUTLINE_WIDTH,
+  silhouetteArtFor,
+  type SilhouetteArt,
+} from '@/lib/subjects/silhouette'
 import { PLACEHOLDER_THEMES } from '@/lib/subjects/silhouetteArt/placeholders'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
@@ -38,9 +43,9 @@ const only = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value
 
 /**
- * `?weight=0.7` — 윤곽 굵기를 W의 몇 배로 그을지. 기본값 1은 §6.3이 정한 하한(≥ W)
- * 그대로이고, 그보다 얇게 그어 보는 것은 자산이 아니라 **렌더 결정**이 형상을 얼마나
- * 잡아먹는지 눈으로 재기 위해서다 (§16 질문 5가 열어 둔 자리).
+ * `?weight=0.7` — 프로덕션 굵기의 몇 배로 그을지 (결정 058의 `OUTLINE_WIDTH`·
+ * `IDENTITY_WIDTH`에 곱해진다). 기본값 1이 곧 아이가 보는 화면이고, 배율을 두는 것은
+ * 자산이 아니라 **렌더 결정**이 형상을 얼마나 잡아먹는지 눈으로 재기 위해서다.
  */
 const readWeight = (value: string | undefined) => {
   const parsed = Number(value)
@@ -73,17 +78,27 @@ function Scribble() {
   )
 }
 
+/**
+ * 검수대도 프로덕션과 **같은 규약으로** 긋는다 (결정 058).
+ *
+ * 균일한 한 굵기로 그어 보던 때는 여기서 괜찮아 보인 자산이 아이 화면에서 다르게 보였다 —
+ * 경계와 정체성 획이 갈라져 있으니(50 · 30) 검수도 갈라져야 R1을 같은 그림 위에서 본다.
+ * 잉크도 아이 화면의 것(`--color-outline-ink`)이다.
+ */
 function Outlines({ art, weight }: { art: SilhouetteArt; weight: number }) {
   return (
     <g
       fill="none"
-      stroke="var(--color-ink)"
-      strokeWidth={GUIDE_WIDTH * weight}
+      stroke="var(--color-outline-ink)"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {art.outlines.map((d) => (
-        <path key={d} d={d} />
+      {art.outlines.map((d, index) => (
+        <path
+          key={d}
+          d={d}
+          strokeWidth={(index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH) * weight}
+        />
       ))}
     </g>
   )

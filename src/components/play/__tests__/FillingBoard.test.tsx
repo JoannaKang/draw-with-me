@@ -6,8 +6,12 @@ import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import type { FillProgress } from '@/lib/fill/coverage'
 import { crayonVar, type PadColour } from '@/lib/paint/palette'
-import type { SilhouetteArt } from '@/lib/subjects/silhouette'
-import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import {
+  IDENTITY_WIDTH,
+  OUTLINE_WIDTH,
+  type SilhouetteArt,
+} from '@/lib/subjects/silhouette'
+import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
  * SF 한 화면 (scratch-loop §5.1 · §6).
@@ -392,15 +396,15 @@ function reveal(props: Parameters<typeof mount>[0] = {}) {
 }
 
 describe('FillingBoard — 공개 연출 (§6.3)', () => {
-  it('draws the boundary at W and the identity strokes at 0.6 W (결정 055)', () => {
+  it('경계는 OUTLINE_WIDTH, 정체성 획은 IDENTITY_WIDTH로 긋는다 (결정 058)', () => {
     reveal()
 
     const drawn = outlines()
     expect(drawn).toHaveLength(CORNER.outlines.length)
     expect(drawn[0].getAttribute('data-edge')).toBe('boundary')
-    expect(Number(drawn[0].getAttribute('stroke-width'))).toBe(GUIDE_WIDTH)
+    expect(Number(drawn[0].getAttribute('stroke-width'))).toBe(OUTLINE_WIDTH)
     expect(drawn[1].getAttribute('data-edge')).toBe('identity')
-    expect(Number(drawn[1].getAttribute('stroke-width'))).toBeCloseTo(GUIDE_WIDTH * 0.6)
+    expect(Number(drawn[1].getAttribute('stroke-width'))).toBe(IDENTITY_WIDTH)
   })
 
   it('starts every piece of the outline at once — no stagger (§6.3 윤곽)', () => {
