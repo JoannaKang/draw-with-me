@@ -345,6 +345,37 @@ describe('SubjectBoards — the design board (S1b)', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps a long name on one line by stepping the whole board down', () => {
+    renderBoards()
+
+    tapCategory('dinosaur')
+
+    // 「브라키오사우루스」 여덟 자가 꺾이지 않게 크기가 한 단계 내려가고, 그 크기를
+    // 판의 네 카드가 함께 쓴다 — 카드마다 글자 크기가 다르면 판이 어수선해진다.
+    const sizes = screen
+      .getAllByTestId('card-name')
+      .map((name) => name.className.match(/text-(?:2xl|xl|lg)\b/)![0])
+
+    expect(new Set(sizes).size).toBe(1)
+    expect(sizes[0]).toBe('text-xl')
+  })
+
+  it('leaves a board of short names at the full size', () => {
+    renderBoards()
+
+    tapCategory('sea')
+
+    expect(screen.getByTestId('card-name').className).toMatch(/\btext-2xl\b/)
+  })
+
+  it('never steps the category names down — they are short by design (§8.4)', () => {
+    renderBoards()
+
+    expect(
+      within(screen.getByTestId('category-card-dinosaur')).getByText('공룡').className,
+    ).toMatch(/\btext-2xl\b/)
+  })
+
   it('leaves the mode toggle where it was, on the same paper (§6.12)', () => {
     renderBoards()
 

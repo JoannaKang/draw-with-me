@@ -68,6 +68,41 @@ const SHEET_TILT = [
 const PER_ROW = 3
 
 /**
+ * 도안 이름이 **한 줄로** 들어가는 크기 사다리 (§8.4 카드 이름 · 결정 015).
+ *
+ * 「브라키오사우루스」 여덟 자는 카드 폭보다 길어 기본 크기에서 "브라키오사우루/스"로
+ * 꺾인다. 이름이 두 줄이 되면 그것은 두 낱말로 읽히므로(보호자가 읽어 주는 한 이름이다,
+ * PRD 4.6) 크기를 한 단계 내려 한 줄을 지킨다.
+ *
+ * **판 단위로 고른다.** 카드마다 글자 크기가 다르면 판이 어수선하고, 긴 이름 카드만
+ * 작아지면 그 카드가 덜 중요한 것처럼 보인다 — 넷이 같은 크기의 네 장이어야 한다.
+ *
+ * `room`은 그 크기에서 카드 한 줄에 들어가는 **한글 글자 수**다 — 실측(iPad landscape,
+ * `Jua` 한 자가 0.81em)에서 한 단계씩 여유를 두고 내린 값이고, 크기 자체는 타이포
+ * 단계(`text-*`)에서만 온다. 여기에 px은 없다.
+ */
+const NAME_STEPS = [
+  { className: 'text-2xl', room: 7 },
+  { className: 'text-xl', room: 8.5 },
+  { className: 'text-lg', room: 10 },
+] as const
+
+/** 한글·가나·한자는 한 자 폭, 라틴은 그 절반 남짓 — 이름 한 줄의 길이 (근사). */
+const WIDE = /[ᄀ-ᇿ぀-ヿ㄰-㆏一-鿿가-힯]/
+
+function lineWidth(name: string): number {
+  return [...name].reduce((sum, letter) => sum + (WIDE.test(letter) ? 1 : 0.55), 0)
+}
+
+/** 이 판의 이름들이 전부 한 줄로 들어가는 가장 큰 크기. */
+function nameSize(names: readonly string[]): string {
+  const widest = Math.max(0, ...names.map(lineWidth))
+  const step = NAME_STEPS.find(({ room }) => widest <= room)
+
+  return (step ?? NAME_STEPS[NAME_STEPS.length - 1]!).className
+}
+
+/**
  * 마지막 줄이 짧으면 가운데로 (§8.4 "5칸일 때 윗줄 3 · 아랫줄 2").
  *
  * 열을 여섯으로 잡고 카드가 두 열씩 차지한다 — 그래야 남은 한두 칸을 반 칸씩 밀어
@@ -376,11 +411,18 @@ function DesignBoard({
 }) {
   const { t } = useLocale()
 
+  const stems = block.papers.map((paper) =>
+    subjectNameStem(paper.theme, paper.variationKey),
+  )
+  /* 이름 크기는 판이 정한다 — 가장 긴 이름이 한 줄에 들어가는 크기를 넷이 같이 쓴다.
+     사전을 거친 뒤의 문자열로 재므로 언어를 바꾸면 그 언어의 이름으로 다시 잰다. */
+  const size = nameSize(stems.map((stem) => t(`${stem}.name`)))
+
   return (
     <div className="flex justify-center gap-2">
       {block.papers.map((paper, index) => {
         const id = idOf(paper)
-        const stem = subjectNameStem(paper.theme, paper.variationKey)
+        const stem = stems[index]!
 
         return (
           <button
@@ -400,7 +442,10 @@ function DesignBoard({
               </span>
               {/* Decision 015: this locale's name above, the other language
                   below. 도안의 이름이지 묶음의 이름이 아니다 (§8.6). */}
-              <span className="font-display text-2xl leading-tight text-ink">
+              <span
+                data-testid="card-name"
+                className={`font-display ${size} leading-tight text-ink`}
+              >
                 {t(`${stem}.name`)}
               </span>
               <span className="text-sm leading-tight text-ink-soft">
