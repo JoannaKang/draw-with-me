@@ -1,7 +1,7 @@
 # 핸드오버 — 다음 세션 시작점
 
-> 마지막 갱신: 2026-08-22 (카테고리 라운드 — 실기기 2차 관찰 반영 완료 시점).
-> 새 세션은 이 문서 → `Docs/records/decision-log.md`(001~063) → `Docs/design/` 순으로 읽으면
+> 마지막 갱신: 2026-08-22 (카테고리 라운드 + 아트 라운드 종결 — 8테마 전부 실작 시점).
+> 새 세션은 이 문서 → `Docs/records/decision-log.md`(001~064) → `Docs/design/` 순으로 읽으면
 > 전체 맥락이 복원된다. 작업 방식은 `.claude/skills/cto/SKILL.md`(CTO 오케스트레이션) 참고.
 
 ---
@@ -47,7 +47,8 @@
 src/lib/subjects/    themes·variations·rotation(기존) + categories.ts(6종·Design·대표·풀)
                      + silhouette.ts(SilhouetteArt 타입 + silhouetteArtOf 도안 해석 +
                        hasOwnSilhouette 자산 게이트 + OUTLINE_WIDTH 50/IDENTITY_WIDTH 30)
-                     + silhouetteArt/(실작: 공룡4·고양이·차 — 나머지 5종 실작 라운드 진행 중)
+                     + silhouetteArt/(**전부 실작** — 8테마 + 공룡 종 3, 임시 없음.
+                       기하 계약 테스트: dinosaurSpecies·themeArt + geometry.ts 헬퍼)
                      + playlist.ts(카테고리 블록 이어붙임 · first R4'/nextBlock R5')
                      + naming.ts(이름표 키 해석)
 src/lib/fill/        brush.ts(1.6W·필압 양자화) · coverage.ts(격자 집계) · reveal.ts(임계 하강)
@@ -77,9 +78,9 @@ useSyncExternalStore, 색·크기 리터럴 금지(globals.css 토큰만), 죽�
 
 ## 5. 다음 후보
 
-### (진행 중) 나머지 5종 실작 아트 라운드
-꽃·물고기·강아지·사과·나비 + 고양이 수염 — 자연·바다 카드의 임시 "덩어리" 해소가 목적
-(결정 063에서 오너 고지·수용). 기하 테스트는 공룡 종 선례(`geometry.ts`) 재사용.
+### ~~나머지 5종 실작 아트 라운드~~ ← **완료** (결정 064)
+8테마 전부 실작. 남은 아트 관찰 항목: 꽃(줄기·잎 뭉툭 — 5종 중 R1 최약) · 사과(꼭지·잎
+한 덩어리 인상) · 고양이 눈 점 획(트인 고리 재작업 — 다음 아트 패스).
 
 ### 후보 A — 실기기 관찰 라운드 (오너 주도, 코드 0)
 쌓인 관찰 항목: 채움 임계 60/40 · 자동 다음 20초/8초 · 새 굵기 50이 테이블 건너에서
