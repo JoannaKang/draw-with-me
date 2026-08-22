@@ -3,6 +3,9 @@ import type { ThemeSlug } from '../themes'
 import { DINOSAUR_SILHOUETTE } from './dinosaur'
 import { CAT_SILHOUETTE } from './cat'
 import { CAR_SILHOUETTE } from './car'
+import { STEGOSAURUS_SILHOUETTE } from './stegosaurus'
+import { PTERANODON_SILHOUETTE } from './pteranodon'
+import { TRICERATOPS_SILHOUETTE } from './triceratops'
 import {
   APPLE_SILHOUETTE,
   BUTTERFLY_SILHOUETTE,
@@ -28,4 +31,25 @@ export const SILHOUETTES: Record<ThemeSlug, SilhouetteArt> = {
   butterfly: BUTTERFLY_SILHOUETTE,
   apple: APPLE_SILHOUETTE,
   flower: FLOWER_SILHOUETTE,
+}
+
+/** 공룡 카테고리 안의 종 도안 (scratch-loop §8.6 · 결정 059). */
+export type DinosaurSpecies = 'stegosaurus' | 'pteranodon' | 'triceratops'
+
+/**
+ * 공룡 블록의 종 도안 셋 — 대표 공룡(`SILHOUETTES.dinosaur`) 옆에 서는 세 장.
+ *
+ * **`SILHOUETTES`(테마 Record)에 넣지 않는다.** 종은 테마가 아니다 — 스테고와
+ * 트리케라는 같은 공룡 테마 안의 **다른 도안**이고, 그 구분을 담을 자리는 카테고리
+ * 체계의 (카테고리, 도안) 쌍이지 여덟 칸짜리 테마 표가 아니다(§7.3 · §8.5). 재생
+ * 목록·S1b 도안 판·이름표가 이 셋을 집어 가는 배선은 다음 라운드 몫이고(§19 단계
+ * 1~2), 그때까지 여기는 **아트 자산의 보관처**이자 검수 페이지의 입력이다.
+ *
+ * 그래서 자산 게이트(§7.3)도 아직 열리지 않았다: 이 Record에 있다는 것이 곧 목록에
+ * 오른다는 뜻이 아니고, 아이 화면에서는 아무 데서도 이 셋에 닿지 않는다.
+ */
+export const DINOSAUR_SPECIES: Record<DinosaurSpecies, SilhouetteArt> = {
+  stegosaurus: STEGOSAURUS_SILHOUETTE,
+  pteranodon: PTERANODON_SILHOUETTE,
+  triceratops: TRICERATOPS_SILHOUETTE,
 }
