@@ -431,9 +431,29 @@ describe('FillingBoard — 공개 연출 (§6.3)', () => {
   })
 
   it('calls the subject by the name the dictionary already had (§6.4)', () => {
+    reveal({ art: { ...CORNER, theme: 'cat' } })
+
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('고양이 · Cat')
+  })
+
+  /**
+   * 대표 공룡만 테마 이름이 아니다 (결정 060 — 오너 확답).
+   *
+   * 종 셋과 나란히 서는 자리라 개체 이름이 있어야 이름표가 어휘 노출 장치로 돈다.
+   * 무리 이름 "공룡"은 S1a 카드가 계속 부른다 (§8.6).
+   */
+  it('calls the lead dinosaur 브라키오사우루스 (§8.6 · 결정 060)', () => {
     reveal({ art: { ...CORNER, theme: 'dinosaur' } })
 
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('공룡 · Dinosaur')
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent(
+      '브라키오사우루스 · Brachiosaurus',
+    )
+  })
+
+  it('calls a species design by its own name (결정 061)', () => {
+    reveal({ art: { ...CORNER, theme: 'dinosaur' }, variationKey: 'stegosaurus' })
+
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고 · Stegosaurus')
   })
 
   it('uses the variation name when the paper came from a variation card (§6.4)', () => {

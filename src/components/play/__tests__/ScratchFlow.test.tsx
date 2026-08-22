@@ -11,8 +11,8 @@ import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
-import { sessionPlaylist } from '@/lib/subjects/playlist'
-import { silhouetteArtFor } from '@/lib/subjects/silhouette'
+import { papers, sessionPlaylist } from '@/lib/subjects/playlist'
+import { silhouetteArtFor, silhouetteArtOf } from '@/lib/subjects/silhouette'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
@@ -170,7 +170,8 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(
       screen.getByTestId('scratch-alive-marks').querySelectorAll('path[data-colour]').length,
     ).toBe(3)
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('공룡')
+    /* 대표 공룡의 이름표는 「브라키오사우루스」다 (§8.6 · 결정 060). */
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('브라키오사우루스')
     expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
   })
 
@@ -330,7 +331,13 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
     expect(screen.queryByTestId('subject-boards')).toBeNull()
   })
 
-  it('두 번째 종이는 재생 목록의 다음이다 — 같은 테마가 잇달아 오지 않는다 (R3)', () => {
+  /**
+   * 공룡 다음에 다른 공룡이 온다 (§7.3 R1' · 결정 058).
+   *
+   * 원안(R3 — 같은 테마 연속 금지)은 오너 실기기 관찰로 뒤집혔다. 아이가 기대한 것은
+   * 같은 묶음의 다음 그림이었고, 금지되는 것은 **같은 도안**의 연속뿐이다 (R3').
+   */
+  it('두 번째 종이는 같은 블록의 다음 도안이다 — 다른 공룡이 온다 (R1\' · R3\')', () => {
     mountFlow()
     playOneRound('dinosaur')
 
@@ -338,9 +345,38 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
     tick(ARRIVAL_MS)
 
     const [firstPaper, secondPaper] = records()
-    expect(firstPaper!.theme).toBe('dinosaur')
-    expect(secondPaper!.theme).not.toBe('dinosaur')
-    expect(secondPaper!.theme).toBe(sessionPlaylist(0)[1]!.theme)
+    expect(firstPaper!.variationKey).toBe('plain')
+    expect(secondPaper).toMatchObject({
+      theme: 'dinosaur',
+      variationKey: 'stegosaurus',
+      /* 도안이 프리셋을 자체 지정한다 — 스테고는 걷는다 (§8.6). */
+      motion: 'walk',
+    })
+    expect(secondPaper!.variationKey).not.toBe(firstPaper!.variationKey)
+
+    const next = papers(sessionPlaylist(0))[1]!
+    expect(secondPaper!.theme).toBe(next.theme)
+    expect(secondPaper!.variationKey).toBe(next.variationKey)
+  })
+
+  /**
+   * 스테고 종이는 **스테고 실루엣**으로 오려진다 (§10.1 · 결정 061).
+   *
+   * 종 도안이 대표의 실루엣을 빌리면 그림이 보증하지 못하는 이름이 이름표에 선다 —
+   * 자산 게이트가 막는 것이 정확히 그 일이다 (§7.3).
+   */
+  it('종 도안은 자기 실루엣과 자기 이름으로 온다 (§10.1 · §8.6)', () => {
+    mountFlow()
+    playOneRound('dinosaur')
+
+    tick(MIN_WATCH_MS)
+    tick(ARRIVAL_MS)
+    fillUntilRevealed()
+
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고 · Stegosaurus')
+    expect(records()[1]!.scratch?.silhouette).toBe(
+      silhouetteArtOf('dinosaur', 'stegosaurus'),
+    )
   })
 
   it('새 종이는 빈 종이다 — 앞 장의 자국을 하나도 물려받지 않는다 (결정 056)', () => {
@@ -417,20 +453,61 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
 
   it('종이가 앉으면 레코드 하나가 생긴다 — 종이당 하나 (§11.2 생성 시점)', () => {
     mountFlow()
-    confirm('dinosaur', 'swim')
+    confirm('fish')
 
     tick(ARRIVAL_MS)
 
     expect(records()).toHaveLength(1)
     expect(records()[0]).toMatchObject({
-      theme: 'dinosaur',
-      variationKey: 'swim',
-      /* 변주가 프리셋을 자체 지정한다 — 테마 기본(run)이 아니다 (결정 025). */
+      theme: 'fish',
+      variationKey: 'plain',
+      /* 도안이 프리셋을 자체 지정한다 (결정 025 / D-30 · §8.6). */
       motion: 'swim',
       level: 1,
       stage: 'filling',
       scratch: null,
     })
+  })
+
+  /**
+   * 자산 게이트에 걸린 카드 — **조용히 그 소재 자신으로** (§7.3 · 결정 059).
+   *
+   * 소품 변주는 아직 자기 실루엣이 없어 재생 목록에 없다. 빌려 온 실루엣으로 내보내면
+   * 공이 없는 그림이 "공 물고 오는 강아지"라 불린다 — 그림이 보증하지 못하는 이름이다.
+   * 그렇다고 거절하지도 않는다: 아이가 가리킨 것은 **강아지**이지 동물 무리가 아니므로
+   * 강아지 종이가 그대로 온다 (CLAUDE.md 규칙 4).
+   */
+  it('아직 실루엣이 없는 변주를 고르면 그 소재의 plain이 온다 (§7.3 자산 게이트)', () => {
+    mountFlow()
+    confirm('dog', 'ball')
+
+    tick(ARRIVAL_MS)
+
+    expect(records()).toHaveLength(1)
+    expect(records()[0]).toMatchObject({
+      theme: 'dog',
+      variationKey: 'plain',
+      motion: 'walk',
+    })
+    /* 거절도, 흔들림도, 빈 화면도 없다 — 종이는 그대로 아이 앞에 있다. */
+    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
+  })
+
+  it('공룡은 plain이 곧 대표라 브라키오사우루스가 온다 (§8.6)', () => {
+    mountFlow()
+    confirm('dinosaur', 'swim')
+
+    tick(ARRIVAL_MS)
+    fillUntilRevealed()
+
+    expect(records()[0]).toMatchObject({
+      theme: 'dinosaur',
+      variationKey: 'plain',
+      motion: 'run',
+    })
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent(
+      '브라키오사우루스 · Brachiosaurus',
+    )
   })
 
   it('드러나면 그 시점의 종이가 서랍에 들어간다 (§11.2 갱신 시점)', () => {

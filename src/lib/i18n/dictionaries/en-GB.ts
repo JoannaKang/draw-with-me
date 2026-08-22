@@ -72,6 +72,18 @@ export const enGB: Messages = {
   'subject.apple.question': 'What kind of apple?',
   'subject.flower.question': 'What kind of flower?',
 
+  // ── Dinosaur design names (name tape) — scratch-loop §8.6 · §12.6, decisions 060·061.
+  //    The lead is the existing artwork renamed (a long neck is exactly how a
+  //    Brachiosaurus is known); the other three are the new species designs.
+  'variation.dinosaur.brachiosaurus.name': 'Brachiosaurus',
+  'variation.dinosaur.brachiosaurus.nameAlt': '브라키오사우루스',
+  'variation.dinosaur.stegosaurus.name': 'Stegosaurus',
+  'variation.dinosaur.stegosaurus.nameAlt': '스테고',
+  'variation.dinosaur.pteranodon.name': 'Pteranodon',
+  'variation.dinosaur.pteranodon.nameAlt': '프테라노돈',
+  'variation.dinosaur.triceratops.name': 'Triceratops',
+  'variation.dinosaur.triceratops.nameAlt': '트리케라',
+
   // ── Variation names (S1b cards) — theme-variations §3 · §5.
   //    The pair is flipped here: `name` is always this locale's (decision 015).
   'variation.dinosaur.football.name': 'Dinosaur playing football',

@@ -11,11 +11,18 @@ import { ScratchAliveBoard, ScratchArtworkLayers } from './ScratchAliveBoard'
 import { SubjectBoards } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
-import { first, paperAt, sessionPlaylist, type PaperChoice } from '@/lib/subjects/playlist'
+import { findDesign } from '@/lib/subjects/categories'
+import {
+  first,
+  nextBlock,
+  paperAt,
+  sessionPlaylist,
+  type PaperChoice,
+  type Playlist,
+} from '@/lib/subjects/playlist'
 import { currentRotation } from '@/lib/subjects/rotation'
-import { silhouetteArtFor } from '@/lib/subjects/silhouette'
+import { silhouetteArtOf } from '@/lib/subjects/silhouette'
 import { THEMES, type MotionPreset, type ThemeSlug } from '@/lib/subjects/themes'
-import { VARIATIONS } from '@/lib/subjects/variations'
 
 /**
  * 단계 1의 놀이 루프 — S1 → S2 → SF → S5 → S2 → … (scratch-loop §2.1 · 결정 052).
@@ -124,27 +131,28 @@ export function nextStage(stage: ScratchStage, event: ScratchEvent): ScratchStag
 /**
  * 이 그림이 살아나는 방식 (계약 10항 · `MOTION_PRESETS`).
  *
- * 변주가 프리셋을 자체 지정한다 (결정 025 / D-30 — 수영하는 공룡은 `swim`).
- * `plain`이거나 목록에 없으면 테마 기본 동작이다.
+ * **도안이 프리셋을 자체 지정한다** (결정 025 / D-30 — 수영하는 공룡은 `swim`, §8.6 —
+ * 프테라노돈은 `fly`). 카탈로그에 없는 값이면 테마 기본 동작이다.
  */
 function motionOf(theme: ThemeSlug, variationKey: string): MotionPreset {
-  const variation = VARIATIONS[theme].find((one) => one.slug === variationKey)
-  return variation?.motion ?? THEMES.find((one) => one.slug === theme)?.motion ?? 'bounce'
+  return (
+    findDesign(theme, variationKey)?.motion ??
+    THEMES.find((one) => one.slug === theme)?.motion ??
+    'bounce'
+  )
 }
 
 export function ScratchFlow({ paused = false }: { paused?: boolean }) {
   const [stage, setStage] = useState<ScratchStage>({ kind: 'subject' })
 
   /**
-   * 이 세션의 재생 목록 (§7.3 R2 · R7).
+   * 이 세션의 재생 목록 — 카테고리 블록을 이어붙인 줄 (§7.3 R1' · R2 · R7).
    *
    * 회전 값은 판이 서는 순간 한 번 읽고 세션 내내 그대로다 — S1의 노출 변주가 고정되는
-   * 것과 같은 시점, 같은 이유다 (결정 025). 아이나 보호자가 고르면 그 카드가 맨 앞으로
-   * 당겨지고 나머지 순서는 보존된다 (R4 · R5).
+   * 것과 같은 시점, 같은 이유다 (결정 025). 아이가 고르면 그 도안이 1번이고 그 블록이
+   * 1번 블록이며(R4'), 보호자가 고르면 그것이 다음 블록의 머리다(R5').
    */
-  const [list, setList] = useState<readonly PaperChoice[]>(() =>
-    sessionPlaylist(currentRotation()),
-  )
+  const [list, setList] = useState<Playlist>(() => sessionPlaylist(currentRotation()))
 
   /**
    * 종이가 오는 동안 집힌 색 (§4.1 · §4.4 `arriving` 행 · D-64).
@@ -236,11 +244,25 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
       {stage.kind === 'subject' ? (
         <SubjectBoards
           onConfirm={(theme, variationKey) => {
-            /* 아이가 가리킨 것이 다음 1번이다 — 나머지 줄은 그대로 (§7.3 R4 · R5). */
-            const pulled = first(list, theme, variationKey)
+            /*
+             * 두 갈래다 (§7.3).
+             *
+             * 세션 첫 확정은 아이의 것이라 **그 도안이 1번, 그 블록이 1번 블록**이고
+             * (R4'), 종이를 이미 펼친 뒤의 확정은 보호자가 코너 열쇠로 연 판에서 온
+             * 것이라 **다음 블록의 머리**가 된다 — 진행 중이던 블록의 잔여는 그 뒤로
+             * 순서를 지킨 채 밀린다 (R5'). 어느 쪽이든 한 장도 잃지 않는다.
+             *
+             * 아직 자기 실루엣이 없는 소품 변주 카드는 줄에 없으므로, 그 카드를 고르면
+             * 조용히 **그 소재 자신의 종이**로 내려앉는다 (자산 게이트 — `playlist.ts`).
+             */
+            const pulled =
+              sheets.current === 0
+                ? first(list, theme, variationKey)
+                : nextBlock(list, cursor.current, theme, variationKey)
+
             setList(pulled)
             cursor.current = 0
-            send({ kind: 'confirm', choice: pulled[0]!, sheet: freshPaper() })
+            send({ kind: 'confirm', choice: paperAt(pulled, 0), sheet: freshPaper() })
           }}
         />
       ) : stage.kind === 'paper' ? (
@@ -272,7 +294,8 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
         <FillingBoard
           /* 종이 한 장에 보드 하나 (결정 056). 새 종이는 빈 상태로 다시 태어난다. */
           key={stage.sheet}
-          silhouette={silhouetteArtFor(stage.choice.theme)}
+          /* 실루엣은 테마가 아니라 **도안**의 것이다 — 스테고는 스테고로 오려진다 (§10.1). */
+          silhouette={silhouetteArtOf(stage.choice.theme, stage.choice.variationKey)}
           theme={stage.choice.theme}
           variationKey={stage.choice.variationKey}
           /* 종이가 오는 동안 집은 색을 그대로 이어 든다 (§4.3 · D-64). */
