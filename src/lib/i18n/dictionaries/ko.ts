@@ -82,6 +82,8 @@ export const ko = {
   'subject.apple.nameAlt': 'Apple',
   'subject.flower.name': '꽃',
   'subject.flower.nameAlt': 'Flower',
+  'subject.elephant.name': '코끼리',
+  'subject.elephant.nameAlt': 'Elephant',
 
   // ── 공룡 도안 이름 (이름표) — scratch-loop §8.6 · §12.6 · 결정 060·061 ──
   // 대표는 개칭된 기존 실작(긴 목 = 브라키오의 R1 근거), 셋은 새 종 도안이다.

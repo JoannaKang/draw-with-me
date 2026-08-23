@@ -148,7 +148,7 @@ describe('SubjectBoards — the category board (S1a)', () => {
 
     expect(sheets('dinosaur')).toBe(2)
     expect(sheets('nature')).toBe(2)
-    expect(sheets('animal')).toBe(1)
+    expect(sheets('animal')).toBe(2)
     expect(sheets('vehicle')).toBe(0)
     expect(sheets('sea')).toBe(0)
   })
@@ -319,7 +319,7 @@ describe('SubjectBoards — the design board (S1b)', () => {
 
     // 자산 게이트로 얇아진 블록은 얇은 채로 선다 — 회색 칸을 채워 넣지 않는다.
     tapCategory('animal')
-    expect(cardIds('design')).toEqual(['cat-plain', 'dog-plain'])
+    expect(cardIds('design')).toEqual(['cat-plain', 'dog-plain', 'elephant-plain'])
 
     fireEvent.click(screen.getByRole('button', { name: '모두 보기' }))
     tapCategory('sea')

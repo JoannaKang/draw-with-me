@@ -48,7 +48,7 @@ describe('sessionPlaylist — 블록을 이어붙인 줄 (§7.3 R1\' · R2 · R7
     expect(keys(sessionPlaylist(0))).not.toEqual(keys(sessionPlaylist(1)))
   })
 
-  it('회전 0은 §7.3의 예시 그대로 열한 장이다', () => {
+  it('회전 0은 §7.3의 예시 그대로 — 동물 블록만 코끼리로 한 장 길다', () => {
     expect(keys(sessionPlaylist(0))).toEqual([
       'dinosaur/plain',
       'dinosaur/stegosaurus',
@@ -56,6 +56,7 @@ describe('sessionPlaylist — 블록을 이어붙인 줄 (§7.3 R1\' · R2 · R7
       'dinosaur/triceratops',
       'cat/plain',
       'dog/plain',
+      'elephant/plain',
       'car/plain',
       'flower/plain',
       'butterfly/plain',
@@ -67,6 +68,8 @@ describe('sessionPlaylist — 블록을 이어붙인 줄 (§7.3 R1\' · R2 · R7
   it('회전 1은 카테고리 순서와 블록 안 창이 함께 돈다 (§8.4 회전 표)', () => {
     expect(keys(sessionPlaylist(1))).toEqual([
       'cat/plain',
+      /* 동물 풀도 회전한다 — 대표(고양이) 뒤로 코끼리가 강아지보다 먼저 선다. */
+      'elephant/plain',
       'dog/plain',
       'car/plain',
       'flower/plain',
@@ -134,9 +137,9 @@ describe('sessionPlaylist — 자산 게이트 (§7.3 · 결정 059)', () => {
     }
   })
 
-  it('그래서 지금 도는 것은 plain 8 + 공룡 종 3 = 열한 장이다', () => {
+  it('그래서 지금 도는 것은 plain 9 + 공룡 종 3 = 열두 장이다', () => {
     for (const rotation of ROTATIONS) {
-      expect(papers(sessionPlaylist(rotation))).toHaveLength(11)
+      expect(papers(sessionPlaylist(rotation))).toHaveLength(12)
     }
   })
 
@@ -153,7 +156,7 @@ describe('sessionPlaylist — 자산 게이트 (§7.3 · 결정 059)', () => {
     expect(catalogue.some((one) => one.variationKey === 'football')).toBe(true)
     expect(
       catalogue.filter((one) => hasOwnSilhouette(one.theme, one.variationKey)),
-    ).toHaveLength(11)
+    ).toHaveLength(12)
   })
 })
 
@@ -204,7 +207,7 @@ describe("first — 아이가 고른 도안이 1번, 그 블록이 1번 블록 (
     for (const paper of papers(list)) {
       const pulled = first(list, paper.theme, paper.variationKey)
       expect(new Set(keys(pulled))).toEqual(new Set(keys(list)))
-      expect(papers(pulled)).toHaveLength(11)
+      expect(papers(pulled)).toHaveLength(12)
     }
   })
 
@@ -229,7 +232,7 @@ describe("first — 아이가 고른 도안이 1번, 그 블록이 1번 블록 (
 
     expect(pulled[0]!.category).toBe('animal')
     expect(papers(pulled)[0]).toEqual({ theme: 'dog', variationKey: PLAIN_CARD })
-    expect(papers(pulled)).toHaveLength(11)
+    expect(papers(pulled)).toHaveLength(12)
   })
 
   it('그 테마가 곧 대표면 대표가 온다 — 공룡 plain은 둘이 같은 자리다', () => {
@@ -239,7 +242,7 @@ describe("first — 아이가 고른 도안이 1번, 그 블록이 1번 블록 (
 
     expect(pulled[0]!.category).toBe('dinosaur')
     expect(papers(pulled)[0]).toEqual({ theme: 'dinosaur', variationKey: PLAIN_CARD })
-    expect(papers(pulled)).toHaveLength(11)
+    expect(papers(pulled)).toHaveLength(12)
   })
 
   it('모르는 카드도 같은 답이다 — 아이의 선택이 실패가 되지 않는다', () => {
@@ -297,6 +300,7 @@ describe("nextBlock — 보호자가 고른 것이 다음 블록의 머리 (§7.
       'dinosaur/stegosaurus',
       'cat/plain',
       'dog/plain',
+      'elephant/plain',
       'car/plain',
       'flower/plain',
       'butterfly/plain',
@@ -327,11 +331,11 @@ describe("nextBlock — 보호자가 고른 것이 다음 블록의 머리 (§7.
   it('한 장도 잃지 않는다 — 밀린 종이는 잃은 것이 아니다 (§13)', () => {
     const list = sessionPlaylist(2)
 
-    for (let played = 0; played < 11; played += 1) {
+    for (let played = 0; played < 12; played += 1) {
       for (const paper of papers(list)) {
         const pulled = nextBlock(list, played, paper.theme, paper.variationKey)
         expect(new Set(keys(pulled))).toEqual(new Set(keys(list)))
-        expect(papers(pulled)).toHaveLength(11)
+        expect(papers(pulled)).toHaveLength(12)
         expect(repeats(pulled)).toBe(0)
       }
     }

@@ -56,6 +56,7 @@ const CASES: ReadonlyArray<{ readonly theme: ThemeSlug; readonly name: string }>
   { theme: 'dog', name: '강아지' },
   { theme: 'apple', name: '사과' },
   { theme: 'butterfly', name: '나비' },
+  { theme: 'elephant', name: '코끼리' },
 ]
 
 describe.each(CASES)('$name silhouette art', ({ theme }) => {
@@ -135,6 +136,52 @@ describe('강아지의 귀 곡선 (§10.2 R1 · 결정 061 선례)', () => {
   it('stays inside the head — 획이 실루엣 밖으로 새지 않는다', () => {
     for (const point of samplePath(ear)) {
       expect(isInside(point, polygon)).toBe(true)
+    }
+  })
+})
+
+describe('코끼리의 코와 귀 (§10.2 R1 · 아홉 번째 테마)', () => {
+  const art = SILHOUETTES.elephant
+  const polygon = closedPolygon(art.silhouette)
+  const ear = art.outlines[1]
+
+  it('floats the ear stroke clear of the boundary at both ends — 강아지 귀와 같은 처방', () => {
+    const points = samplePath(ear)
+
+    for (const end of [points[0], points[points.length - 1]]) {
+      expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+    }
+  })
+
+  it('keeps every identity stroke inside the shape — 획이 실루엣 밖으로 새지 않는다', () => {
+    for (const outline of art.outlines.slice(1)) {
+      for (const point of samplePath(outline)) {
+        expect(isInside(point, polygon)).toBe(true)
+      }
+    }
+  })
+
+  /**
+   * **코는 전 구간이 붓 두 폭이다** (R6 · 아트 브리프).
+   *
+   * 잘록 자(`narrowestWaist`)는 가장자리 560 이내에 갇힌 가느다람을 보지 않으므로
+   * (끝 마감분 예외), 코처럼 몸통에서 뻗어 나온 긴 돌기의 밑동만 재고 끝 쪽은 놓친다.
+   * 코가 이 도안의 R1 식별자인 이상 그 폭은 따로 잰다 — 얇아지는 순간 코끼리가 아니라
+   * 뿔 달린 덩어리가 된다.
+   */
+  it('keeps the trunk two brush-widths wide down its length (R6)', () => {
+    /* 코 구간을 가로지르는 높이들 — 입에서 갈라진 뒤부터 마감 캡 위까지. */
+    for (const y of [560, 620, 680, 740]) {
+      /* 그 높이의 오른쪽 끝 두 교점이 코의 양 모서리다 — 코가 이 도안의 최전방이다. */
+      const crossings = polygon
+        .map((point, index) => [point, polygon[(index + 1) % polygon.length]] as const)
+        .filter(([a, b]) => (a.y > y) !== (b.y > y))
+        .map(([a, b]) => a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+        .sort((one, other) => one - other)
+        .slice(-2)
+
+      expect(crossings).toHaveLength(2)
+      expect(crossings[1] - crossings[0]).toBeGreaterThanOrEqual(MIN_WAIST)
     }
   })
 })

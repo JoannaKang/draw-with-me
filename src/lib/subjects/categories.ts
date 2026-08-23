@@ -91,6 +91,7 @@ const THEME_CATEGORY: Record<ThemeSlug, CategorySlug> = {
   butterfly: 'nature',
   apple: 'nature',
   fish: 'sea',
+  elephant: 'animal',
 }
 
 /**
@@ -156,7 +157,8 @@ export const CATEGORIES: readonly Category[] = [
   {
     slug: 'animal',
     lead: plain('cat'),
-    pool: [plain('dog'), ...props('cat'), ...props('dog')],
+    /* 고양이 · 강아지 · 코끼리 — 다른 종이 먼저다 (C5). */
+    pool: [plain('dog'), plain('elephant'), ...props('cat'), ...props('dog')],
   },
   {
     slug: 'vehicle',

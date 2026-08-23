@@ -6,11 +6,24 @@ import { ko } from '@/lib/i18n/dictionaries/ko'
 
 const THEME_SLUGS = THEMES.map((theme) => theme.slug)
 
+/**
+ * 원년 여덟 — 넷씩의 소품 풀을 가진 테마들.
+ *
+ * 넷이라는 수는 카드 판이 테마마다 넉 장을 요구하던 때의 것이다. 판이 카테고리 블록으로
+ * 바뀐 뒤(§8.4) 새로 오는 테마는 빈 풀로 시작할 수 있으므로(코끼리), "모든 테마가 넷"은
+ * 더 이상 카탈로그 전체의 규칙이 아니다.
+ */
+const POOLED_SLUGS = THEME_SLUGS.filter((slug) => slug !== 'elephant')
+
 describe('VARIATIONS — the catalogue', () => {
-  it('gives every theme a pool of four (theme-variations §3, decision 025)', () => {
-    for (const slug of THEME_SLUGS) {
+  it('gives the original eight a pool of four (theme-variations §3, decision 025)', () => {
+    for (const slug of POOLED_SLUGS) {
       expect(VARIATIONS[slug]).toHaveLength(4)
     }
+  })
+
+  it('lets a new theme arrive with no props at all — 코끼리는 빈 풀이다', () => {
+    expect(VARIATIONS.elephant).toHaveLength(0)
   })
 
   it('holds the dinosaur pool exactly as the catalogue writes it', () => {

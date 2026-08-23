@@ -47,7 +47,7 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
     expect(lead('space')).toBeNull()
   })
 
-  it('여덟 테마가 §8.5 매핑 그대로 소속된다 — 사과는 자연이다 (결정 060)', () => {
+  it('모든 테마가 §8.5 매핑 그대로 소속된다 — 사과는 자연이다 (결정 060)', () => {
     const expected: Record<ThemeSlug, CategorySlug> = {
       dinosaur: 'dinosaur',
       cat: 'animal',
@@ -57,6 +57,7 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
       butterfly: 'nature',
       apple: 'nature',
       fish: 'sea',
+      elephant: 'animal',
     }
 
     for (const theme of THEMES) {
@@ -77,8 +78,8 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
       }
     }
 
-    /* 8 plain + 32 소품 변주 + 공룡 종 3 = 43. 삭제 0 (§8.5). */
-    expect(seen.size).toBe(43)
+    /* 9 plain + 32 소품 변주 + 공룡 종 3 = 44. 삭제 0 (§8.5). */
+    expect(seen.size).toBe(44)
   })
 
   it('공룡 블록의 풀 순서는 다른 종 먼저, 소품 변주 나중이다 (C5 · §8.6)', () => {
@@ -101,7 +102,7 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
         key(one.theme, one.variationKey),
       )
 
-    expect(pool('animal').slice(0, 1)).toEqual(['dog/plain'])
+    expect(pool('animal').slice(0, 2)).toEqual(['dog/plain', 'elephant/plain'])
     expect(pool('nature').slice(0, 2)).toEqual(['butterfly/plain', 'apple/plain'])
   })
 

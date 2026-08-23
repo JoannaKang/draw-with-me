@@ -10,17 +10,18 @@ import { DOG_COLOURING } from '../dog'
 import { FISH_COLOURING } from '../fish'
 import { FLOWER_COLOURING } from '../flower'
 import { colouringArtFor } from '@/lib/subjects/artRegistry'
-import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
+import { THEMES, type StageTwoThemeSlug } from '@/lib/subjects/themes'
 import type { ColouringArt } from '@/lib/subjects/colouring'
 
 /**
- * 여덟 테마의 색칠 자산 — 하나도 빠짐없이, 같은 계약으로.
+ * 원년 여덟 테마의 색칠 자산 — 하나도 빠짐없이, 같은 계약으로.
  *
- * 테마가 아홉 번째로 늘어나면 `ART`가 타입 에러로 먼저 걸린다: 칠할 수 없는 종이가
- * 아이 앞에 놓이는 경로를 자산 쪽에서 막는다.
+ * 단계 2 자산을 가진 테마가 하나 늘면 `ART`가 타입 에러로 먼저 걸린다: 칠할 수 없는
+ * 종이가 아이 앞에 놓이는 경로를 자산 쪽에서 막는다. 단계 1만 갖고 온 테마(코끼리)는
+ * 이 자의 대상이 아니다 — `tracingArt.test.ts`의 같은 주석을 보라.
  */
 
-const ART: Record<ThemeSlug, ColouringArt> = {
+const ART: Record<StageTwoThemeSlug, ColouringArt> = {
   dinosaur: DINOSAUR_COLOURING,
   cat: CAT_COLOURING,
   dog: DOG_COLOURING,
@@ -31,7 +32,17 @@ const ART: Record<ThemeSlug, ColouringArt> = {
   flower: FLOWER_COLOURING,
 }
 
-describe.each(THEMES.map((theme) => theme.slug))('%s colouring art', (slug) => {
+const STAGE_TWO = Object.keys(ART) as readonly StageTwoThemeSlug[]
+
+describe('the stage-two roster', () => {
+  it('covers every theme but the elephant — 빠뜨린 자산은 여기서 드러난다', () => {
+    expect(STAGE_TWO).toEqual(
+      THEMES.map((theme) => theme.slug).filter((slug) => slug !== 'elephant'),
+    )
+  })
+})
+
+describe.each(STAGE_TWO)('%s colouring art', (slug) => {
   const art = ART[slug]
 
   it('belongs to its own theme', () => {

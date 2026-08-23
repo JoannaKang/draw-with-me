@@ -10,17 +10,22 @@ import { DOG_TRACING } from '../dog'
 import { FISH_TRACING } from '../fish'
 import { FLOWER_TRACING } from '../flower'
 import { tracingArtFor } from '../../artRegistry'
-import { THEMES, type ThemeSlug } from '../../themes'
+import { THEMES, type StageTwoThemeSlug } from '../../themes'
 import type { TracingArt } from '../../tracing'
 
 /**
- * 여덟 테마의 따라 그리기 자산 — 하나도 빠짐없이, 같은 계약으로.
+ * 원년 여덟 테마의 따라 그리기 자산 — 하나도 빠짐없이, 같은 계약으로.
  *
  * 자산 라운드가 끝난 뒤로 "어느 테마를 골라도 자기 도안이 나온다"는 것은 화면의 약속이
- * 아니라 이 파일의 약속이다. 테마가 아홉 번째로 늘어나면 `ART`가 타입 에러로 먼저 걸린다.
+ * 아니라 이 파일의 약속이다. 단계 2 자산을 가진 테마가 하나 늘면 `ART`가 타입 에러로
+ * 먼저 걸린다.
+ *
+ * **자는 `StageTwoThemeSlug`다.** 단계 2가 휴면인 동안 새로 오는 테마는 단계 1 실루엣만
+ * 갖고 오므로(코끼리, `artRegistry.ts`), 아홉 칸을 요구하는 자를 대면 "아직 안 그렸다"가
+ * 회귀로 불린다 — 결정 055가 자리표시자에 크기 자를 대지 않은 것과 같은 판단이다.
  */
 
-const ART: Record<ThemeSlug, TracingArt> = {
+const ART: Record<StageTwoThemeSlug, TracingArt> = {
   dinosaur: DINOSAUR_TRACING,
   cat: CAT_TRACING,
   dog: DOG_TRACING,
@@ -31,7 +36,17 @@ const ART: Record<ThemeSlug, TracingArt> = {
   flower: FLOWER_TRACING,
 }
 
-describe.each(THEMES.map((theme) => theme.slug))('%s tracing art', (slug) => {
+const STAGE_TWO = Object.keys(ART) as readonly StageTwoThemeSlug[]
+
+describe('the stage-two roster', () => {
+  it('covers every theme but the elephant — 빠뜨린 자산은 여기서 드러난다', () => {
+    expect(STAGE_TWO).toEqual(
+      THEMES.map((theme) => theme.slug).filter((slug) => slug !== 'elephant'),
+    )
+  })
+})
+
+describe.each(STAGE_TWO)('%s tracing art', (slug) => {
   const art = ART[slug]
 
   it('belongs to its own theme', () => {

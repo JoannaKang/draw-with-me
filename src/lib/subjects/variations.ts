@@ -1,7 +1,8 @@
 import type { MotionPreset, ThemeSlug } from './themes'
 
 /**
- * The variation catalogue — eight pools of four (theme-variations §3).
+ * The variation catalogue — the original eight pools of four (theme-variations
+ * §3), plus an empty pool for every theme that arrives without props.
  *
  * Data only, like `themes.ts`: the names live in the dictionary under
  * `${key}.name` / `.nameAlt` (§5 of that document, decision 015). The stem is
@@ -123,6 +124,15 @@ export const VARIATIONS = {
     { slug: 'watering', theme: 'flower', motion: 'bounce', prop: 'wateringCan', key: 'variation.flower.watering' },
     { slug: 'butterfly', theme: 'flower', motion: 'bounce', prop: 'butterfly', key: 'variation.flower.butterfly' },
   ],
+
+  /*
+   * 3.9 코끼리 — 소품 변주 없이 시작한다.
+   *
+   * 원년 여덟의 넷씩은 카드 판(S1b)이 테마마다 넉 장을 필요로 하던 때의 수다. 지금
+   * 판에 서는 것은 카테고리 블록이고(§8.4), 소품 변주는 자기 실루엣이 없어 어차피
+   * 목록에 오르지 않는다(§7.3 자산 게이트) — 이름만 넷 더 만드는 대신 빈 풀로 둔다.
+   */
+  elephant: [],
 } as const satisfies Record<ThemeSlug, readonly VariationShape[]>
 
 export type Variation = (typeof VARIATIONS)[ThemeSlug][number]
