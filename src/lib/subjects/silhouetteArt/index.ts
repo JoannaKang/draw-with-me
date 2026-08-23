@@ -11,13 +11,15 @@ import { FISH_SILHOUETTE } from './fish'
 import { BUTTERFLY_SILHOUETTE } from './butterfly'
 import { APPLE_SILHOUETTE } from './apple'
 import { FLOWER_SILHOUETTE } from './flower'
+import { ELEPHANT_SILHOUETTE } from './elephant'
 
 /**
  * 테마 → 실루엣 자산 (scratch-loop §10.4 A5의 첫 배포 게이트).
  *
- * **여덟 전부 실작이다.** 공룡·고양이·자동차가 먼저 왔고(결정 052·055), 남은 다섯
+ * **전부 실작이다.** 공룡·고양이·자동차가 먼저 왔고(결정 052·055), 남은 다섯
  * (강아지·물고기·나비·사과·꽃)이 결정 063이 예고한 아트 라운드에서 볼록 껍질 자리표시자를
  * 대신했다. 자리표시자 파일은 남는 참조가 없어 삭제했다 — 이제 임시인 도안은 없다.
+ * 코끼리는 원년 여덟 뒤에 처음으로 **단계 1 자산만 갖고 온 테마**다 (§10.4 A3).
  */
 export const SILHOUETTES: Record<ThemeSlug, SilhouetteArt> = {
   dinosaur: DINOSAUR_SILHOUETTE,
@@ -28,6 +30,7 @@ export const SILHOUETTES: Record<ThemeSlug, SilhouetteArt> = {
   butterfly: BUTTERFLY_SILHOUETTE,
   apple: APPLE_SILHOUETTE,
   flower: FLOWER_SILHOUETTE,
+  elephant: ELEPHANT_SILHOUETTE,
 }
 
 /** 공룡 카테고리 안의 종 도안 (scratch-loop §8.6 · 결정 059). */

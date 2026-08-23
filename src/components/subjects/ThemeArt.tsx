@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { ThemeSlug } from '@/lib/subjects/themes'
 
 /**
- * The eight theme drawings (flows §6.5).
+ * The theme drawings (flows §6.5) — the original eight and the elephant.
  *
  * The child's only cue for choosing is the picture, so each one has to be
  * recognisable with the words covered up (flows §6.4). **This is the drawing
@@ -45,6 +45,9 @@ export const THEME_TINT: Record<ThemeSlug, string> = {
   butterfly: 'var(--color-point-pink)',
   apple: 'var(--color-point-red)',
   flower: 'var(--color-mustard)',
+  /* 물고기와 같은 파랑을 나눠 쓴다 — 둘은 서로 다른 카테고리에 있어 한 판에서 만나지
+     않고, 소재 하나에 토큰 하나를 더 뽑는 것은 팔레트를 늘리는 일이다. */
+  elephant: 'var(--color-point-blue)',
 }
 
 function Art({ slug, children }: { slug: ThemeSlug; children: ReactNode }) {
@@ -397,6 +400,45 @@ function Flower() {
   )
 }
 
+/**
+ * 코끼리 — a standing elephant: a barrel body on two pillar legs, a head bigger
+ * than the body is deep, a fanned ear and a thick wrinkled trunk.
+ *
+ * Ear and head are one closed outline with the ear's front edge drawn inside it
+ * — the same trick the silhouette layer uses (`silhouetteArt/elephant.ts`): a
+ * separate ear lobe would read as a lump behind the head. The trunk is what a
+ * two-year-old sees first, so it is thick enough to survive being shrunk to a
+ * 96px tile, and it bends forward at the tip — a straight one reads as a third
+ * leg, which is exactly how the drafts of the silhouette kept failing.
+ */
+function Elephant() {
+  return (
+    <Art slug="elephant">
+      <path
+        d={
+          'M 36 10.5 C 40 10.8 43.4 13.4 44.2 17.4 C 44.6 19.6 44.4 21.6 44 23.2' +
+          ' C 44.6 26.6 44.8 30.4 44.4 34 C 44.2 36.6 43.4 38.8 42 40' +
+          ' C 40.6 41.2 38.8 40.8 38.2 39.4 C 37.6 38 38 36.2 38.2 34.4' +
+          ' C 38.4 31.6 38 29 37 27.2 C 35.6 28 34 28.4 32.4 28.4' +
+          ' C 31 28.4 29.6 28.2 28.4 27.8 C 28.6 31 28.6 34.6 28.4 37.6' +
+          ' C 28.3 39.6 27.8 41.4 26.6 42 C 25.2 42.6 23.4 42.2 22.8 41' +
+          ' C 22.2 39.8 22.4 38 22.4 36 C 22.4 33.6 22.6 31.2 22.4 29.4' +
+          ' C 20 29.6 17.2 29.6 14.8 29.4 C 14.8 31.6 14.9 34.4 14.8 37' +
+          ' C 14.7 39 14.4 41 13.2 41.8 C 11.8 42.6 10 42.2 9.4 41' +
+          ' C 8.8 39.8 9 38 9 36 C 9 33.6 9.2 31.2 8.8 29' +
+          ' C 7.4 27.4 6.6 25 6.6 22.4 C 6.6 19.6 7.4 17 9 15.2' +
+          ' C 10.8 13.4 13.6 12.6 16.4 12.4 C 20 12.2 24 12.2 27.4 12.6' +
+          ' C 29 11.6 30.6 10.8 32.4 10.5 C 33.6 10.4 34.8 10.4 36 10.5 Z'
+        }
+      />
+      <path d="M 32.6 12.6 C 35.6 14.6 35.8 18.6 33.4 21.4" fill="none" />
+      <Dot cx={39.8} cy={17.4} />
+      <path d="M 36.6 21.6 C 37.8 23.2 39.8 23.4 41 22.2" fill="none" />
+      <path d="M 39.6 30.6 C 40.9 31.2 42.4 31.4 43.6 31" fill="none" />
+    </Art>
+  )
+}
+
 const ART: Record<ThemeSlug, () => ReactNode> = {
   dinosaur: Dinosaur,
   cat: Cat,
@@ -406,6 +448,7 @@ const ART: Record<ThemeSlug, () => ReactNode> = {
   butterfly: Butterfly,
   apple: Apple,
   flower: Flower,
+  elephant: Elephant,
 }
 
 /**
