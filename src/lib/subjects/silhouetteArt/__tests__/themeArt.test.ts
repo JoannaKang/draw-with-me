@@ -66,6 +66,13 @@ const CASES: ReadonlyArray<{ readonly theme: ThemeSlug; readonly name: string }>
   { theme: 'elephant', name: '코끼리' },
   /* 고양이는 그림체 전환 파일럿에서 다시 그려지며 이 자에 합류했다 (결정 067). */
   { theme: 'cat', name: '고양이' },
+  /**
+   * 공룡·자동차는 이 자를 지나지 않고 있었다 — 결정 055가 실작 셋으로 남겨 둔 자산이라
+   * "실작 교체 라운드에서 붙인다"의 대상이 아니었기 때문이다. 그림체 일괄 전환에서 둘 다
+   * 다시 그려지므로 여기서 합류시킨다 (결정 067).
+   */
+  { theme: 'dinosaur', name: '브라키오사우루스' },
+  { theme: 'car', name: '자동차' },
 ]
 
 describe.each(CASES)('$name silhouette art', ({ theme }) => {
@@ -390,5 +397,214 @@ describe('코끼리 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정
         expect(isInside(point, polygon)).toBe(true)
       }
     }
+  })
+})
+
+/**
+ * 브라키오사우루스 — 전신형 카와이 옆모습 (그림체 일괄 전환 · 결정 067).
+ *
+ * **긴 목이 이 도안의 전부다** (§8.6의 R1 검수 문장). 카와이 비율은 머리를 키우라고
+ * 하는데, 목의 굵기가 붓 자(200)에 묶여 있는 이상 머리를 키울수록 목은 짧아 보인다 —
+ * 그 둘이 맞부딪히는 자리가 이 도안이다. 답은 목을 **가늘게가 아니라 길게**: 굵기는
+ * 200을 겨우 넘기는 곳에 두고, 몸에서 머리까지의 거리를 벌려 등선 위 250 넘게 솟게
+ * 했다. 등에 능선 물결은 두지 않았다 — 같은 블록에서 골판(스테고)과 첫인상이 겹친다.
+ */
+describe('브라키오사우루스 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정 067)', () => {
+  const art = SILHOUETTES.dinosaur
+  const polygon = closedPolygon(art.silhouette)
+  const box = boundingBox(polygon)
+  const smile = art.outlines[1]
+  const eye = (art.dots ?? [])[0]
+
+  it('faces right (R2)', () => {
+    expect(eye.cx).toBeGreaterThan((box.minX + box.maxX) / 2)
+
+    const front = polygon.reduce((one, other) => (other.x > one.x ? other : one))
+    expect(front.x).toBeGreaterThan(eye.cx)
+    expect(front.y).toBeGreaterThan(eye.cy)
+  })
+
+  /**
+   * **머리가 등선 위로 목 하나만큼 솟는다** (R1 — 긴 목).
+   *
+   * 코끼리에도 같은 자를 대지만(`elephant.ts`) 문턱이 다르다: 코끼리는 100, 여기는
+   * 250이다. 그 차이가 곧 목이다 — 100이면 머리가 어깨 위에 얹힌 것이고, 250이면
+   * 사이에 무언가가 있다는 뜻이다.
+   */
+  it('carries the head a neck above the back — 긴 목이 첫 신호다 (R1)', () => {
+    const back = box.minX + 0.2 * (box.maxX - box.minX)
+    expect(topAt(polygon, eye.cx)).toBeLessThan(topAt(polygon, back) - 250)
+
+    const crown = polygon.reduce((one, other) => (other.y < one.y ? other : one))
+    expect(crown.x).toBeGreaterThan(box.minX + 0.6 * (box.maxX - box.minX))
+  })
+
+  it('stands on two stubby humps (카와이 비율)', () => {
+    expect(crossingsAt(polygon, 760)).toHaveLength(2)
+    expect(crossingsAt(polygon, 870)).toHaveLength(4)
+  })
+
+  it('smiles small on the snout, in front of and below the eye (R10)', () => {
+    const points = samplePath(smile)
+    const middle = points[Math.floor(points.length / 2)]
+
+    expect(middle.y).toBeGreaterThan(points[0].y)
+    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
+    for (const point of points) {
+      expect(point.x).toBeGreaterThan(eye.cx)
+      expect(point.y).toBeGreaterThan(eye.cy)
+    }
+  })
+
+  it('sets one big filled dot for the eye (결정 067)', () => {
+    expect(art.dots).toHaveLength(1)
+    expect(eye.r).toBeGreaterThanOrEqual(50)
+    expect(eye.r).toBeLessThanOrEqual(60)
+  })
+})
+
+/**
+ * 물고기 — 전신형 카와이 옆모습 (그림체 일괄 전환 · 결정 067).
+ *
+ * 1차 실작이 세운 셋(**갈라진 꼬리** · 눈 · 아가미)은 그대로 남고 비율만 바뀌었다:
+ * 몸이 통통해지고, 지느러미가 뾰족한 봉우리에서 둥근 혹이 되고, 고리 눈이 채운 점
+ * 하나가 됐다. 얼굴형이 아닌 이유는 명백하다 — 물고기 얼굴만 정면으로 그리면 그것이
+ * 물고기인지 아무도 모른다.
+ */
+describe('물고기 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정 067)', () => {
+  const art = SILHOUETTES.fish
+  const polygon = closedPolygon(art.silhouette)
+  const box = boundingBox(polygon)
+  const [, gill, smile] = art.outlines
+  const eye = (art.dots ?? [])[0]
+
+  it('faces right (R2)', () => {
+    expect(eye.cx).toBeGreaterThan((box.minX + box.maxX) / 2)
+
+    const front = polygon.reduce((one, other) => (other.x > one.x ? other : one))
+    expect(front.x).toBeGreaterThan(eye.cx)
+  })
+
+  /**
+   * **꼬리가 뒤에서 갈라진다** (R1).
+   *
+   * 꼬리 높이에서 경계가 넷으로 갈리고 몸통 높이에서 둘로 갈리면, 뒤쪽 덩어리가 둘로
+   * 나뉘어 있고 몸은 하나라는 뜻이다 — 그것이 부채꼴 꼬리다. 갈래가 붙으면 이 형상은
+   * 꼬리 없는 알이 된다.
+   */
+  it('forks the tail behind a single body (R1)', () => {
+    expect(crossingsAt(polygon, 300)).toHaveLength(4)
+    expect(crossingsAt(polygon, 500)).toHaveLength(2)
+  })
+
+  it('lifts a round dorsal fin above the back', () => {
+    const crown = polygon.reduce((one, other) => (other.y < one.y ? other : one))
+    expect(crown.x).toBeLessThan(eye.cx)
+    expect(crown.y).toBeLessThan(topAt(polygon, eye.cx) - 100)
+  })
+
+  it('runs the gill behind the eye — 머리와 몸통을 가르는 곡선이다 (R1)', () => {
+    for (const point of samplePath(gill)) {
+      expect(point.x).toBeLessThan(eye.cx)
+    }
+  })
+
+  it('smiles small, below the eye (R10)', () => {
+    const points = samplePath(smile)
+    const middle = points[Math.floor(points.length / 2)]
+
+    expect(middle.y).toBeGreaterThan(points[0].y)
+    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
+    for (const point of points) expect(point.y).toBeGreaterThan(eye.cy)
+  })
+
+  it('sets one big filled dot for the eye (결정 067)', () => {
+    expect(art.dots).toHaveLength(1)
+    expect(eye.r).toBeGreaterThanOrEqual(50)
+    expect(eye.r).toBeLessThanOrEqual(60)
+  })
+})
+
+/**
+ * 자동차 — 카와이 옆모습, **앞유리에 얼굴** (그림체 일괄 전환 · 결정 067).
+ *
+ * 1차 실작이 R1을 지우던 셋 중 둘(부푼 바퀴 둘 · 솟은 캐빈)은 그대로다. 바뀐 것은
+ * 셋째다: **창문 허리선이 얼굴로 교체됐다.** 그 선이 하던 일은 "여기가 캐빈이다"를
+ * 말하는 것이었고, 앞유리에 찍힌 점 눈 둘과 그 아래 웃음은 같은 일을 더 분명하게
+ * 한다 — 두 살은 물활론의 한복판에 있어서 얼굴 있는 차를 이상하게 여기지 않는다
+ * (PRD 2장). 바퀴 축은 획이 아니라 점으로 갔다: 30굵기 고리는 지름 380짜리 바퀴
+ * 안에서 갈고리로 읽혔다.
+ */
+describe('자동차 — 카와이 옆모습 · 앞유리의 얼굴 (§10.2 R1 · R3 · 결정 067)', () => {
+  const art = SILHOUETTES.car
+  const polygon = closedPolygon(art.silhouette)
+  const box = boundingBox(polygon)
+  const smile = art.outlines[1]
+  const dots = art.dots ?? []
+  const [leftEye, rightEye, rearHub, frontHub] = dots
+
+  /** 그 높이에서 x를 품는 덩어리의 가운데 — 축이 바퀴 한가운데 있는지 재는 자. */
+  const centreOfLumpAt = (x: number, y: number): number => {
+    const crossings = crossingsAt(polygon, y)
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      if (x >= crossings[i] && x <= crossings[i + 1]) {
+        return (crossings[i] + crossings[i + 1]) / 2
+      }
+    }
+    return NaN
+  }
+
+  /**
+   * **바퀴 둘은 실루엣이 진다** (R3 — 자동차의 정체성 부위는 바퀴다).
+   *
+   * 차체 높이에서 하나이던 덩어리가 바퀴 높이에서 둘로 갈린다. 갈리지 않으면 그것은
+   * 바퀴가 아니라 차 밑에 붙은 받침이다.
+   */
+  it('rolls on two wheels the silhouette itself makes (R3)', () => {
+    expect(crossingsAt(polygon, 600)).toHaveLength(2)
+    expect(crossingsAt(polygon, 880)).toHaveLength(4)
+  })
+
+  it('raises the cabin above both boot and bonnet (R1)', () => {
+    const crown = polygon.reduce((one, other) => (other.y < one.y ? other : one))
+    const boot = box.minX + 0.2 * (box.maxX - box.minX)
+    const bonnet = box.maxX - 0.2 * (box.maxX - box.minX)
+
+    expect(crown.y).toBeLessThan(topAt(polygon, boot) - 80)
+    expect(crown.y).toBeLessThan(topAt(polygon, bonnet) - 80)
+  })
+
+  /**
+   * **점 넷 — 눈 둘과 바퀴 축 둘** (결정 067의 상한이 정확히 넷이다).
+   *
+   * 넷이 다 같은 까만 점이라 자리와 크기가 역할을 가른다: 눈은 위에서 나란히, 축은
+   * 아래에서 각자의 바퀴 한가운데. 축이 바퀴 가운데를 벗어나면 굴러가는 바퀴가 아니라
+   * 바퀴에 박힌 못이 된다.
+   */
+  it('sets two eyes in the windscreen and one hub in each wheel (결정 067)', () => {
+    expect(dots).toHaveLength(4)
+
+    expect(leftEye.r).toBe(rightEye.r)
+    expect(leftEye.cy).toBe(rightEye.cy)
+    expect(rightEye.cx).toBeGreaterThan(leftEye.cx)
+
+    expect(rearHub.cy).toBe(frontHub.cy)
+    expect(rearHub.cy).toBeGreaterThan(leftEye.cy + 300)
+    expect(frontHub.cx).toBeGreaterThan(rearHub.cx)
+
+    for (const hub of [rearHub, frontHub]) {
+      expect(Math.abs(hub.cx - centreOfLumpAt(hub.cx, hub.cy))).toBeLessThanOrEqual(30)
+    }
+  })
+
+  it('smiles once, under the two eyes (R10)', () => {
+    const points = samplePath(smile)
+    const middle = points[Math.floor(points.length / 2)]
+
+    expect(middle.y).toBeGreaterThan(points[0].y)
+    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
+    expect(middle.x).toBeGreaterThan(leftEye.cx)
+    expect(middle.x).toBeLessThan(rightEye.cx)
+    for (const point of points) expect(point.y).toBeGreaterThan(leftEye.cy)
   })
 })

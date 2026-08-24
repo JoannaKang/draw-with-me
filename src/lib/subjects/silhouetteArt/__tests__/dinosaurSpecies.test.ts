@@ -4,16 +4,18 @@ import { itKeepsTheSilhouetteContract } from './contract'
 import {
   boundingBox,
   closedPolygon,
+  crossingsAt,
   gapBetween,
   narrowestWaist,
   pathLength,
   polygonArea,
   polylineOf,
   subpathsOf,
+  topAt,
 } from './geometry'
 import { DINOSAUR_SPECIES, SILHOUETTES, type DinosaurSpecies } from '..'
 import { IDENTITY_WIDTH } from '@/lib/subjects/silhouette'
-import { distanceToPolyline, samplePath } from '@/lib/tracing/centreline'
+import { distanceToPolyline, samplePath, type StagePoint } from '@/lib/tracing/centreline'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
@@ -151,6 +153,251 @@ describe.each(CASES)('$name silhouette art', ({ species, fills }) => {
       }
     }
   })
+})
+
+/**
+ * 옆모습 도안이 공통으로 지는 것 — 카와이 전신형의 세 가지 자 (결정 067 · elephant.ts).
+ *
+ * `itFacesTheFront`(정면 대칭)의 짝이다. 전신형에는 대칭이 없으므로 그 자리를 **방향**과
+ * **비율**이 대신한다: 오른쪽을 보는가(R2 — 판에 나란히 설 때 한 마리만 반대로 서 있으면
+ * 어긋나 보인다), 아래가 뭉툭한 혹 둘로 끝나는가, 그리고 눈이 채운 점 하나인가.
+ */
+const itFacesRight = (
+  polygon: readonly StagePoint[],
+  eye: { readonly cx: number; readonly cy: number },
+) => {
+  it('faces right (R2)', () => {
+    const box = boundingBox(polygon)
+    expect(eye.cx).toBeGreaterThan((box.minX + box.maxX) / 2)
+
+    const front = polygon.reduce((one, other) => (other.x > one.x ? other : one))
+    expect(front.x).toBeGreaterThan(eye.cx)
+    /* 그 앞선 자리는 주둥이·부리다 — 눈보다 아래에 있다 (이마가 아니라). */
+    expect(front.y).toBeGreaterThan(eye.cy)
+  })
+}
+
+const itStandsOnTwoHumps = (
+  polygon: readonly StagePoint[],
+  belly: number,
+  feet: number,
+) => {
+  it('stands on two stubby humps (카와이 비율)', () => {
+    expect(crossingsAt(polygon, belly)).toHaveLength(2)
+    expect(crossingsAt(polygon, feet)).toHaveLength(4)
+  })
+}
+
+const itSetsOneBigEye = (art: { readonly dots?: readonly { readonly r: number }[] }) => {
+  it('sets one big filled dot for the eye (결정 067)', () => {
+    expect(art.dots).toHaveLength(1)
+    const eye = (art.dots ?? [])[0]
+    expect(eye.r).toBeGreaterThanOrEqual(50)
+    expect(eye.r).toBeLessThanOrEqual(60)
+  })
+}
+
+const itSmilesUnderTheEye = (
+  smile: string,
+  eye: { readonly cx: number; readonly cy: number },
+) => {
+  it('smiles small, in front of and below the eye (R10)', () => {
+    const points = samplePath(smile)
+    const middle = points[Math.floor(points.length / 2)]
+
+    /* 웃음은 가운데가 내려앉는다 — 뒤집히면 시무룩한 얼굴이 된다 (R10). */
+    expect(middle.y).toBeGreaterThan(points[0].y)
+    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
+
+    for (const point of points) {
+      expect(point.x).toBeGreaterThan(eye.cx)
+      expect(point.y).toBeGreaterThan(eye.cy)
+    }
+  })
+}
+
+/**
+ * 윗선의 봉우리를 센다 — **골판 셋 · 뿔 셋을 형상 자체에 묻는 자** (결정 067).
+ *
+ * 좌표를 하나씩 적어 두면 도안을 조금만 손봐도 검사가 뜻을 잃는다. 대신 등선을 훑어
+ * 내려갔다 다시 오르는 자리를 세면, 그 수가 곧 "등에 몇 개가 서 있는가"다. 8단위 간격은
+ * 밑동 200짜리 봉우리를 놓치지 않으면서 등고선의 잔떨림은 봉우리로 세지 않는 값이다.
+ */
+const topPeaks = (
+  polygon: readonly StagePoint[],
+  from: number,
+  to: number,
+  step = 8,
+): readonly StagePoint[] => {
+  const tops: StagePoint[] = []
+  for (let x = from; x <= to; x += step) {
+    const y = topAt(polygon, x)
+    if (Number.isFinite(y)) tops.push({ x, y })
+  }
+
+  return tops.filter(
+    (point, index) =>
+      index > 0 &&
+      index < tops.length - 1 &&
+      point.y < tops[index - 1].y &&
+      point.y <= tops[index + 1].y,
+  )
+}
+
+/**
+ * 스테고사우루스 — 전신형 카와이 옆모습 (그림체 일괄 전환 · 결정 067).
+ *
+ * 바뀐 것은 자세가 아니라 **비율**이다(§10.2 그림체 개정): 낮고 긴 사실형 몸이 통통한
+ * 덩어리가 되고, 작던 머리가 목보다 한 단 크게 솟고, 네 다리가 혹 둘이 되고, 마름모에
+ * 가깝던 골판이 **밑동 넓은 둥근 부채꼴**이 됐다. §8.6이 요구한 셋 중 "작은 머리"만
+ * 그림체에 밀려 뒤집혔고, 나머지 둘(**골판 셋** · 낮고 긴 몸)은 그대로다.
+ */
+describe('스테고사우루스 — 전신형 카와이 옆모습 (§8.6 R1 · 결정 067)', () => {
+  const art = DINOSAUR_SPECIES.stegosaurus
+  const polygon = closedPolygon(art.silhouette)
+  const smile = art.outlines[1]
+  const eye = (art.dots ?? [])[0]
+
+  itFacesRight(polygon, eye)
+
+  /**
+   * **골판 셋이 등에서 따로 선다** (§8.6 · R1).
+   *
+   * 골판 높이에서 경계가 여덟으로 갈리면 그 높이에 덩어리가 넷 있다는 뜻이고, 가장
+   * 왼쪽 셋이 골판·가장 오른쪽이 머리다. 그리고 셋 각각의 폭이 붓 자(200)를 넘는다 —
+   * §8.6이 "밑동 ≥ 200"이라 쓴 그것이고, 여기서 재는 높이는 밑동보다 위이므로 밑동은
+   * 언제나 이보다 넓다.
+   */
+  it('stands three round plates apart on the back (§8.6)', () => {
+    const crossings = crossingsAt(polygon, 300)
+    expect(crossings).toHaveLength(8)
+
+    for (const plate of [0, 2, 4]) {
+      expect(crossings[plate + 1] - crossings[plate]).toBeGreaterThanOrEqual(MIN_WAIST)
+    }
+
+    expect(topPeaks(polygon, 420, 1500)).toHaveLength(3)
+  })
+
+  /** 머리는 목선 위로 한 단 솟는다 — 목 높이에서 머리가 몸에서 떨어져 보인다. */
+  it('steps the head up out of the neck (카와이 비율)', () => {
+    expect(crossingsAt(polygon, 340)).toHaveLength(4)
+  })
+
+  itStandsOnTwoHumps(polygon, 760, 870)
+  itSmilesUnderTheEye(smile, eye)
+  itSetsOneBigEye(art)
+})
+
+/**
+ * 프테라노돈 — 카와이 비율, **구성은 결정 061 그대로** (몸·날개는 정면, 머리는 옆모습).
+ *
+ * 이 도안만 옆모습이 아니다. 날개가 "양옆으로" 펼쳐지려면 몸이 정면이라야 하고, 볏이
+ * "뒤로 뻗은" 것으로 보이려면 머리가 옆모습이라야 한다 — `pteranodon.ts`가 적어 둔 그
+ * 판단은 그림체 전환에서도 그대로다. 카와이가 바꾼 것은 머리와 눈의 크기, 부리의
+ * 뭉툭함, 날개 끝의 둥글기뿐이다.
+ */
+describe('프테라노돈 — 카와이 (정면 몸 + 옆 머리 · 결정 061 · 결정 067)', () => {
+  const art = DINOSAUR_SPECIES.pteranodon
+  const polygon = closedPolygon(art.silhouette)
+  const [, beakLine, rightBone, leftBone] = art.outlines
+  const eye = (art.dots ?? [])[0]
+
+  /** 좌우 날개가 나뉘는 축 — 무대 폭의 절반. */
+  const AXIS = STAGE_VIEWBOX.width / 2
+  const SLACK = 8
+
+  /**
+   * **날개가 축의 양쪽으로 똑같이 나간다** (§8.6 · R1).
+   *
+   * 날개 높이에서 경계가 둘로만 갈리면 그 높이는 왼쪽 끝에서 오른쪽 끝까지 한 덩어리
+   * — 곧 몸을 가운데 두고 이어진 한 쌍의 날개다. 그 한 덩어리의 가운데가 축 위에
+   * 있어야 날갯짓이지, 한쪽만 손대면 기형이 된다.
+   */
+  it('spreads one pair of wings, evenly about the axis (§8.6)', () => {
+    for (const y of [560, 700]) {
+      const crossings = crossingsAt(polygon, y)
+      expect(crossings).toHaveLength(2)
+      expect(Math.abs((crossings[0] + crossings[1]) / 2 - AXIS)).toBeLessThanOrEqual(SLACK)
+      expect(crossings[1] - crossings[0]).toBeGreaterThanOrEqual(1400)
+    }
+  })
+
+  /** 머리는 날개보다 훨씬 위에 있고, 부리는 오른쪽으로 나간다. */
+  it('lifts the head clear above the wings and points the beak right (R1 · R2)', () => {
+    expect(topAt(polygon, eye.cx)).toBeLessThan(topAt(polygon, AXIS - 500) - 300)
+
+    const head = crossingsAt(polygon, eye.cy)
+    expect(head).toHaveLength(2)
+    expect((head[0] + head[1]) / 2).toBeGreaterThan(AXIS)
+    expect(eye.cx).toBeGreaterThan(AXIS)
+  })
+
+  /** 볏은 뒤로 뻗는다 — 가장 높은 자리가 눈보다 뒤다 (§8.6). */
+  it('sweeps the crest back over the head (§8.6)', () => {
+    const crown = polygon.reduce((one, other) => (other.y < one.y ? other : one))
+    expect(crown.x).toBeLessThan(eye.cx)
+  })
+
+  it('runs the beak line forward of the eye — 그것이 관을 부리로 만든다', () => {
+    for (const point of samplePath(beakLine)) {
+      expect(point.x).toBeGreaterThan(eye.cx)
+    }
+  })
+
+  it('mirrors the two wing bones about the axis (§8.6)', () => {
+    const right = samplePath(rightBone)
+    const left = samplePath(leftBone)
+    expect(right).toHaveLength(left.length)
+
+    for (let i = 0; i < right.length; i += 1) {
+      expect(Math.abs(right[i].x + left[i].x - 2 * AXIS)).toBeLessThanOrEqual(1)
+      expect(Math.abs(right[i].y - left[i].y)).toBeLessThanOrEqual(1)
+    }
+  })
+
+  itSetsOneBigEye(art)
+})
+
+/**
+ * 트리케라톱스 — 전신형 카와이 옆모습 (그림체 일괄 전환 · 결정 067).
+ *
+ * §8.6의 셋(**프릴** · 코 위 뿔 하나 · 눈 위 뿔 둘)은 그대로 남고, 비율만 카와이로
+ * 갔다. 프릴이 등의 혹으로 읽히지 않게 하는 처방도 그대로다 — 몸과 프릴 사이에
+ * **짧고 굵은 목**을 두어 등선에 단을 만든다. 뿔 셋은 여전히 둥글고 위·앞을 향한다.
+ */
+describe('트리케라톱스 — 전신형 카와이 옆모습 (§8.6 R1 · 결정 067)', () => {
+  const art = DINOSAUR_SPECIES.triceratops
+  const polygon = closedPolygon(art.silhouette)
+  const box = boundingBox(polygon)
+  const smile = art.outlines[1]
+  const eye = (art.dots ?? [])[0]
+
+  itFacesRight(polygon, eye)
+
+  /**
+   * **프릴이 얼굴 뒤에서 솟는다** (§8.6 R1).
+   *
+   * 형상의 가장 높은 자리가 눈보다 **뒤**에 있고, 그 자리가 등선보다 한참 위다. 앞에
+   * 있으면 뿔이 가장 높다는 뜻이고(그러면 프릴이 없거나 작다), 등선과 가까우면 프릴이
+   * 아니라 등의 혹이다 — 초안 판들이 번번이 걸린 그 자리다.
+   */
+  it('raises the frill behind the face and well above the back (R1)', () => {
+    const crown = polygon.reduce((one, other) => (other.y < one.y ? other : one))
+    expect(crown.x).toBeLessThan(eye.cx)
+
+    const back = box.minX + 0.2 * (box.maxX - box.minX)
+    expect(crown.y).toBeLessThan(topAt(polygon, back) - 250)
+  })
+
+  /** 뿔 셋 — 프릴 앞의 윗선에서 봉우리 셋으로 센다 (§8.6 · R10: 전부 둥글다). */
+  it('sets three rounded horns in front of the frill (§8.6)', () => {
+    expect(topPeaks(polygon, 1430, 1830)).toHaveLength(3)
+  })
+
+  itStandsOnTwoHumps(polygon, 740, 860)
+  itSmilesUnderTheEye(smile, eye)
+  itSetsOneBigEye(art)
 })
 
 describe('트리케라톱스 프릴 곡선 (§8.6)', () => {
