@@ -201,9 +201,8 @@ const itFacesTheFront = (polygon: readonly StagePoint[]) => {
 describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
   const art = SILHOUETTES.elephant
   const polygon = closedPolygon(art.silhouette)
-  /** 파일이 적어 둔 순서 그대로 — 귀 둘 · 코 모서리 둘 · 코 주름 둘 · 웃음. */
-  const [, earLeft, earRight, trunkLeft, trunkRight, ringUpper, ringLower, smile] =
-    art.outlines
+  /** 파일이 적어 둔 순서 그대로 — 귀 둘 · 코 모서리 둘 · 코 주름 둘. 입은 없다. */
+  const [, earLeft, earRight, trunkLeft, trunkRight, ringUpper, ringLower] = art.outlines
   const eyes = art.dots ?? []
 
   itFacesTheFront(polygon)
@@ -215,11 +214,47 @@ describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
    * 이 수가 둘로 떨어지고, 그 순간 코끼리는 얼굴만 큰 어떤 동물이 된다.
    */
   it('stands two big ears out to the sides (R1)', () => {
-    expect(crossingsAt(polygon, 100)).toHaveLength(6)
+    expect(crossingsAt(polygon, 140)).toHaveLength(6)
+    expect(widthAt(polygon, 380)).toBeGreaterThanOrEqual(1200)
+  })
 
-    /* 귀 선은 무대를 가로지르고, 몸은 그 절반도 안 된다 — 머리가 지배한다. */
-    expect(widthAt(polygon, 355)).toBeGreaterThanOrEqual(1350)
-    expect(widthAt(polygon, 800)).toBeLessThanOrEqual(0.5 * widthAt(polygon, 355))
+  /**
+   * **머리가 귀를 지배한다** (카와이 비율 · CTO 반려 사유 1).
+   *
+   * 앞선 판은 귀 원반 둘이 각각 얼굴만 해서 “귀에 낀 얼굴”로 읽혔다. 규칙으로 옮기면
+   * 이렇다 — **귀 하나가 얼굴 폭의 절반을 넘지 않는다.** 그래야 귀 둘을 합쳐도 얼굴을
+   * 넘지 못하고, 그림의 무게가 머리에 남는다.
+   *
+   * 두 폭을 재는 자리는 자산이 스스로 말해 준다: 귀는 경계가 여섯 갈래로 갈리는 높이에서
+   * 자기 몫만 따로 재이고(가장 넓게 벌어진 갈래가 그 귀의 폭), 얼굴은 **귀 테두리 획
+   * 사이**다 — 얼굴이 어디서 끝나고 귀가 어디서 시작하는지를 적어 둔 것이 그 획이므로.
+   */
+  it('keeps one ear at most half the face wide (카와이 비율)', () => {
+    let widestEar = 0
+    for (let y = 60; y <= 400; y += 5) {
+      const crossings = crossingsAt(polygon, y)
+      if (crossings.length !== 6) continue
+
+      widestEar = Math.max(
+        widestEar,
+        crossings[1] - crossings[0],
+        crossings[5] - crossings[4],
+      )
+    }
+    expect(widestEar).toBeGreaterThan(0)
+
+    const face = strokeXAt(earRight, eyes[0].cy) - strokeXAt(earLeft, eyes[0].cy)
+    expect(face).toBeGreaterThanOrEqual(2 * widestEar)
+  })
+
+  /**
+   * **아래는 둥근 발 두 혹으로 끝난다** — 앉은 몸 (CTO 반려 사유 4 · 시트의 물개·병아리).
+   *
+   * 발 높이에서 경계가 네 번 갈리면 아래에 덩어리가 둘 있다는 뜻이다. 물결진 자루에는
+   * 이 수가 둘로 나오고, 혹이 셋이면 여섯으로 나온다.
+   */
+  it('sits on two round feet (앉은 몸)', () => {
+    expect(crossingsAt(polygon, 900)).toHaveLength(4)
   })
 
   it('floats both ear rims clear of the boundary at both ends — 강아지 귀와 같은 처방', () => {
@@ -237,25 +272,51 @@ describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
    *
    * 두 모서리 사이가 벌어져 있어야 코가 관이지 금이 아니다. 문턱은 **크레용 자국
    * 한 폭**(1.6 W = 160)이다 — 아이가 코 안을 한 번에 지나갈 수 있는 폭이라는 뜻이고,
-   * `cat.ts`의 옛 꼬리가 굵기를 정할 때 쓴 것과 같은 자다. 그리고 **아래가 트여 있다**:
-   * 두 끝이 서로 멀고 경계에서도 떠 있으면 이 획들은 어떤 칸도 닫지 못한다 (결정 058 ⑤).
+   * `cat.ts`의 옛 꼬리가 굵기를 정할 때 쓴 것과 같은 자다.
    */
-  it('hangs the trunk down the face as two open edges (R1 · R7)', () => {
-    for (const y of [540, 600, 660, 720]) {
+  it('hangs the trunk down the face as two edges a brush apart (R1)', () => {
+    for (const y of [540, 600, 660, 700]) {
       expect(strokeXAt(trunkRight, y) - strokeXAt(trunkLeft, y)).toBeGreaterThanOrEqual(
         MARK_WIDTH,
       )
     }
+  })
 
-    const ends = [trunkLeft, trunkRight].map((stroke) => {
+  /**
+   * **코에는 끝이 있다** (CTO 반려 사유 2).
+   *
+   * 앞선 판은 두 모서리가 나란히 내려가다 몸 덩어리로 흘러들며 사라져서, 코가 아니라
+   * 갈비뼈로 읽혔다. 늘어진 코가 코로 읽히려면 세 가지가 같이 있어야 한다:
+   *
+   *   ① **한쪽으로 굽는다** — 끝의 가운데가 뿌리의 가운데보다 옆으로 나가 있다.
+   *   ② **좁아지며 끝난다** — 끝의 두 모서리 간격이 뿌리의 절반 아래.
+   *   ③ **그래도 닫히지 않는다** — 두 끝이 서로 획 굵기만큼은 떨어져 있고 둘 다 경계에서
+   *      떠 있다 (R7 · 결정 058 ⑤). 마감은 둥근 끝이지 그어 막은 선이 아니다.
+   */
+  it('finishes the trunk in a rounded, open tip that curls aside (R1 · R7)', () => {
+    const [rootGap, tipGap, rootMid, tipMid] = (() => {
+      const ends = [trunkLeft, trunkRight].map((stroke) => {
+        const points = samplePath(stroke)
+        return { root: points[0], tip: points[points.length - 1] }
+      })
+      const span = (a: StagePoint, b: StagePoint) => Math.hypot(b.x - a.x, b.y - a.y)
+      return [
+        span(ends[0].root, ends[1].root),
+        span(ends[0].tip, ends[1].tip),
+        (ends[0].root.x + ends[1].root.x) / 2,
+        (ends[0].tip.x + ends[1].tip.x) / 2,
+      ]
+    })()
+
+    expect(Math.abs(tipMid - rootMid)).toBeGreaterThanOrEqual(80)
+    expect(tipGap).toBeLessThanOrEqual(0.6 * rootGap)
+    expect(tipGap).toBeGreaterThanOrEqual(MIN_STROKE_GAP)
+
+    for (const stroke of [trunkLeft, trunkRight]) {
       const points = samplePath(stroke)
-      return points[points.length - 1]
-    })
-    expect(Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y)).toBeGreaterThanOrEqual(
-      MARK_WIDTH,
-    )
-    for (const end of ends) {
-      expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+      for (const end of [points[0], points[points.length - 1]]) {
+        expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+      }
     }
   })
 
@@ -270,22 +331,30 @@ describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
   })
 
   /**
-   * **웃음은 코 아래에 있다** (R10 · 카와이 문법).
+   * **입이 없다** (R10 · CTO 반려 사유 3).
    *
-   * 정면 코는 얼굴 가운데를 차지하므로 입이 설 자리는 그 아래뿐이다. 가운데가 양끝보다
-   * 내려와 있으면 웃는 호이고, 그것이 이 도안이 지을 수 있는 유일한 표정이다 —
-   * 이빨도 으르렁도 없다.
+   * 코 아래에 웃음 한 획을 두었더니 셋째 주름으로 읽혔다 — 정면 코는 이미 얼굴 아래쪽을
+   * 다 쓰고 있어서, 그 밑의 호는 표정이 아니라 코의 마디가 된다. R10은 무표정을 허용하고
+   * (“웃거나 무표정”), 카와이 코끼리는 관례적으로 입을 그리지 않는다. 얼굴은 점 둘과
+   * 코로 끝난다.
+   *
+   * 자로 옮기면 **코 끝보다 아래에는 잉크가 없다** — 그 아래가 입이 설 자리이기 때문이다.
    */
-  it('smiles under the trunk (R10)', () => {
-    const points = samplePath(smile)
-    const middle = points[Math.floor(points.length / 2)]
+  it('draws no mouth — 코가 입자리를 진다 (R10)', () => {
+    const trunkTip = Math.max(
+      ...[trunkLeft, trunkRight].map((stroke) => {
+        const points = samplePath(stroke)
+        return points[points.length - 1].y
+      }),
+    )
 
-    expect(middle.y).toBeGreaterThan(points[0].y)
-    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
-
-    for (const trunk of [trunkLeft, trunkRight]) {
-      const trunkPoints = samplePath(trunk)
-      expect(points[0].y).toBeGreaterThan(trunkPoints[trunkPoints.length - 1].y)
+    for (const outline of art.outlines.slice(1)) {
+      for (const point of samplePath(outline)) {
+        expect(point.y).toBeLessThanOrEqual(trunkTip + IDENTITY_WIDTH)
+      }
+    }
+    for (const dot of eyes) {
+      expect(dot.cy + dot.r).toBeLessThanOrEqual(trunkTip)
     }
   })
 
@@ -293,8 +362,8 @@ describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
    * **까만 점 눈 둘 — 얼굴 아래쪽에 낮게, 넓게 벌려서** (결정 067).
    *
    * 낮게가 카와이 비율의 핵심이다: 같은 얼굴에 눈을 위로 올리면 어른 동물이 되고
-   * 내리면 아기가 된다. 머리는 40..680에 걸쳐 있으므로 그 아래 절반이 360 밑이고,
-   * 코 뿌리(512)보다는 위여야 눈이 코에 붙지 않는다.
+   * 내리면 아기가 된다. 머리는 50..710에 걸쳐 있으므로 그 아래 절반이 380 밑이고,
+   * 코 뿌리(516)보다는 위여야 눈이 코에 붙지 않는다.
    */
   it('sets two filled dots low on the face, wide apart (결정 067)', () => {
     expect(eyes).toHaveLength(2)
@@ -305,8 +374,8 @@ describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
     expect(Math.abs((left.cx + right.cx) / 2 - MIDLINE)).toBeLessThanOrEqual(1)
     expect(right.cx - left.cx).toBeGreaterThanOrEqual(5 * left.r)
 
-    expect(left.cy).toBeGreaterThan(360)
-    expect(left.cy).toBeLessThan(512)
+    expect(left.cy).toBeGreaterThan(380)
+    expect(left.cy).toBeLessThan(516)
   })
 
   it('keeps every identity stroke inside the shape — 획이 실루엣 밖으로 새지 않는다', () => {
