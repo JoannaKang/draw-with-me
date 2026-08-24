@@ -194,6 +194,17 @@ export function ScratchArtworkLayers({ artwork }: { artwork: ScratchArtwork }) {
             strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH}
           />
         ))}
+
+        {/* 채운 점도 같은 겹에 — 무대에서는 연출 없이 이미 찍혀 있다 (결정 067). */}
+        {(artwork.silhouette.dots ?? []).map((dot, index) => (
+          <circle
+            key={index}
+            className="play-scratch-dot"
+            cx={dot.cx}
+            cy={dot.cy}
+            r={dot.r}
+          />
+        ))}
       </svg>
     </>
   )

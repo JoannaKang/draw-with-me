@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 
+import { isInside } from './geometry'
 import { distanceToPolyline, samplePath, type StagePoint } from '@/lib/tracing/centreline'
 import type { SilhouetteArt } from '@/lib/subjects/silhouette'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
@@ -21,6 +22,19 @@ import type { ThemeSlug } from '@/lib/subjects/themes'
 
 /** 경계 궤적 판정의 여유 — 무대 단위. 부동소수 오차 위, 눈에 보이는 어긋남 아래. */
 const ON_BOUNDARY = 1
+
+/**
+ * 채운 점의 치수 (결정 067).
+ *
+ * 반지름 40 미만은 잉크 얼룩으로, 70 초과는 얼굴을 삼키는 구멍으로 보인다 — 정체성
+ * 획(굵기 30)의 지름과 견주면 아래쪽은 “획보다 굵다”, 위쪽은 “획 넷을 겹친 것보다는
+ * 얇다”이다. 여유 30은 획 사이 간격 규칙(결정 058 ③)과 같은 수다: 그보다 가까우면
+ * 눈이 경계나 옆 획에 붙어 한 덩어리가 된다.
+ */
+const DOT_RADIUS = { min: 40, max: 70 } as const
+const DOT_CLEARANCE = 30
+/** 얼굴에 찍히는 점은 넷까지 — 눈 둘 + 여지 둘 (획 상한 열둘과는 별도). */
+const MAX_DOTS = 4
 
 const firstPointOf = (d: string): StagePoint | null => samplePath(d)[0] ?? null
 
@@ -68,5 +82,34 @@ export function itKeepsTheSilhouetteContract(art: SilhouetteArt, theme: ThemeSlu
 
     expect(distanceToPolyline(start as StagePoint, closedPolygon(art.silhouette)))
       .toBeLessThanOrEqual(ON_BOUNDARY)
+  })
+
+  /**
+   * 채운 점의 계약 (결정 067) — 점이 없는 자산에는 아무 요구도 하지 않는다.
+   *
+   * 여덟 중 둘만 점을 가진 지금도 이 검사를 공통 계약에 두는 이유는, 점이 획과 달리
+   * **자기 크기를 스스로 주장한다**는 데 있다. 획은 굵기가 상수라 자산이 어길 수
+   * 없지만 점의 반지름은 자산이 적는 수이고, 적는 수는 언젠가 잘못 적힌다.
+   */
+  it('keeps every filled dot inside the shape and clear of the ink around it (결정 067)', () => {
+    const dots = art.dots ?? []
+    expect(dots.length).toBeLessThanOrEqual(MAX_DOTS)
+
+    const polygon = closedPolygon(art.silhouette)
+    const strokes = art.outlines.slice(1).map((outline) => samplePath(outline))
+
+    for (const dot of dots) {
+      expect(dot.r).toBeGreaterThanOrEqual(DOT_RADIUS.min)
+      expect(dot.r).toBeLessThanOrEqual(DOT_RADIUS.max)
+
+      const centre = { x: dot.cx, y: dot.cy }
+      // 안에 있고, 경계에서 제 반지름 + 여유만큼 떨어져 있다 = 완전히 들어가 있다.
+      expect(isInside(centre, polygon)).toBe(true)
+      expect(distanceToPolyline(centre, polygon)).toBeGreaterThanOrEqual(dot.r + DOT_CLEARANCE)
+
+      for (const stroke of strokes) {
+        expect(distanceToPolyline(centre, stroke)).toBeGreaterThanOrEqual(dot.r + DOT_CLEARANCE)
+      }
+    }
   })
 }
