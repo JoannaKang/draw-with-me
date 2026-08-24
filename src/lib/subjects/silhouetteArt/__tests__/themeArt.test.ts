@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   boundingBox,
   closedPolygon,
+  columnAt,
   crossingsAt,
   gapBetween,
   isInside,
@@ -467,11 +468,23 @@ describe('나비 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
 })
 
 /**
- * 사과 — **카와이 정면** (일괄 전환 배치 A · 결정 067).
+ * 사과 — **카와이 정면**, 2차 판 (일괄 전환 배치 A의 반려 반영 · 결정 067).
  *
- * 결정 064가 이월한 관찰 항목이 "꼭지·잎 한 덩어리 인상"이었다. 이 판은 그것을 셋으로
- * 가른다 — 모양(둥근 기둥 / 뾰족해지는 한 장) · 방향(위 / 오른쪽 위) · 높이(가장 높은
- * 자리는 잎 끝). 그 셋의 결과가 **왕관 높이에서 네 갈래**다.
+ * 1차 판의 왕관은 **양파 싹**으로 읽혔다. 원인은 둘이었다 — 잎이 꼭지보다 크고, 그
+ * 뾰족한 끝이 위로 솟았다. 2차 판은 왕관의 두 부위에 각자의 방향을 준다:
+ *
+ *   **꼭지** — 가운데에 곧게 선 굵은 기둥. 형상의 가장 높은 자리는 여기다.
+ *   **잎**   — 꼭지 어깨에서 오른쪽으로 **눕는다**. 윗선이 잎 길이 내내 같은 높이에
+ *              머물고(솟지 않는다), 길이는 꼭지 굵기를 넘지 않는다(작다).
+ *
+ * 그래서 이 판의 자는 "왕관이 몇 갈래인가"가 아니라 **어느 쪽으로 뻗었는가**를 잰다.
+ * 갈래 수는 잎이 꼭지에서 갈라져 나오는 높이에 따라 바뀌지만, 눕는다는 사실은 잎이
+ * 잎으로 읽히는 조건 그 자체라 도안을 손봐도 뜻이 남는다.
+ *
+ * 잎과 어깨 사이의 **흰 골**도 함께 잰다. 경계선이 굵기 50이라 그 골이 좁으면 잉크가
+ * 메워 버리고, 메워진 잎은 잎이 아니라 어깨에 난 혹이 된다.
+ *
+ * 바닥은 **얕은 보조개**다. 1차 판은 골이 깊어 체리 두 알로 읽혔다(반려 사유 ②).
  *
  * 대칭은 몸에만 건다. 잎을 좌우에 하나씩 두면 뿔 둘로 읽히고, 과일의 잎은 한쪽에만
  * 난다 — 카와이 시트의 사과도 그렇다.
@@ -479,8 +492,19 @@ describe('나비 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
 describe('사과 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
   const art = SILHOUETTES.apple
   const polygon = closedPolygon(art.silhouette)
+  const box = boundingBox(polygon)
   const [, smile] = art.outlines
   const dots = art.dots ?? []
+
+  /** 어깨보다 위, 잎보다 아래 — 이 높이를 지나는 것은 꼭지뿐이다. */
+  const STEM_HEIGHT = 380
+  /** 잎이 어깨 위를 지나가는 구간 — 흰 골과 잎 윗선은 여기서 잰다. */
+  const ALONG_THE_LEAF = [1120, 1160, 1200, 1240] as const
+
+  const highest = polygon.reduce((one, other) => (other.y < one.y ? other : one))
+  const leafTip = polygon
+    .filter((point) => point.y < STEM_HEIGHT)
+    .reduce((one, other) => (other.x > one.x ? other : one))
 
   it('faces the front from the shoulders down — 몸은 대칭이다 (결정 067)', () => {
     for (let y = 500; y <= 900; y += 50) {
@@ -492,24 +516,51 @@ describe('사과 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
     }
   })
 
-  it('splits the crown into a stem and a leaf (R3 · 결정 064의 관찰 항목)', () => {
-    const crossings = crossingsAt(polygon, 200)
-    expect(crossings).toHaveLength(4)
+  /** 꼭지 — 가운데에 선 굵은 기둥 하나. 붓이 지나갈 수 있는 굵기다 (R6). */
+  it('plants one thick stem on the midline (R1 · R6)', () => {
+    const crossings = crossingsAt(polygon, STEM_HEIGHT)
+    expect(crossings).toHaveLength(2)
 
-    const [, stemRight, leafLeft] = crossings
-    expect(leafLeft - stemRight).toBeGreaterThanOrEqual(100)
-    expect(stemRight).toBeLessThan(MIDLINE + 50)
-    expect(leafLeft).toBeGreaterThan(MIDLINE)
+    const [left, right] = crossings
+    expect(right - left).toBeGreaterThanOrEqual(MIN_WAIST)
+    expect(Math.abs((left + right) / 2 - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
   })
 
-  it('lifts the leaf tip highest, right of the midline (R1)', () => {
-    const top = polygon.reduce((one, other) => (other.y < one.y ? other : one))
-    expect(top.x).toBeGreaterThan(MIDLINE)
+  /** 가장 높은 자리는 꼭지 머리다 — 잎 끝이 그 위로 솟으면 싹이 된다. */
+  it('lets the stem stand highest, and lays the leaf out to the right (R1)', () => {
+    expect(Math.abs(highest.x - MIDLINE)).toBeLessThanOrEqual(60)
+
+    expect(leafTip.x).toBeGreaterThan(MIDLINE + 250)
+    expect(leafTip.y).toBeGreaterThan(highest.y + 50)
   })
 
-  /** 바닥의 얕은 홈 — 없으면 그냥 공이다 (옛 판에서 물려받은 처방). */
-  it('dents the bottom so the body is not a ball (R1)', () => {
-    expect(crossingsAt(polygon, 930)).toHaveLength(4)
+  /** 눕는다 = 잎 윗선이 길이 내내 같은 높이에 머문다. */
+  it('keeps the leaf nearly level along its length (R1)', () => {
+    const ridge = ALONG_THE_LEAF.map((x) => topAt(polygon, x))
+    expect(Math.max(...ridge) - Math.min(...ridge)).toBeLessThanOrEqual(60)
+  })
+
+  /** 잎과 어깨 사이에 흰 골 — 메워지면 잎이 아니라 어깨 혹이다. */
+  it('floats the leaf clear of the shoulder (R1 · R6)', () => {
+    for (const x of ALONG_THE_LEAF) {
+      const [, leafBottom, shoulder] = columnAt(polygon, x)
+      expect(shoulder - leafBottom).toBeGreaterThanOrEqual(100)
+    }
+  })
+
+  /** 잎은 꼭지보다 작다 — 꼭지 옆으로 나온 길이가 꼭지 굵기를 넘지 않는다. */
+  it('keeps the leaf shorter than the stem is thick (R1)', () => {
+    const [stemLeft, stemRight] = crossingsAt(polygon, STEM_HEIGHT)
+    expect(leafTip.x - stemRight).toBeLessThanOrEqual(stemRight - stemLeft)
+  })
+
+  /** 바닥은 얕은 보조개 — 깊으면 체리 두 알로 읽힌다. */
+  it('dimples the bottom shallowly (R1)', () => {
+    const column = columnAt(polygon, MIDLINE)
+    const dimple = box.maxY - column[column.length - 1]
+
+    expect(dimple).toBeGreaterThanOrEqual(20)
+    expect(dimple).toBeLessThanOrEqual(45)
   })
 
   it('sets two eyes and one smile, and no nose (R3 · R10)', () => {
