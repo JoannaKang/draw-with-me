@@ -17,6 +17,16 @@ import { THEMES } from '@/lib/subjects/themes'
 /** 정체성 획은 열둘을 넘기지 않는다 (결정 058 ① · 상한 완화 라운드). */
 const MAX_IDENTITY_STROKES = 12
 
+/**
+ * **그을 것이 하나도 없는 테마** (결정 069).
+ *
+ * R3이 요구하는 정체성 부위는 소재마다 있다 — 생물은 눈, 자동차는 바퀴. 사과에는 그런
+ * 부위가 없다: 실제 사과에 그어진 선이 없고, 자연물 라운드에서 얼굴이 내려오면서 그을
+ * 것도 함께 사라졌다(오너 판정 — "자연물에는 눈코입이 필요 없다"). 경계 하나가 곧
+ * 그림이다. 다른 일곱은 여전히 획을 진다.
+ */
+const DRAWS_ONLY_ITS_BOUNDARY = new Set(['apple'])
+
 describe.each(THEMES.map((theme) => theme.slug))('%s silhouette art', (slug) => {
   const art = SILHOUETTES[slug]
 
@@ -27,7 +37,7 @@ describe.each(THEMES.map((theme) => theme.slug))('%s silhouette art', (slug) => 
   itKeepsTheSilhouetteContract(art, slug)
 
   it('gives the theme an identity stroke beyond the boundary (R3)', () => {
-    expect(art.outlines.length).toBeGreaterThan(1)
+    expect(art.outlines.length).toBeGreaterThan(DRAWS_ONLY_ITS_BOUNDARY.has(slug) ? 0 : 1)
   })
 
   it('keeps identity strokes to twelve at most (결정 058 ①)', () => {

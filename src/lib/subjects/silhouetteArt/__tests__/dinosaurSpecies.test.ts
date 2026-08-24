@@ -245,12 +245,41 @@ const topPeaks = (
 }
 
 /**
+ * 봉우리 끝의 **날카로움** — 꼭짓점에서 `drop`만큼 내려오는 데 걸리는 가로 거리 (결정 069).
+ *
+ * 뾰족함은 한 높이의 폭으로는 말할 수 없다. 갈래로 세는 자(`crossingsAt`)도 여기서는
+ * 못 쓴다 — 뿔은 머리 윗선에 난 봉우리라 어느 높이에서도 몸에서 떨어지지 않는다. 대신
+ * **윗선을 따라 걸어 내려가며** 재면 둘 다 잡힌다: 반지름 150짜리 둥근 부채꼴은 끝에서
+ * 60 내려오는 데 좌우 120씩 걸리고, 밑동 300·높이 200짜리 삼각형은 45씩 걸린다.
+ */
+const sharpnessOf = (
+  polygon: readonly StagePoint[],
+  peak: StagePoint,
+  drop: number,
+  reach = 200,
+): number => {
+  const flank = (direction: 1 | -1) => {
+    for (let step = 4; step <= reach; step += 4) {
+      const y = topAt(polygon, peak.x + direction * step)
+      if (!Number.isFinite(y) || y >= peak.y + drop) return step
+    }
+    return reach
+  }
+  return flank(1) + flank(-1)
+}
+
+/**
  * 스테고사우루스 — 전신형 카와이 옆모습 (그림체 일괄 전환 · 결정 067).
  *
  * 바뀐 것은 자세가 아니라 **비율**이다(§10.2 그림체 개정): 낮고 긴 사실형 몸이 통통한
- * 덩어리가 되고, 작던 머리가 목보다 한 단 크게 솟고, 네 다리가 혹 둘이 되고, 마름모에
- * 가깝던 골판이 **밑동 넓은 둥근 부채꼴**이 됐다. §8.6이 요구한 셋 중 "작은 머리"만
- * 그림체에 밀려 뒤집혔고, 나머지 둘(**골판 셋** · 낮고 긴 몸)은 그대로다.
+ * 덩어리가 되고, 작던 머리가 목보다 한 단 크게 솟고, 네 다리가 혹 둘이 됐다. §8.6이
+ * 요구한 셋 중 "작은 머리"만 그림체에 밀려 뒤집혔고, 나머지 둘(**골판 셋** · 낮고 긴
+ * 몸)은 그대로다.
+ *
+ * **골판은 뾰족한 삼각형이다** (§8.6 "둥근 부채꼴" 조항 개정 · 결정 069). R10이 금지하는
+ * 것은 위협 신호 — 드러낸 이빨 · 세운 발톱 · 으르렁 표정 · 추격 — 이지 **뾰족한 해부학적
+ * 특징**이 아니다. 스테고를 스테고로 만드는 것이 등의 삼각 골판이므로, 그것을 둥글게
+ * 깎으면 남는 것은 등에 난 혹 셋이다. 얼굴은 그대로 웃는다.
  */
 describe('스테고사우루스 — 전신형 카와이 옆모습 (§8.6 R1 · 결정 067)', () => {
   const art = DINOSAUR_SPECIES.stegosaurus
@@ -265,10 +294,9 @@ describe('스테고사우루스 — 전신형 카와이 옆모습 (§8.6 R1 · �
    *
    * 골판 높이에서 경계가 여덟으로 갈리면 그 높이에 덩어리가 넷 있다는 뜻이고, 가장
    * 왼쪽 셋이 골판·가장 오른쪽이 머리다. 그리고 셋 각각의 폭이 붓 자(200)를 넘는다 —
-   * §8.6이 "밑동 ≥ 200"이라 쓴 그것이고, 여기서 재는 높이는 밑동보다 위이므로 밑동은
-   * 언제나 이보다 넓다.
+   * §8.6이 "밑동 ≥ 200"이라 쓴 그것이고, 여기서 재는 높이는 밑동 부근이다.
    */
-  it('stands three round plates apart on the back (§8.6)', () => {
+  it('stands three plates apart on the back (§8.6)', () => {
     const crossings = crossingsAt(polygon, 300)
     expect(crossings).toHaveLength(8)
 
@@ -277,6 +305,33 @@ describe('스테고사우루스 — 전신형 카와이 옆모습 (§8.6 R1 · �
     }
 
     expect(topPeaks(polygon, 420, 1500)).toHaveLength(3)
+  })
+
+  /**
+   * **골판은 끝으로 갈수록 좁아진다** (§8.6 개정 · 결정 069).
+   *
+   * 옛 판의 골판은 반지름 150짜리 원을 등에 얹은 **둥근 부채꼴**이었고, 그래서 끝에서
+   * 60 내려온 자리도 여전히 240만큼 넓었다 — 등에 난 혹 셋이다. 삼각 골판은 그 자리에서
+   * 붓 한 폭도 안 되게 좁고, 밑동에서는 붓 폭(200)을 넘는다. 그 **관계**가 뾰족함이다.
+   *
+   * 폭 200 미만이 여기서 허용되는 근거는 잘록 자의 끝 마감분 예외다(`geometry.ts`
+   * FINISHING_ARC) — 가장자리 호 560 안에 갇힌 가느다람은 붓이 아니라 마감의 문제다.
+   */
+  it('tapers every plate to a point (§8.6 개정 · 결정 069)', () => {
+    const peaks = topPeaks(polygon, 420, 1500)
+    expect(peaks).toHaveLength(3)
+
+    for (const peak of peaks) {
+      expect(sharpnessOf(polygon, peak, 60)).toBeLessThanOrEqual(120)
+    }
+  })
+
+  /** 골판 셋의 크기 리듬 — 가운데가 가장 높고 앞뒤가 낮다 (뾰족해져도 리듬은 남는다). */
+  it('keeps the three plates in a rhythm of sizes (R1)', () => {
+    const [rear, middle, front] = topPeaks(polygon, 420, 1500)
+
+    expect(middle.y).toBeLessThan(rear.y)
+    expect(middle.y).toBeLessThan(front.y)
   })
 
   /** 머리는 목선 위로 한 단 솟는다 — 목 높이에서 머리가 몸에서 떨어져 보인다. */
@@ -364,7 +419,12 @@ describe('프테라노돈 — 카와이 (정면 몸 + 옆 머리 · 결정 061 �
  *
  * §8.6의 셋(**프릴** · 코 위 뿔 하나 · 눈 위 뿔 둘)은 그대로 남고, 비율만 카와이로
  * 갔다. 프릴이 등의 혹으로 읽히지 않게 하는 처방도 그대로다 — 몸과 프릴 사이에
- * **짧고 굵은 목**을 두어 등선에 단을 만든다. 뿔 셋은 여전히 둥글고 위·앞을 향한다.
+ * **짧고 굵은 목**을 두어 등선에 단을 만든다.
+ *
+ * **뿔 셋은 뾰족하다** (§8.6 "뿔 끝은 둥글게" 조항 개정 · 결정 069). 트리케라를
+ * 트리케라로 만드는 것이 얼굴의 뿔이고, 끝을 둥글게 깎으면 남는 것은 이마의 혹 셋이다.
+ * R10이 붙드는 것은 **위협 신호**(이빨·발톱·으르렁·추격)이지 뿔 자체가 아니다 — 그래서
+ * 방향은 그대로 지킨다: 셋 다 위·앞을 향하고 아래로 겨누지 않는다. 얼굴은 계속 웃는다.
  */
 describe('트리케라톱스 — 전신형 카와이 옆모습 (§8.6 R1 · 결정 067)', () => {
   const art = DINOSAUR_SPECIES.triceratops
@@ -390,9 +450,35 @@ describe('트리케라톱스 — 전신형 카와이 옆모습 (§8.6 R1 · 결�
     expect(crown.y).toBeLessThan(topAt(polygon, back) - 250)
   })
 
-  /** 뿔 셋 — 프릴 앞의 윗선에서 봉우리 셋으로 센다 (§8.6 · R10: 전부 둥글다). */
-  it('sets three rounded horns in front of the frill (§8.6)', () => {
+  /** 뿔 셋 — 프릴 앞의 윗선에서 봉우리 셋으로 센다 (§8.6). */
+  it('sets three horns in front of the frill (§8.6)', () => {
     expect(topPeaks(polygon, 1430, 1830)).toHaveLength(3)
+  })
+
+  /**
+   * **뿔 셋이 전부 끝으로 갈수록 좁아진다** (§8.6 개정 · 결정 069).
+   *
+   * 밑동이 굵고 끝이 뾰족한 원뿔 — 그 관계를 윗선의 기울기로 잰다. 옛 판의 뿔은
+   * 봉우리에서 60 내려오는 데 좌우로 한참을 갔고(둥근 혹), 새 판은 그 절반도 안 간다.
+   */
+  it('tapers every horn to a point (§8.6 개정 · 결정 069)', () => {
+    const peaks = topPeaks(polygon, 1430, 1830)
+
+    for (const peak of peaks) {
+      expect(sharpnessOf(polygon, peak, 60)).toBeLessThanOrEqual(130)
+    }
+  })
+
+  /**
+   * **셋 다 위·앞을 향하고 아래로 겨누지 않는다** (R10 — 개정되지 않은 조항).
+   *
+   * 뿔이 뾰족해지면 방향이 곧 안전의 문제가 된다. 각 뿔의 꼭짓점이 제 밑동보다 위에
+   * 있고(위를 향한다), 눈보다 앞의 뿔 둘은 눈보다 위에서 끝난다.
+   */
+  it('points every horn up and forward, never down (R10)', () => {
+    for (const peak of topPeaks(polygon, 1430, 1830)) {
+      expect(peak.y).toBeLessThan(eye.cy)
+    }
   })
 
   itStandsOnTwoHumps(polygon, 740, 860)
