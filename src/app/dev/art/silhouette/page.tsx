@@ -135,6 +135,16 @@ function Outlines({ art, weight }: { art: SilhouetteArt; weight: number }) {
           strokeWidth={(index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH) * weight}
         />
       ))}
+
+      {/*
+        채운 점 (결정 067) — 배율은 곱하지 않는다. `weight`가 재는 것은 "선 굵기가
+        형상을 얼마나 잡아먹는가"이고, 점은 선이 아니라 자산이 크기를 적어 둔 도형이다.
+      */}
+      <g fill="var(--color-outline-ink)" stroke="none">
+        {(art.dots ?? []).map((dot, index) => (
+          <circle key={index} cx={dot.cx} cy={dot.cy} r={dot.r} />
+        ))}
+      </g>
     </g>
   )
 }

@@ -34,6 +34,7 @@ const artwork: ScratchArtwork = {
 
 function mount(
   props: {
+    artwork?: ScratchArtwork
     paused?: boolean
     onDrawAgain?: () => void
     onNextPaper?: () => void
@@ -42,7 +43,7 @@ function mount(
   return render(
     <LocaleProvider>
       <ScratchAliveBoard
-        artwork={artwork}
+        artwork={props.artwork ?? artwork}
         motion="walk"
         paused={props.paused}
         onDrawAgain={props.onDrawAgain ?? (() => undefined)}
@@ -88,6 +89,43 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
     expect(outline.querySelectorAll('path').length).toBe(
       silhouetteArtFor('cat').outlines.length,
     )
+  })
+
+  /**
+   * 채운 점도 무대에 오른다 (결정 067).
+   *
+   * SF의 마지막 프레임에 찍혀 있던 눈이 무대에서 사라지면 얼굴이 없는 그림이 걸어
+   * 다닌다 — 같은 그림이 무대에 오르는 것이라는 결정 044가 점에도 그대로다.
+   */
+  it('채운 점도 같은 겹에 오른다 (결정 067)', () => {
+    mount({
+      artwork: {
+        ...artwork,
+        silhouette: {
+          ...silhouetteArtFor('cat'),
+          dots: [{ cx: 1394, cy: 374, r: 50 }],
+        },
+      },
+    })
+
+    const drawn = screen.getByTestId('scratch-alive-outline').querySelectorAll('circle')
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0].getAttribute('cx')).toBe('1394')
+    expect(drawn[0]).toHaveClass('play-scratch-dot')
+  })
+
+  it('점이 없는 도안에는 아무것도 더 그리지 않는다', () => {
+    const cat = silhouetteArtFor('cat')
+    mount({
+      artwork: {
+        ...artwork,
+        silhouette: { theme: cat.theme, silhouette: cat.silhouette, outlines: cat.outlines },
+      },
+    })
+
+    expect(
+      screen.getByTestId('scratch-alive-outline').querySelectorAll('circle'),
+    ).toHaveLength(0)
   })
 
   /**

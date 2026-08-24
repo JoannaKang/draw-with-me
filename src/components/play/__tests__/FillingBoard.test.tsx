@@ -59,6 +59,15 @@ const CORNER: SilhouetteArt = {
   outlines: [CORNER_PATH, 'M 1600 780 C 1610 775 1620 780 1615 790'],
 }
 
+/** 같은 종이에 채운 점 둘 — 카와이 눈이 자산에 적히는 형식 그대로 (결정 067). */
+const DOTTED: SilhouetteArt = {
+  ...CORNER,
+  dots: [
+    { cx: 1650, cy: 790, r: 50 },
+    { cx: 1720, cy: 790, r: 50 },
+  ],
+}
+
 function mount(
   props: {
     art?: SilhouetteArt
@@ -138,6 +147,8 @@ const marks = () => Array.from(screen.getByTestId('fill-marks').querySelectorAll
 const phase = () => screen.getByTestId('filling-board').getAttribute('data-phase')
 const outlines = () =>
   Array.from(screen.queryByTestId('scratch-outline')?.querySelectorAll('path[data-edge]') ?? [])
+const dots = () =>
+  Array.from(screen.queryByTestId('scratch-outline')?.querySelectorAll('circle') ?? [])
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -405,6 +416,39 @@ describe('FillingBoard — 공개 연출 (§6.3)', () => {
     expect(Number(drawn[0].getAttribute('stroke-width'))).toBe(OUTLINE_WIDTH)
     expect(drawn[1].getAttribute('data-edge')).toBe('identity')
     expect(Number(drawn[1].getAttribute('stroke-width'))).toBe(IDENTITY_WIDTH)
+  })
+
+  /**
+   * 채운 점은 획이 아니다 (결정 067).
+   *
+   * 카와이 눈은 30단위 선으로 감을 수 없는 덩어리라 자산이 원으로 적는다. 같은 잉크,
+   * 같은 레이어에 오르되 **획이 다 그어진 뒤에** 톡 나타난다 — 그어지는 것과 찍히는
+   * 것은 같은 몸짓이 아니다.
+   */
+  it('drops the filled dots into the same layer as the strokes (결정 067)', () => {
+    reveal({ art: DOTTED })
+
+    const drawn = dots()
+    expect(drawn).toHaveLength(2)
+    expect(drawn[0].getAttribute('cx')).toBe('1650')
+    expect(drawn[0].getAttribute('cy')).toBe('790')
+    expect(drawn[0].getAttribute('r')).toBe('50')
+    expect(drawn[0]).toHaveClass('play-scratch-dot')
+  })
+
+  it('pops the dots after the last stroke is drawn (결정 067)', () => {
+    reveal({ art: DOTTED })
+
+    for (const dot of dots()) {
+      expect(dot).toHaveClass('play-scratch-dot-pop')
+      expect(dot).not.toHaveClass('play-scratch-join')
+    }
+  })
+
+  it('draws nothing extra for an art with no dots — 옛 도안의 화면은 그대로다', () => {
+    reveal()
+
+    expect(dots()).toHaveLength(0)
   })
 
   it('starts every piece of the outline at once — no stagger (§6.3 윤곽)', () => {

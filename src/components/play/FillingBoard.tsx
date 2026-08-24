@@ -383,6 +383,25 @@ function RevealLayer({ art }: { art: SilhouetteArt }) {
           strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH}
         />
       ))}
+
+      {/*
+        채운 점 — **획이 다 그어진 뒤에** 톡 (결정 067).
+
+        획은 자라고 점은 찍힌다. 대시로 자라게 할 길이가 없는 도형이라 `crayon-join`을
+        빌릴 수 없기도 하지만, 빌릴 수 있었어도 그러지 않았을 것이다: 얼굴이 생기는
+        마지막 한 박자가 이 그림에서 가장 반가운 순간이라 앞의 것들과 겹치지 않는 편이
+        낫다. 시각은 윤곽 구간이 끝나는 자리(`--play-scratch-recede-at`)다.
+      */}
+      {(art.dots ?? []).map((dot, index) => (
+        <circle
+          key={index}
+          data-testid={`scratch-dot-${index}`}
+          className="play-scratch-dot play-scratch-dot-pop"
+          cx={dot.cx}
+          cy={dot.cy}
+          r={dot.r}
+        />
+      ))}
     </svg>
   )
 }

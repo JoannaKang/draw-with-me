@@ -1941,6 +1941,16 @@ html {
 
   /* 반짝이 넷의 시차. 파티클 분출이 아니라 손으로 찍은 넷이다 (§6.3 반짝임). */
   --play-scratch-sparkle-step: 90ms;
+
+  /*
+   * 채운 점이 찍히는 박자 (결정 067).
+   *
+   * 윤곽 구간이 끝나는 자리에서 시작한다 — 표에 줄을 하나 더 얹는 것이 아니라 물러남과
+   * **같은 박자에 겹쳐** 얹는다: 1.5초라는 총 길이는 §6.3이 정한 값이고, 눈이 생기는
+   * 것과 밖이 가라앉는 것은 서로를 가리지 않는다.
+   */
+  --play-scratch-dot-at: var(--play-scratch-recede-at);
+  --play-scratch-dot-in: 260ms;
 }
 
 /* 시작만 적는다 — 끝은 겹 자신의 불투명도다 (`crayon-join`과 같은 형식). */
@@ -1987,6 +1997,46 @@ html {
 @utility play-scratch-join {
   animation: crayon-join var(--play-scratch-outline-in) ease-out
     var(--play-scratch-outline-at) both;
+}
+
+/*
+ * 채운 점 — 획과 같은 잉크, 다른 문법 (결정 067).
+ *
+ * `play-scratch-outline`을 그대로 쓸 수 없는 이유는 그 유틸리티의 첫 줄이 `fill: none`
+ * 이기 때문이다. 점은 획의 반대다: 채움이 전부이고 선이 없다. 색만 같은 자리에서 온다.
+ */
+@utility play-scratch-dot {
+  fill: var(--color-outline-ink);
+  stroke: none;
+}
+
+/*
+ * 찍히는 몸짓 (결정 067 · `stamp-pop` 계열).
+ *
+ * `stamp-pop`을 그대로 못 쓰는 것은 이름표(`scratch-name-pop`)와 같은 사정이다 —
+ * 0%가 이미 보이는 상태라 지연 동안 점이 먼저 떠 있게 된다. 윤곽이 다 그어질 때까지
+ * 얼굴에 아무것도 없어야 하므로 0%를 투명에서 시작한다.
+ */
+@keyframes scratch-dot-pop {
+  0% {
+    scale: 0.2;
+    opacity: 0;
+  }
+  60% {
+    scale: 1.15;
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+@utility play-scratch-dot-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scratch-dot-pop var(--play-scratch-dot-in) cubic-bezier(0.34, 1.56, 0.64, 1)
+    var(--play-scratch-dot-at) both;
 }
 
 /*

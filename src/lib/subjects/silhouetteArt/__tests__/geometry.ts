@@ -134,6 +134,64 @@ export const pathLength = (d: string): number => {
   return total
 }
 
+/**
+ * 어떤 높이에서 경계를 가로지르는 x들 — 왼쪽부터 (결정 067).
+ *
+ * **실루엣이 그 높이에서 몇 갈래인지를 세는 자다.** 정면 도안의 식별자는 대개 갈래로
+ * 나타난다 — 이마 높이에서 여섯 번 갈리면 머리 하나와 떨어져 선 귀 둘이고, 네 번
+ * 갈리면 골을 사이에 둔 뾰족한 귀 둘이다. 좌표를 하나씩 적어 확인하던 것을 형상
+ * 자체에 묻는 방식으로 바꾼 것이라, 도안을 조금 손봐도 뜻이 살아 있는 검사가 된다.
+ */
+export const crossingsAt = (
+  polygon: readonly StagePoint[],
+  y: number,
+): readonly number[] =>
+  polygon
+    .map((point, index) => [point, polygon[(index + 1) % polygon.length]] as const)
+    .filter(([a, b]) => a.y > y !== b.y > y)
+    .map(([a, b]) => a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+    .sort((one, other) => one - other)
+
+/** 그 높이에서 형상이 차지하는 전체 폭 — 가장 왼쪽 갈래에서 가장 오른쪽 갈래까지. */
+export const widthAt = (polygon: readonly StagePoint[], y: number): number => {
+  const crossings = crossingsAt(polygon, y)
+  return crossings.length < 2 ? 0 : crossings[crossings.length - 1] - crossings[0]
+}
+
+/** 어떤 세로줄이 경계를 가로지르는 y들 — 위에서부터. `crossingsAt`의 세로 짝. */
+export const columnAt = (
+  polygon: readonly StagePoint[],
+  x: number,
+): readonly number[] =>
+  polygon
+    .map((point, index) => [point, polygon[(index + 1) % polygon.length]] as const)
+    .filter(([a, b]) => a.x > x !== b.x > x)
+    .map(([a, b]) => a.y + ((x - a.x) * (b.y - a.y)) / (b.x - a.x))
+    .sort((one, other) => one - other)
+
+/**
+ * 그 세로줄에서 형상의 **윗선** — 옆모습 도안의 등선을 재는 자 (결정 067).
+ *
+ * 전신형 카와이에서 머리가 지배한다는 것은 세로줄의 두께가 아니라 **높이**로 나타난다:
+ * 사실형 옆모습의 머리는 등선 아래에 얹히지만, 카와이의 머리는 등선 위로 솟는다.
+ * 두께로 재면 아래를 지나는 다리가 섞여 들어와 자가 흐려진다.
+ */
+export const topAt = (polygon: readonly StagePoint[], x: number): number => {
+  const crossings = columnAt(polygon, x)
+  return crossings.length === 0 ? NaN : crossings[0]
+}
+
+/** 세로로 흐르는 획이 어떤 높이에서 지나는 x — 코 모서리 사이의 폭을 재는 자. */
+export const strokeXAt = (d: string, y: number): number => {
+  const points = samplePath(d)
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]
+    const b = points[i]
+    if (a.y > y !== b.y > y) return a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)
+  }
+  return NaN
+}
+
 /** 두 폴리라인 사이의 최단 거리 — 획끼리의 간격을 재는 데 쓴다. */
 export const gapBetween = (
   one: readonly StagePoint[],
