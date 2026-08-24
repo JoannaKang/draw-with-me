@@ -181,6 +181,44 @@ export const topAt = (polygon: readonly StagePoint[], x: number): number => {
   return crossings.length === 0 ? NaN : crossings[0]
 }
 
+/**
+ * 어떤 방향으로 뻗은 반직선이 경계와 만나는 가장 먼 자리까지의 거리 (결정 067).
+ *
+ * **고리 모양 도안의 자다.** 꽃잎처럼 가운데를 두르고 도는 부위는 가로줄로 세면 잡히지
+ * 않는다 — 한 높이에 꽃잎 둘이 함께 걸리고, 골은 그 사이 어디에도 나타나지 않는다.
+ * 중심에서 각도를 주고 재면 꽃잎 끝과 골이 각각 제 각도에서 곧바로 읽힌다.
+ *
+ * 각도는 수학 관례(0° = 오른쪽, 반시계)로 준다 — 무대 y는 아래로 자라므로 화면에서는
+ * 시계 방향으로 보인다.
+ */
+export const radiusAt = (
+  polygon: readonly StagePoint[],
+  centre: StagePoint,
+  degrees: number,
+): number => {
+  const angle = (degrees * Math.PI) / 180
+  const dx = Math.cos(angle)
+  const dy = -Math.sin(angle)
+
+  let farthest = 0
+  for (let i = 1; i < polygon.length; i += 1) {
+    const a = polygon[i - 1]
+    const b = polygon[i]
+    const ex = b.x - a.x
+    const ey = b.y - a.y
+    const denominator = dx * ey - dy * ex
+    if (Math.abs(denominator) < 1e-9) continue
+
+    const along = ((a.x - centre.x) * ey - (a.y - centre.y) * ex) / denominator
+    const across =
+      Math.abs(ex) > Math.abs(ey)
+        ? (centre.x + dx * along - a.x) / ex
+        : (centre.y + dy * along - a.y) / ey
+    if (along > 0 && across >= 0 && across <= 1) farthest = Math.max(farthest, along)
+  }
+  return farthest
+}
+
 /** 세로로 흐르는 획이 어떤 높이에서 지나는 x — 코 모서리 사이의 폭을 재는 자. */
 export const strokeXAt = (d: string, y: number): number => {
   const points = samplePath(d)

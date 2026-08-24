@@ -7,6 +7,7 @@ import {
   OUTLINE_WIDTH,
   silhouetteArtOf,
 } from '@/lib/subjects/silhouette'
+import { THEMES } from '@/lib/subjects/themes'
 
 /**
  * 도안 카드의 그림 (scratch-loop §8.4).
@@ -48,11 +49,23 @@ describe('DesignArt — 카드에 서는 것은 종이에 올 그 자산이다 (
     expect(dots[0].getAttribute('r')).toBe(String((art.dots ?? [])[0].r))
   })
 
-  it('draws no dots for an art that has none — 옛 도안의 카드는 그대로다', () => {
-    render(<DesignArt theme="dog" variationKey="plain" />)
+  /**
+   * **카드가 그리는 점의 수는 자산이 적은 수와 같다 — 없으면 하나도 그리지 않는다.**
+   *
+   * 옛 도안 하나를 "점 없는 자산"의 예로 박아 두었더니 그 도안이 카와이로 전환되는
+   * 라운드마다 검사가 무너졌다(결정 067의 일괄 전환). 테마를 고르지 않고 전부에
+   * 같은 질문을 하면, 어느 도안이 점을 얻든 이 검사는 그대로 산다.
+   */
+  it('draws exactly the dots the asset carries (결정 067)', () => {
+    for (const { slug } of THEMES) {
+      const art = silhouetteArtOf(slug, 'plain')
+      const view = render(<DesignArt theme={slug} variationKey="plain" />)
 
-    expect(
-      screen.getByTestId('design-art-dog-plain').querySelectorAll('circle'),
-    ).toHaveLength(0)
+      expect(
+        screen.getByTestId(`design-art-${slug}-plain`).querySelectorAll('circle'),
+      ).toHaveLength((art.dots ?? []).length)
+
+      view.unmount()
+    }
   })
 })
