@@ -134,6 +134,41 @@ export const pathLength = (d: string): number => {
   return total
 }
 
+/**
+ * 어떤 높이에서 경계를 가로지르는 x들 — 왼쪽부터 (결정 067).
+ *
+ * **실루엣이 그 높이에서 몇 갈래인지를 세는 자다.** 정면 도안의 식별자는 대개 갈래로
+ * 나타난다 — 이마 높이에서 여섯 번 갈리면 머리 하나와 떨어져 선 귀 둘이고, 네 번
+ * 갈리면 골을 사이에 둔 뾰족한 귀 둘이다. 좌표를 하나씩 적어 확인하던 것을 형상
+ * 자체에 묻는 방식으로 바꾼 것이라, 도안을 조금 손봐도 뜻이 살아 있는 검사가 된다.
+ */
+export const crossingsAt = (
+  polygon: readonly StagePoint[],
+  y: number,
+): readonly number[] =>
+  polygon
+    .map((point, index) => [point, polygon[(index + 1) % polygon.length]] as const)
+    .filter(([a, b]) => a.y > y !== b.y > y)
+    .map(([a, b]) => a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+    .sort((one, other) => one - other)
+
+/** 그 높이에서 형상이 차지하는 전체 폭 — 가장 왼쪽 갈래에서 가장 오른쪽 갈래까지. */
+export const widthAt = (polygon: readonly StagePoint[], y: number): number => {
+  const crossings = crossingsAt(polygon, y)
+  return crossings.length < 2 ? 0 : crossings[crossings.length - 1] - crossings[0]
+}
+
+/** 세로로 흐르는 획이 어떤 높이에서 지나는 x — 코 모서리 사이의 폭을 재는 자. */
+export const strokeXAt = (d: string, y: number): number => {
+  const points = samplePath(d)
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]
+    const b = points[i]
+    if (a.y > y !== b.y > y) return a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)
+  }
+  return NaN
+}
+
 /** 두 폴리라인 사이의 최단 거리 — 획끼리의 간격을 재는 데 쓴다. */
 export const gapBetween = (
   one: readonly StagePoint[],

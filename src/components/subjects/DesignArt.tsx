@@ -55,6 +55,13 @@ export function DesignArt({
           <path key={d} d={d} strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH} />
         ))}
       </g>
+
+      {/* 채운 점도 카드에 온다 — 눈이 빠진 얼굴은 다른 그림이다 (결정 067). */}
+      <g fill="var(--color-outline-ink)" stroke="none">
+        {(art.dots ?? []).map((dot, index) => (
+          <circle key={index} cx={dot.cx} cy={dot.cy} r={dot.r} />
+        ))}
+      </g>
     </svg>
   )
 }

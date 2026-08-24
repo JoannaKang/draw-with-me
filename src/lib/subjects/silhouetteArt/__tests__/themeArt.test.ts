@@ -3,17 +3,20 @@ import { describe, expect, it } from 'vitest'
 import {
   boundingBox,
   closedPolygon,
+  crossingsAt,
   gapBetween,
   isInside,
   narrowestWaist,
   pathLength,
   polygonArea,
   polylineOf,
+  strokeXAt,
   subpathsOf,
+  widthAt,
 } from './geometry'
 import { SILHOUETTES } from '..'
 import { IDENTITY_WIDTH } from '@/lib/subjects/silhouette'
-import { distanceToPolyline, samplePath } from '@/lib/tracing/centreline'
+import { distanceToPolyline, samplePath, type StagePoint } from '@/lib/tracing/centreline'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import type { ThemeSlug } from '@/lib/subjects/themes'
 
@@ -62,6 +65,8 @@ const CASES: ReadonlyArray<{ readonly theme: ThemeSlug; readonly name: string }>
   { theme: 'apple', name: '사과' },
   { theme: 'butterfly', name: '나비' },
   { theme: 'elephant', name: '코끼리' },
+  /* 고양이는 그림체 전환 파일럿에서 다시 그려지며 이 자에 합류했다 (결정 067). */
+  { theme: 'cat', name: '고양이' },
 ]
 
 describe.each(CASES)('$name silhouette art', ({ theme }) => {
@@ -145,106 +150,6 @@ describe('강아지의 귀 곡선 (§10.2 R1 · 결정 061 선례)', () => {
   })
 })
 
-describe('코끼리의 코와 귀 (§10.2 R1 · 아홉 번째 테마)', () => {
-  const art = SILHOUETTES.elephant
-  const polygon = closedPolygon(art.silhouette)
-  /** 파일이 적어 둔 순서 그대로 — 귀 둘 · 눈 · 웃음 · 코 주름 셋 · 발톱 둘. */
-  const [, earFront, earRim, , , ...trunkAndFeet] = art.outlines
-  const trunkRings = trunkAndFeet.slice(0, 3)
-  const toes = trunkAndFeet.slice(3)
-
-  it('floats both ear strokes clear of the boundary at both ends — 강아지 귀와 같은 처방', () => {
-    for (const stroke of [earFront, earRim]) {
-      const points = samplePath(stroke)
-
-      for (const end of [points[0], points[points.length - 1]]) {
-        expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
-      }
-    }
-  })
-
-  /**
-   * **귀 테두리는 두 줄이라 귀가 된다** (참고 도안의 귀 안쪽 이중 곡선).
-   *
-   * 한 줄뿐인 호는 얼굴을 가르는 금이지 귀가 아니다. 두 줄이 나란히 가야 사이의 띠가
-   * 부채꼴로 읽힌다 — 그래서 간격에 위아래가 다 있다: 굵기(30)보다 가까우면 한 줄로
-   * 뭉치고, 네 굵기(120)보다 멀면 서로 남남인 두 호가 된다.
-   */
-  it('draws the ear as a double rim — 두 호가 나란히 가야 부채꼴이 선다', () => {
-    const gap = gapBetween(polylineOf(earFront), polylineOf(earRim))
-
-    expect(gap).toBeGreaterThanOrEqual(MIN_STROKE_GAP)
-    expect(gap).toBeLessThanOrEqual(4 * IDENTITY_WIDTH)
-  })
-
-  /** 코 주름은 셋까지 — 한 종류 반복의 상한이 그대로다 (결정 058 ②). */
-  it('rings the trunk three times at most (결정 058 ②)', () => {
-    expect(trunkRings).toHaveLength(3)
-
-    for (const ring of trunkRings) {
-      for (const point of samplePath(ring)) {
-        expect(point.x).toBeGreaterThan(1490)
-        expect(point.y).toBeGreaterThan(540)
-      }
-    }
-  })
-
-  /**
-   * **발톱은 발 안에서 완전히 떠 있다** (R7 · R10).
-   *
-   * 발가락을 경계에 닿는 호로 그으면 발바닥과 함께 칸이 닫히고, 뾰족하게 그으면 R10이
-   * 금지한 발톱이 된다. 그래서 둥근 아치를 발 안쪽에 띄운다 — 전 구간이 경계에서
-   * `CLEAR_OF_BOUNDARY`만큼 떨어져 있으면 어느 쪽으로도 넘어가지 않는다.
-   */
-  it('floats a rounded toe arch inside each foot (R7 · R10)', () => {
-    expect(toes).toHaveLength(2)
-
-    for (const toe of toes) {
-      const points = samplePath(toe)
-      expect(points.length).toBeGreaterThan(1)
-
-      for (const point of points) {
-        expect(isInside(point, polygon)).toBe(true)
-        expect(distanceToPolyline(point, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
-        // 다리 아래쪽 — 배(y≈620)보다 밑이라야 발이다.
-        expect(point.y).toBeGreaterThan(700)
-      }
-    }
-  })
-
-  it('keeps every identity stroke inside the shape — 획이 실루엣 밖으로 새지 않는다', () => {
-    for (const outline of art.outlines.slice(1)) {
-      for (const point of samplePath(outline)) {
-        expect(isInside(point, polygon)).toBe(true)
-      }
-    }
-  })
-
-  /**
-   * **코는 전 구간이 붓 두 폭이다** (R6 · 아트 브리프).
-   *
-   * 잘록 자(`narrowestWaist`)는 가장자리 560 이내에 갇힌 가느다람을 보지 않으므로
-   * (끝 마감분 예외), 코처럼 몸통에서 뻗어 나온 긴 돌기의 밑동만 재고 끝 쪽은 놓친다.
-   * 코가 이 도안의 R1 식별자인 이상 그 폭은 따로 잰다 — 얇아지는 순간 코끼리가 아니라
-   * 뿔 달린 덩어리가 된다.
-   */
-  it('keeps the trunk two brush-widths wide down its length (R6)', () => {
-    /* 코 구간을 가로지르는 높이들 — 입에서 갈라진 뒤부터 마감 캡 위까지. */
-    for (const y of [560, 620, 680, 740]) {
-      /* 그 높이의 오른쪽 끝 두 교점이 코의 양 모서리다 — 코가 이 도안의 최전방이다. */
-      const crossings = polygon
-        .map((point, index) => [point, polygon[(index + 1) % polygon.length]] as const)
-        .filter(([a, b]) => (a.y > y) !== (b.y > y))
-        .map(([a, b]) => a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
-        .sort((one, other) => one - other)
-        .slice(-2)
-
-      expect(crossings).toHaveLength(2)
-      expect(crossings[1] - crossings[0]).toBeGreaterThanOrEqual(MIN_WAIST)
-    }
-  })
-})
-
 describe('나비의 더듬이 (§10.2 R1)', () => {
   const art = SILHOUETTES.butterfly
   const polygon = closedPolygon(art.silhouette)
@@ -258,42 +163,240 @@ describe('나비의 더듬이 (§10.2 R1)', () => {
   })
 })
 
-describe('고양이 수염 (결정 058 · 061)', () => {
-  const art = SILHOUETTES.cat
-  const polygon = closedPolygon(art.silhouette)
-  /** 눈 하나 뒤에 붙은 셋. 눈(점 디테일)은 결정 058이 아트 라운드로 미뤄 둔 항목이다. */
-  const whiskers = art.outlines.slice(2)
+/**
+ * 정면 도안의 가운데 선 — 무대 폭의 절반 (결정 067).
+ *
+ * 카와이 문법은 정면 얼굴이고, 정면은 좌우가 맞는다는 뜻이다. 그 대칭은 눈으로 보면
+ * 금방 알지만 자산을 손보는 사이에 조용히 깨지는 종류라(한쪽 귀만 옮기면 그렇게 된다)
+ * 자로 재 둔다.
+ */
+const MIDLINE = STAGE_VIEWBOX.width / 2
 
-  it('adds exactly three — 장식 한 종류는 세 개까지 (결정 058 ②)', () => {
-    expect(whiskers).toHaveLength(3)
-  })
+/** 거울 대칭의 허용 오차 — 등고선에서 뽑은 좌표라 완전한 0은 나오지 않는다. */
+const MIRROR_SLACK = 8
 
-  it('keeps the whole face within the identity-stroke cap (결정 058 ①)', () => {
-    expect(art.outlines.slice(1)).toHaveLength(4)
-    expect(art.outlines.slice(1).length).toBeLessThanOrEqual(MAX_IDENTITY_STROKES)
-  })
+/** 크레용 자국 한 폭 (1.6 W) — 붓이 한 번에 지나갈 수 있는 폭 (`cat.ts` 옛 꼬리와 같은 자). */
+const MARK_WIDTH = 1.6 * GUIDE_WIDTH
 
-  it('draws each whisker long enough to read as a stroke (결정 058 ④)', () => {
-    for (const whisker of whiskers) {
-      expect(pathLength(whisker)).toBeGreaterThanOrEqual(MIN_IDENTITY_LENGTH)
+const itFacesTheFront = (polygon: readonly StagePoint[]) => {
+  it('faces the front — 좌우가 거울처럼 맞는다 (결정 067)', () => {
+    for (let y = 100; y <= 900; y += 50) {
+      const crossings = crossingsAt(polygon, y)
+      if (crossings.length < 2) continue
+
+      const middle = (crossings[0] + crossings[crossings.length - 1]) / 2
+      expect(Math.abs(middle - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
     }
   })
+}
 
-  it('keeps the three apart from each other (결정 058 ③)', () => {
-    const lines = whiskers.map((whisker) => polylineOf(whisker))
+/**
+ * 코끼리 — 카와이 정면 (그림체 전환 파일럿 · 결정 067).
+ *
+ * 옆모습 사실형을 버리고 **정면 얼굴 · 큰 머리 · 둥근 덩어리 · 까만 점 눈**으로 다시
+ * 그렸다. 식별자는 그대로 둘이다 — 좌우로 크게 벌어진 귀와 얼굴 가운데로 늘어진 코.
+ * 다만 지는 쪽이 바뀌었다: 옆모습에서는 코가 실루엣 돌기였지만, 정면에서 늘어진 코는
+ * 몸 앞에 겹치므로 경계가 될 수 없다. 그래서 **귀는 실루엣이, 코는 획 둘이** 진다.
+ */
+describe('코끼리 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
+  const art = SILHOUETTES.elephant
+  const polygon = closedPolygon(art.silhouette)
+  /** 파일이 적어 둔 순서 그대로 — 귀 둘 · 코 모서리 둘 · 코 주름 둘 · 웃음. */
+  const [, earLeft, earRight, trunkLeft, trunkRight, ringUpper, ringLower, smile] =
+    art.outlines
+  const eyes = art.dots ?? []
 
-    for (let i = 0; i < lines.length; i += 1) {
-      for (let j = i + 1; j < lines.length; j += 1) {
-        expect(gapBetween(lines[i], lines[j])).toBeGreaterThanOrEqual(MIN_STROKE_GAP)
+  itFacesTheFront(polygon)
+
+  /**
+   * **귀가 실루엣을 진다** — 이마 높이에서 경계가 여섯 번 갈린다.
+   *
+   * 여섯은 머리 하나와 그 양옆에 떨어져 선 귀 둘이라는 뜻이다. 귀를 머리에 묻어 두면
+   * 이 수가 둘로 떨어지고, 그 순간 코끼리는 얼굴만 큰 어떤 동물이 된다.
+   */
+  it('stands two big ears out to the sides (R1)', () => {
+    expect(crossingsAt(polygon, 100)).toHaveLength(6)
+
+    /* 귀 선은 무대를 가로지르고, 몸은 그 절반도 안 된다 — 머리가 지배한다. */
+    expect(widthAt(polygon, 355)).toBeGreaterThanOrEqual(1350)
+    expect(widthAt(polygon, 800)).toBeLessThanOrEqual(0.5 * widthAt(polygon, 355))
+  })
+
+  it('floats both ear rims clear of the boundary at both ends — 강아지 귀와 같은 처방', () => {
+    for (const stroke of [earLeft, earRight]) {
+      const points = samplePath(stroke)
+
+      for (const end of [points[0], points[points.length - 1]]) {
+        expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
       }
     }
   })
 
-  it('runs from the muzzle out past the face — 밖은 물러난 배경 위다 (결정 061)', () => {
+  /**
+   * **코는 획 둘이 나란히 내려오는 것으로 선다** (R1 · R7).
+   *
+   * 두 모서리 사이가 벌어져 있어야 코가 관이지 금이 아니다. 문턱은 **크레용 자국
+   * 한 폭**(1.6 W = 160)이다 — 아이가 코 안을 한 번에 지나갈 수 있는 폭이라는 뜻이고,
+   * `cat.ts`의 옛 꼬리가 굵기를 정할 때 쓴 것과 같은 자다. 그리고 **아래가 트여 있다**:
+   * 두 끝이 서로 멀고 경계에서도 떠 있으면 이 획들은 어떤 칸도 닫지 못한다 (결정 058 ⑤).
+   */
+  it('hangs the trunk down the face as two open edges (R1 · R7)', () => {
+    for (const y of [540, 600, 660, 720]) {
+      expect(strokeXAt(trunkRight, y) - strokeXAt(trunkLeft, y)).toBeGreaterThanOrEqual(
+        MARK_WIDTH,
+      )
+    }
+
+    const ends = [trunkLeft, trunkRight].map((stroke) => {
+      const points = samplePath(stroke)
+      return points[points.length - 1]
+    })
+    expect(Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y)).toBeGreaterThanOrEqual(
+      MARK_WIDTH,
+    )
+    for (const end of ends) {
+      expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+    }
+  })
+
+  /** 코 주름은 둘 — 코 안에서만, 두 모서리를 넘지 않고 (결정 058 ② · ③). */
+  it('rings the trunk between its two edges (결정 058 ②)', () => {
+    for (const ring of [ringUpper, ringLower]) {
+      for (const point of samplePath(ring)) {
+        expect(point.x).toBeGreaterThan(strokeXAt(trunkLeft, point.y))
+        expect(point.x).toBeLessThan(strokeXAt(trunkRight, point.y))
+      }
+    }
+  })
+
+  /**
+   * **웃음은 코 아래에 있다** (R10 · 카와이 문법).
+   *
+   * 정면 코는 얼굴 가운데를 차지하므로 입이 설 자리는 그 아래뿐이다. 가운데가 양끝보다
+   * 내려와 있으면 웃는 호이고, 그것이 이 도안이 지을 수 있는 유일한 표정이다 —
+   * 이빨도 으르렁도 없다.
+   */
+  it('smiles under the trunk (R10)', () => {
+    const points = samplePath(smile)
+    const middle = points[Math.floor(points.length / 2)]
+
+    expect(middle.y).toBeGreaterThan(points[0].y)
+    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
+
+    for (const trunk of [trunkLeft, trunkRight]) {
+      const trunkPoints = samplePath(trunk)
+      expect(points[0].y).toBeGreaterThan(trunkPoints[trunkPoints.length - 1].y)
+    }
+  })
+
+  /**
+   * **까만 점 눈 둘 — 얼굴 아래쪽에 낮게, 넓게 벌려서** (결정 067).
+   *
+   * 낮게가 카와이 비율의 핵심이다: 같은 얼굴에 눈을 위로 올리면 어른 동물이 되고
+   * 내리면 아기가 된다. 머리는 40..680에 걸쳐 있으므로 그 아래 절반이 360 밑이고,
+   * 코 뿌리(512)보다는 위여야 눈이 코에 붙지 않는다.
+   */
+  it('sets two filled dots low on the face, wide apart (결정 067)', () => {
+    expect(eyes).toHaveLength(2)
+
+    const [left, right] = eyes
+    expect(left.r).toBe(right.r)
+    expect(left.cy).toBe(right.cy)
+    expect(Math.abs((left.cx + right.cx) / 2 - MIDLINE)).toBeLessThanOrEqual(1)
+    expect(right.cx - left.cx).toBeGreaterThanOrEqual(5 * left.r)
+
+    expect(left.cy).toBeGreaterThan(360)
+    expect(left.cy).toBeLessThan(512)
+  })
+
+  it('keeps every identity stroke inside the shape — 획이 실루엣 밖으로 새지 않는다', () => {
+    for (const outline of art.outlines.slice(1)) {
+      for (const point of samplePath(outline)) {
+        expect(isInside(point, polygon)).toBe(true)
+      }
+    }
+  })
+})
+
+/**
+ * 고양이 — 카와이 정면 (그림체 전환 파일럿 · 결정 067).
+ *
+ * 옆모습에서 알아보임을 지던 둘은 **선 꼬리와 뾰족한 두 귀**였다. 정면에서는 꼬리가
+ * 몸 뒤로 숨으므로 그 자리를 **수염**이 잇는다 — 세모 귀 둘이 실루엣을, 좌우 셋씩의
+ * 수염이 얼굴을 진다. 꼬리는 두지 않았다: 정면 몸통 옆에 붙는 굵은 꼬리는 다섯 번째
+ * 다리로 읽혔고, `dog.ts`가 같은 함정에서 꼬리를 포기한 것과 같은 판단이다.
+ */
+describe('고양이 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
+  const art = SILHOUETTES.cat
+  const polygon = closedPolygon(art.silhouette)
+  const [, smile, ...whiskers] = art.outlines
+  const dots = art.dots ?? []
+
+  itFacesTheFront(polygon)
+
+  /**
+   * **세모 귀 둘이 골을 사이에 두고 선다** (R1).
+   *
+   * 귀 높이에서 경계가 네 번 갈리고 그 아래에서 두 번 갈리면, 위에서 갈라져 있던 둘이
+   * 아래에서 한 머리로 모인다는 뜻이다 — 그것이 곧 “머리에 난 귀 둘”이다. 골이 얕아
+   * 귀가 모서리로만 남으면 넷이 둘로 떨어진다.
+   */
+  it('points two triangle ears up (R1)', () => {
+    expect(crossingsAt(polygon, 100)).toHaveLength(4)
+    expect(crossingsAt(polygon, 200)).toHaveLength(2)
+  })
+
+  /**
+   * **수염은 좌우 셋씩** (결정 058 ② — 한 종류 셋의 상한은 한쪽에 건다).
+   *
+   * 정면 얼굴에서 한쪽만 난 수염은 수염이 아니라 긁힌 자국이다. 셋 상한은 “한 뭉치가
+   * 몇 갈래로 보이는가”의 규칙이므로 왼쪽 뭉치와 오른쪽 뭉치에 각각 걸린다.
+   */
+  it('runs three whiskers out each side (결정 058 ②)', () => {
+    expect(whiskers).toHaveLength(6)
+
+    const left = whiskers.filter((whisker) => samplePath(whisker)[0].x < MIDLINE)
+    expect(left).toHaveLength(3)
+    expect(whiskers.length - left.length).toBe(3)
+  })
+
+  it('runs each whisker from the cheek out past the face — 밖은 물러난 배경 위다 (결정 061)', () => {
     for (const whisker of whiskers) {
       const points = samplePath(whisker)
       expect(isInside(points[0], polygon)).toBe(true)
       expect(isInside(points[points.length - 1], polygon)).toBe(false)
     }
+  })
+
+  it('smiles once, on the midline (R10)', () => {
+    const points = samplePath(smile)
+    const middle = points[Math.floor(points.length / 2)]
+
+    expect(Math.abs(middle.x - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
+    expect(middle.y).toBeGreaterThan(points[0].y)
+    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
+  })
+
+  /**
+   * **눈 둘과 그보다 작은 코 하나** (결정 067).
+   *
+   * 셋 다 채운 점이지만 눈과 코를 가르는 것은 크기와 자리다: 코는 가운데 선 위에서
+   * 눈보다 작고 눈보다 아래에 있으며 웃음보다 위에 있다. 셋이 같은 크기가 되는 순간
+   * 얼굴에 눈이 셋 달린다.
+   */
+  it('sets two eyes low and wide, and a smaller nose between them (결정 067)', () => {
+    expect(dots).toHaveLength(3)
+
+    const [left, right, nose] = dots
+    expect(left.r).toBe(right.r)
+    expect(left.cy).toBe(right.cy)
+    expect(Math.abs((left.cx + right.cx) / 2 - MIDLINE)).toBeLessThanOrEqual(1)
+    expect(right.cx - left.cx).toBeGreaterThanOrEqual(4 * left.r)
+    expect(left.cy).toBeGreaterThan(430)
+
+    expect(nose.cx).toBe(MIDLINE)
+    expect(nose.r).toBeLessThan(left.r)
+    expect(nose.cy).toBeGreaterThan(left.cy)
+    expect(nose.cy).toBeLessThan(samplePath(smile)[0].y)
   })
 })

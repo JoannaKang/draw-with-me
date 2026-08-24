@@ -115,7 +115,13 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
   })
 
   it('점이 없는 도안에는 아무것도 더 그리지 않는다', () => {
-    mount()
+    const cat = silhouetteArtFor('cat')
+    mount({
+      artwork: {
+        ...artwork,
+        silhouette: { theme: cat.theme, silhouette: cat.silhouette, outlines: cat.outlines },
+      },
+    })
 
     expect(
       screen.getByTestId('scratch-alive-outline').querySelectorAll('circle'),
