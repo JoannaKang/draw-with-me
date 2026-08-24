@@ -17,7 +17,7 @@ import {
   widthAt,
 } from './geometry'
 import { SILHOUETTES } from '..'
-import { IDENTITY_WIDTH } from '@/lib/subjects/silhouette'
+import { IDENTITY_WIDTH, type SilhouetteArt } from '@/lib/subjects/silhouette'
 import { distanceToPolyline, samplePath, type StagePoint } from '@/lib/tracing/centreline'
 import { GUIDE_WIDTH, STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 import type { ThemeSlug } from '@/lib/subjects/themes'
@@ -96,9 +96,16 @@ describe.each(CASES)('$name silhouette art', ({ theme }) => {
     expect(narrowestWaist(polygon)).toBeGreaterThanOrEqual(MIN_WAIST)
   })
 
+  /**
+   * 상한만 잰다 — **아래쪽 문턱은 없다** (결정 069).
+   *
+   * 여기 있던 "적어도 하나"는 열두 도안이 모두 얼굴을 가졌을 때의 사실이었지, 계약이
+   * 아니었다. 자연물 셋이 무얼굴로 가면서 사과에는 그을 획이 하나도 남지 않는다 —
+   * 실제 사과에 그어진 선이 없기 때문이고, 그것이 이 라운드가 고른 조용한 실루엣이다.
+   * 무엇이 그어지는지는 도안마다의 검사가 저마다 붙든다.
+   */
   it('keeps identity strokes to twelve at most (결정 058 ①)', () => {
     const strokes = identityStrokes.flatMap((outline) => subpathsOf(outline))
-    expect(strokes.length).toBeGreaterThan(0)
     expect(strokes.length).toBeLessThanOrEqual(MAX_IDENTITY_STROKES)
   })
 
@@ -150,6 +157,20 @@ const MIDLINE = STAGE_VIEWBOX.width / 2
 
 /** 거울 대칭의 허용 오차 — 등고선에서 뽑은 좌표라 완전한 0은 나오지 않는다. */
 const MIRROR_SLACK = 8
+
+/**
+ * 자연물 셋의 공통 계약 — **얼굴이 없다** (결정 069 · 오너 판정).
+ *
+ * 꽃·사과·나비는 눈코입을 달지 않는다. 카와이 일괄 전환(결정 067)이 열두 장 전부에
+ * 얼굴을 앉혔지만, 자연물에서 그 얼굴은 실제 모양을 밀어냈다 — 사과는 눈이 앉을 자리를
+ * 만드느라 어깨가 둘로 쪼개졌고, 꽃은 꽃심 대신 웃음을 얻었다. 동물과 자동차의 얼굴은
+ * 그대로 남는다: 그쪽에서는 얼굴이 곧 그 소재의 모습이다.
+ */
+const itWearsNoFace = (art: SilhouetteArt) => {
+  it('wears no face — 자연물은 눈·코·입을 달지 않는다 (결정 069)', () => {
+    expect(art.dots ?? []).toHaveLength(0)
+  })
+}
 
 const itFacesTheFront = (polygon: readonly StagePoint[]) => {
   it('faces the front — 좌우가 거울처럼 맞는다 (결정 067)', () => {
@@ -338,24 +359,25 @@ describe('강아지 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
 })
 
 /**
- * 꽃 — **카와이 정면** (일괄 전환 배치 A · 결정 067).
+ * 꽃 — **무얼굴 실물형** (자연물 라운드 · 결정 069).
  *
- * 꽃송이 한가운데에 얼굴이 앉는 문법이다 (카와이 시트의 꽃·해). 알아보임을 지는 것은
- * **꽃잎 사이의 골**이고, 그 골이 얕아지는 순간 꽃은 구름이 된다 — 그래서 이 도안의
- * 검사는 가로줄이 아니라 **중심에서 각도별로 잰 반지름**이다 (`radiusAt`).
+ * 알아보임을 지는 것은 **꽃잎 사이의 골**이고, 그 골이 얕아지는 순간 꽃은 구름이 된다 —
+ * 그래서 이 도안의 검사는 가로줄이 아니라 **중심에서 각도별로 잰 반지름**이다
+ * (`radiusAt`). 아래 가운데(270°)는 골이고 거기서 줄기가 내려온다.
  *
- * 아래 가운데(270°)는 골이고 거기서 줄기가 내려온다. 잎은 이 판에 없다 — 굵기 50의
- * 경계선 아래에서 줄기 옆의 잎은 어느 배치로도 팔로 읽혔다 (`flower.ts` 머리 주석).
+ * 얼굴이 빠진 자리는 **꽃심**이 잇는다 — 송이 한가운데의 트인 고리 하나. 눈 둘과 웃음이
+ * 지던 "여기가 가운데다"를 실제 꽃의 부위가 대신 진다. 고리는 한 군데가 트여 있어 칸을
+ * 닫지 않는다 (R7 — 결정 048의 "칸 안에 칸을 둘 수 없다"가 시각에서도 깨지지 않는다).
  */
-describe('꽃 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
+describe('꽃 — 무얼굴 실물형 (§10.2 R1 · 결정 069)', () => {
   const art = SILHOUETTES.flower
   const polygon = closedPolygon(art.silhouette)
-  const [, smile] = art.outlines
-  const dots = art.dots ?? []
+  const [, heart] = art.outlines
   /** 송이의 중심 — 꽃잎 다섯이 여기서 뻗는다. */
   const BLOOM = { x: MIDLINE, y: 338 }
 
   itFacesTheFront(polygon)
+  itWearsNoFace(art)
 
   it('cuts a deep valley between the petals (R1)', () => {
     const tips = [90, 18, 162].map((angle) => radiusAt(polygon, BLOOM, angle))
@@ -386,46 +408,69 @@ describe('꽃 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
     }
   })
 
-  it('sets two eyes in the middle of the bloom, smiling below (결정 067 · R10)', () => {
-    expect(dots).toHaveLength(2)
+  /**
+   * **꽃심은 트인 고리 하나** (R1 · R7 · 결정 069).
+   *
+   * 지름을 재는 이유: 작으면 잉크 얼룩이고, 크면 꽃잎 골까지 밀고 나가 고리가 아니라
+   * 두 번째 경계선이 된다. 트임을 재는 이유: 닫히는 순간 꽃심은 색이 멎는 칸이 된다.
+   */
+  it('opens one ring at the heart of the bloom (R1 · R7)', () => {
+    expect(art.outlines).toHaveLength(2)
 
-    const [left, right] = dots
-    expect(left.r).toBe(right.r)
-    expect(left.cy).toBe(right.cy)
-    expect(Math.abs((left.cx + right.cx) / 2 - MIDLINE)).toBeLessThanOrEqual(1)
+    const points = samplePath(heart)
+    const box = boundingBox(points)
 
-    const points = samplePath(smile)
-    const middle = points[Math.floor(points.length / 2)]
-    expect(Math.abs(middle.x - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
-    expect(middle.y).toBeGreaterThan(left.cy)
-    expect(middle.y).toBeGreaterThan(points[0].y)
+    for (const span of [box.width, box.height]) {
+      expect(span).toBeGreaterThanOrEqual(260)
+      expect(span).toBeLessThanOrEqual(320)
+    }
+    expect(Math.abs((box.minX + box.maxX) / 2 - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
+    expect(Math.abs((box.minY + box.maxY) / 2 - BLOOM.y)).toBeLessThanOrEqual(40)
+
+    const head = points[0]
+    const tail = points[points.length - 1]
+    expect(Math.hypot(tail.x - head.x, tail.y - head.y)).toBeGreaterThanOrEqual(60)
+
+    for (const point of points) {
+      expect(isInside(point, polygon)).toBe(true)
+      expect(distanceToPolyline(point, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+    }
   })
 })
 
 /**
- * 나비 — **카와이 정면** (일괄 전환 배치 A · 결정 067).
+ * 나비 — **무얼굴 실물형** (자연물 라운드 · 결정 069).
  *
- * 자세는 옛 판 그대로(정면·좌우 대칭·펼친 날개 넷)이고, 바뀐 것은 날개가 둥근 덩어리가
- * 됐다는 것과 몸통에 얼굴이 앉았다는 것이다. 그래서 검사도 둘로 갈린다 — **날개 넷이
- * 갈래로 세어지는가**, 그리고 **몸통이 얼굴을 앉힐 만큼 넓은가**.
+ * 실루엣은 옛 판 그대로다 — 정면, 좌우 대칭, 활짝 편 날개 넷. 바뀐 것은 몸통에서
+ * 얼굴이 내려오고(눈 둘·웃음), **아래 날개의 무늬 점 둘도 함께 지워졌다**는 것이다
+ * (오너 판정: "안에 찍혀 있는 점이 못생겨 보인다"). 지운 자리를 메우는 것은 색이 아니라
+ * **더듬이**다 — 실제 나비처럼 끝이 곤봉으로 맺히는 획 둘이 이 도안의 정체성 획 전부다.
  */
-describe('나비 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
+describe('나비 — 무얼굴 실물형 (§10.2 R1 · 결정 069)', () => {
   const art = SILHOUETTES.butterfly
   const polygon = closedPolygon(art.silhouette)
-  const [, smile, ...antennae] = art.outlines
-  const dots = art.dots ?? []
+  const antennae = art.outlines.slice(1)
 
   itFacesTheFront(polygon)
+  itWearsNoFace(art)
 
   /**
-   * **위 둘 · 아래 둘** (R1). 위 날개 높이에서 넷으로 갈리는 것은 그 사이에 종이가
-   * 있다는 뜻이고(더듬이가 지나갈 복도다), 가운데 높이에서 둘인 것은 날개와 몸통이 한
-   * 덩어리라는 뜻이다. 아래 날개 높이에서 다시 넷으로 갈린다.
+   * **날개 넷이 몸통 하나를 두른다** (R1).
+   *
+   *   y=200 — 둘. 머리만 지나는 높이다(그 위는 더듬이의 종이다).
+   *   y=300 — 여섯. 위 날개 둘 사이로 머리가 솟아 있다는 뜻이다.
+   *   y=900 — 여섯. 아래 날개 둘 사이로 배가 내려온다는 뜻이다.
+   *
+   * 그리고 그 사이 어딘가에서 폭이 한 번 잘록해진다 — 위 날개와 아래 날개를 가르는
+   * 골이고, 그 골이 없으면 날개는 넷이 아니라 둘이다.
    */
   it('spreads four wings around one body (R1)', () => {
-    expect(crossingsAt(polygon, 100)).toHaveLength(4)
-    expect(crossingsAt(polygon, 300)).toHaveLength(2)
-    expect(crossingsAt(polygon, 850)).toHaveLength(4)
+    expect(crossingsAt(polygon, 200)).toHaveLength(2)
+    expect(crossingsAt(polygon, 300)).toHaveLength(6)
+    expect(crossingsAt(polygon, 900)).toHaveLength(6)
+
+    expect(widthAt(polygon, 700)).toBeLessThan(widthAt(polygon, 500) - 100)
+    expect(widthAt(polygon, 800)).toBeGreaterThan(widthAt(polygon, 700))
   })
 
   it('runs each antenna from the head out to open paper (결정 061)', () => {
@@ -439,46 +484,49 @@ describe('나비 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
   })
 
   /**
-   * **몸통이 얼굴을 앉힐 만큼 넓다** (R6 · 결정 067). 옛 판의 몸통 220은 경계선 둘이
-   * 지나갈 최소 폭이었고, 점 눈 둘은 그보다 넓은 몸을 요구한다.
+   * **더듬이 끝은 곤봉으로 맺힌다** (R1 · 결정 069).
+   *
+   * 곧게 뻗은 두 선은 나비의 더듬이가 아니라 안테나이고, 얼굴을 지운 나비에서 그 둘은
+   * 유일한 디테일이다. 실제 나비의 더듬이는 끝에서 부풀거나 말리므로, 끝머리의 방향이
+   * 대의 방향에서 크게 꺾이는 것으로 그 맺힘을 잰다 — 곧은 선이면 0°에 가깝다.
    */
-  it('keeps the body wide enough to seat two eyes (결정 067)', () => {
-    const [left, right] = dots
+  it('clubs each antenna at its far end (R1 · 결정 069)', () => {
+    expect(antennae).toHaveLength(2)
 
-    expect(right.cx - left.cx).toBeGreaterThanOrEqual(2 * left.r)
-    for (const eye of [left, right]) {
-      expect(distanceToPolyline({ x: eye.cx, y: eye.cy }, polygon)).toBeGreaterThanOrEqual(
-        eye.r + MIN_STROKE_GAP,
-      )
+    for (const antenna of antennae) {
+      const points = samplePath(antenna)
+      const at = (ratio: number) => points[Math.round((points.length - 1) * ratio)]
+
+      const shaft = Math.atan2(at(0.55).y - at(0.3).y, at(0.55).x - at(0.3).x)
+      const tip = Math.atan2(at(1).y - at(0.85).y, at(1).x - at(0.85).x)
+      let turn = ((tip - shaft) * 180) / Math.PI
+      while (turn > 180) turn -= 360
+      while (turn < -180) turn += 360
+
+      expect(Math.abs(turn)).toBeGreaterThanOrEqual(60)
     }
   })
 
-  /** 아래 날개의 동그란 무늬 — 옛 판의 트인 고리를 점으로 바꿨다 (결정 067). */
-  it('spots the lower wings with two filled dots (결정 067)', () => {
-    expect(dots).toHaveLength(4)
+  /** 좌우 한 쌍 — 가운데 선에 대고 뒤집은 같은 획이다 (정면 대칭). */
+  it('mirrors the two antennae about the midline (결정 067)', () => {
+    const [right, left] = antennae.map((antenna) => samplePath(antenna))
+    expect(right).toHaveLength(left.length)
 
-    const [eye, , leftSpot, rightSpot] = dots
-    expect(leftSpot.r).toBe(rightSpot.r)
-    expect(leftSpot.cy).toBe(rightSpot.cy)
-    expect(Math.abs((leftSpot.cx + rightSpot.cx) / 2 - MIDLINE)).toBeLessThanOrEqual(1)
-    expect(leftSpot.r).toBeGreaterThan(eye.r)
-    expect(leftSpot.cy).toBeGreaterThan(eye.cy)
-  })
-
-  it('smiles once, on the midline (R10)', () => {
-    const points = samplePath(smile)
-    const middle = points[Math.floor(points.length / 2)]
-
-    expect(Math.abs(middle.x - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
-    expect(middle.y).toBeGreaterThan(points[0].y)
+    for (let i = 0; i < right.length; i += 1) {
+      expect(Math.abs(right[i].x + left[i].x - 2 * MIDLINE)).toBeLessThanOrEqual(1)
+      expect(Math.abs(right[i].y - left[i].y)).toBeLessThanOrEqual(1)
+    }
   })
 })
 
 /**
- * 사과 — **카와이 정면**, 2차 판 (일괄 전환 배치 A의 반려 반영 · 결정 067).
+ * 사과 — **무얼굴 실물형**, 3차 판 (자연물 라운드 · 결정 069).
  *
- * 1차 판의 왕관은 **양파 싹**으로 읽혔다. 원인은 둘이었다 — 잎이 꼭지보다 크고, 그
- * 뾰족한 끝이 위로 솟았다. 2차 판은 왕관의 두 부위에 각자의 방향을 준다:
+ * 2차 판에서 남은 둘을 이 판이 고친다 — **얼굴**과 **쪼개진 어깨**. 눈 둘과 웃음이
+ * 내려오면서 몸이 그것들을 앉힐 이유가 사라졌고, 그러자 원 둘의 합집합으로 부풀렸던
+ * 어깨도 함께 사라진다. 남는 것은 한 덩어리 둥근 몸에 꼭지와 잎이 달린 조용한 실루엣이다.
+ *
+ * 왕관의 문법은 2차 판 그대로 이어받는다:
  *
  *   **꼭지** — 가운데에 곧게 선 굵은 기둥. 형상의 가장 높은 자리는 여기다.
  *   **잎**   — 꼭지 어깨에서 오른쪽으로 **눕는다**. 윗선이 잎 길이 내내 같은 높이에
@@ -494,14 +542,12 @@ describe('나비 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
  * 바닥은 **얕은 보조개**다. 1차 판은 골이 깊어 체리 두 알로 읽혔다(반려 사유 ②).
  *
  * 대칭은 몸에만 건다. 잎을 좌우에 하나씩 두면 뿔 둘로 읽히고, 과일의 잎은 한쪽에만
- * 난다 — 카와이 시트의 사과도 그렇다.
+ * 난다.
  */
-describe('사과 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
+describe('사과 — 무얼굴 실물형 (§10.2 R1 · 결정 069)', () => {
   const art = SILHOUETTES.apple
   const polygon = closedPolygon(art.silhouette)
   const box = boundingBox(polygon)
-  const [, smile] = art.outlines
-  const dots = art.dots ?? []
 
   /** 어깨보다 위, 잎보다 아래 — 이 높이를 지나는 것은 꼭지뿐이다. */
   const STEM_HEIGHT = 380
@@ -512,6 +558,14 @@ describe('사과 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
   const leafTip = polygon
     .filter((point) => point.y < STEM_HEIGHT)
     .reduce((one, other) => (other.x > one.x ? other : one))
+
+  itWearsNoFace(art)
+
+  /** 그을 획이 하나도 없다 — 실제 사과에는 그어진 선이 없다 (결정 069). */
+  it('draws nothing but its own boundary (결정 069)', () => {
+    expect(art.outlines).toHaveLength(1)
+    expect(art.outlines[0]).toBe(art.silhouette)
+  })
 
   it('faces the front from the shoulders down — 몸은 대칭이다 (결정 067)', () => {
     for (let y = 500; y <= 900; y += 50) {
@@ -533,12 +587,19 @@ describe('사과 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
     expect(Math.abs((left + right) / 2 - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
   })
 
-  /** 가장 높은 자리는 꼭지 머리다 — 잎 끝이 그 위로 솟으면 싹이 된다. */
-  it('lets the stem stand highest, and lays the leaf out to the right (R1)', () => {
-    expect(Math.abs(highest.x - MIDLINE)).toBeLessThanOrEqual(60)
-
+  /**
+   * **잎은 오른쪽으로 눕고, 꼭지 위로 솟지 않는다** (R1).
+   *
+   * 1차 판이 양파 싹으로 읽힌 이유가 "잎이 꼭지보다 높이 솟았다"였으므로, 자는 잎이
+   * 꼭지 머리보다 얼마나 높은가를 잰다. 60은 굵기 50의 경계선 하나가 지나는 높이다 —
+   * 그보다 낮게 솟는 것은 눈에 "솟았다"로 읽히지 않는다.
+   */
+  it('lays the leaf out to the right, no higher than the stem (R1)', () => {
     expect(leafTip.x).toBeGreaterThan(MIDLINE + 250)
-    expect(leafTip.y).toBeGreaterThan(highest.y + 50)
+
+    const stemTop = topAt(polygon, MIDLINE)
+    expect(stemTop - highest.y).toBeLessThanOrEqual(60)
+    expect(highest.x).toBeGreaterThan(MIDLINE)
   })
 
   /** 눕는다 = 잎 윗선이 길이 내내 같은 높이에 머문다. */
@@ -570,19 +631,24 @@ describe('사과 — 카와이 정면 (§10.2 R1 · 결정 067)', () => {
     expect(dimple).toBeLessThanOrEqual(45)
   })
 
-  it('sets two eyes and one smile, and no nose (R3 · R10)', () => {
-    expect(dots).toHaveLength(2)
+  /**
+   * **몸은 한 덩어리다 — 어깨가 둘로 쪼개지지 않는다** (오너 판정 · 결정 069).
+   *
+   * 카와이 판의 몸은 원 둘의 합집합이었고, 그 사이의 깊은 골은 사과가 아니라 **두 알**로
+   * 읽혔다. 실제 사과의 위는 꼭지 옆에서 곧바로 어깨로 흘러내린다 — 옆구리 윗선이 꼭지에서
+   * 멀어질수록 거의 내려가기만 한다는 것이 그 말이다. 오른쪽은 잎이 지나가므로 왼쪽
+   * 옆구리에서 잰다.
+   *
+   * **다시 솟는 것을 30까지 허용한다** — 오너가 "위 홈을 없애거나 아주 얕게"라고 한 그
+   * 아주 얕은 자리다. 홈이 아예 없는 돔은 사과가 아니라 양파로 읽혔다(시안 기록).
+   */
+  it('keeps the body one round mass (오너 판정 · 결정 069)', () => {
+    const [stemLeft] = crossingsAt(polygon, STEM_HEIGHT)
 
-    const [left, right] = dots
-    expect(left.r).toBe(right.r)
-    expect(left.cy).toBe(right.cy)
-    expect(Math.abs((left.cx + right.cx) / 2 - MIDLINE)).toBeLessThanOrEqual(1)
-
-    const points = samplePath(smile)
-    const middle = points[Math.floor(points.length / 2)]
-    expect(Math.abs(middle.x - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
-    expect(middle.y).toBeGreaterThan(left.cy)
-    expect(middle.y).toBeGreaterThan(points[0].y)
+    const atTheStem = topAt(polygon, stemLeft - 30)
+    for (let x = stemLeft - 30; x > box.minX + 80; x -= 20) {
+      expect(atTheStem - topAt(polygon, x)).toBeLessThanOrEqual(30)
+    }
   })
 })
 
