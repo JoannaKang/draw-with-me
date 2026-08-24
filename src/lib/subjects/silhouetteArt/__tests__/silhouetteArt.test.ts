@@ -14,8 +14,8 @@ import { THEMES } from '@/lib/subjects/themes'
  * 공통의 정체성 획 규칙이 대신한다. 치수(R5·R6)는 테마별 계약 테스트가 따로 잰다.
  */
 
-/** 정체성 획은 여섯을 넘기지 않는다 (결정 058 ①). */
-const MAX_IDENTITY_STROKES = 6
+/** 정체성 획은 열둘을 넘기지 않는다 (결정 058 ① · 상한 완화 라운드). */
+const MAX_IDENTITY_STROKES = 12
 
 describe.each(THEMES.map((theme) => theme.slug))('%s silhouette art', (slug) => {
   const art = SILHOUETTES[slug]
@@ -30,7 +30,7 @@ describe.each(THEMES.map((theme) => theme.slug))('%s silhouette art', (slug) => 
     expect(art.outlines.length).toBeGreaterThan(1)
   })
 
-  it('keeps identity strokes to six at most (결정 058 ①)', () => {
+  it('keeps identity strokes to twelve at most (결정 058 ①)', () => {
     const strokes = art.outlines.slice(1).flatMap((outline) => subpathsOf(outline))
     expect(strokes.length).toBeLessThanOrEqual(MAX_IDENTITY_STROKES)
   })

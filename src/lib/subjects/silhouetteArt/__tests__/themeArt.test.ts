@@ -38,8 +38,13 @@ const MIN_IDENTITY_LENGTH = 4 * IDENTITY_WIDTH
 /** 획 사이는 자기 굵기 이상 — 그보다 가까우면 한 덩어리로 뭉쳐 보인다 (결정 058 ③). */
 const MIN_STROKE_GAP = IDENTITY_WIDTH
 
-/** 정체성 획은 여섯을 넘기지 않는다 (결정 058 ①). */
-const MAX_IDENTITY_STROKES = 6
+/**
+ * 정체성 획은 열둘을 넘기지 않는다 (결정 058 ① · 상한 완화 라운드).
+ *
+ * 여섯은 따라 그리기 계약이 스크래치 모드에 남긴 값이었다. 이 획들은 드러날 때 앱이
+ * 긋는 것이라 아이 손의 부담과 무관하고, 상한에 남은 역할은 과자극 방지뿐이다.
+ */
+const MAX_IDENTITY_STROKES = 12
 
 /**
  * 정체성 획 끝이 경계에서 떨어져 있어야 하는 거리 (dinosaurSpecies.test.ts와 같은 값).
@@ -77,7 +82,7 @@ describe.each(CASES)('$name silhouette art', ({ theme }) => {
     expect(narrowestWaist(polygon)).toBeGreaterThanOrEqual(MIN_WAIST)
   })
 
-  it('keeps identity strokes to six at most (결정 058 ①)', () => {
+  it('keeps identity strokes to twelve at most (결정 058 ①)', () => {
     const strokes = identityStrokes.flatMap((outline) => subpathsOf(outline))
     expect(strokes.length).toBeGreaterThan(0)
     expect(strokes.length).toBeLessThanOrEqual(MAX_IDENTITY_STROKES)
@@ -143,13 +148,67 @@ describe('강아지의 귀 곡선 (§10.2 R1 · 결정 061 선례)', () => {
 describe('코끼리의 코와 귀 (§10.2 R1 · 아홉 번째 테마)', () => {
   const art = SILHOUETTES.elephant
   const polygon = closedPolygon(art.silhouette)
-  const ear = art.outlines[1]
+  /** 파일이 적어 둔 순서 그대로 — 귀 둘 · 눈 · 웃음 · 코 주름 셋 · 발톱 둘. */
+  const [, earFront, earRim, , , ...trunkAndFeet] = art.outlines
+  const trunkRings = trunkAndFeet.slice(0, 3)
+  const toes = trunkAndFeet.slice(3)
 
-  it('floats the ear stroke clear of the boundary at both ends — 강아지 귀와 같은 처방', () => {
-    const points = samplePath(ear)
+  it('floats both ear strokes clear of the boundary at both ends — 강아지 귀와 같은 처방', () => {
+    for (const stroke of [earFront, earRim]) {
+      const points = samplePath(stroke)
 
-    for (const end of [points[0], points[points.length - 1]]) {
-      expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+      for (const end of [points[0], points[points.length - 1]]) {
+        expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+      }
+    }
+  })
+
+  /**
+   * **귀 테두리는 두 줄이라 귀가 된다** (참고 도안의 귀 안쪽 이중 곡선).
+   *
+   * 한 줄뿐인 호는 얼굴을 가르는 금이지 귀가 아니다. 두 줄이 나란히 가야 사이의 띠가
+   * 부채꼴로 읽힌다 — 그래서 간격에 위아래가 다 있다: 굵기(30)보다 가까우면 한 줄로
+   * 뭉치고, 네 굵기(120)보다 멀면 서로 남남인 두 호가 된다.
+   */
+  it('draws the ear as a double rim — 두 호가 나란히 가야 부채꼴이 선다', () => {
+    const gap = gapBetween(polylineOf(earFront), polylineOf(earRim))
+
+    expect(gap).toBeGreaterThanOrEqual(MIN_STROKE_GAP)
+    expect(gap).toBeLessThanOrEqual(4 * IDENTITY_WIDTH)
+  })
+
+  /** 코 주름은 셋까지 — 한 종류 반복의 상한이 그대로다 (결정 058 ②). */
+  it('rings the trunk three times at most (결정 058 ②)', () => {
+    expect(trunkRings).toHaveLength(3)
+
+    for (const ring of trunkRings) {
+      for (const point of samplePath(ring)) {
+        expect(point.x).toBeGreaterThan(1490)
+        expect(point.y).toBeGreaterThan(540)
+      }
+    }
+  })
+
+  /**
+   * **발톱은 발 안에서 완전히 떠 있다** (R7 · R10).
+   *
+   * 발가락을 경계에 닿는 호로 그으면 발바닥과 함께 칸이 닫히고, 뾰족하게 그으면 R10이
+   * 금지한 발톱이 된다. 그래서 둥근 아치를 발 안쪽에 띄운다 — 전 구간이 경계에서
+   * `CLEAR_OF_BOUNDARY`만큼 떨어져 있으면 어느 쪽으로도 넘어가지 않는다.
+   */
+  it('floats a rounded toe arch inside each foot (R7 · R10)', () => {
+    expect(toes).toHaveLength(2)
+
+    for (const toe of toes) {
+      const points = samplePath(toe)
+      expect(points.length).toBeGreaterThan(1)
+
+      for (const point of points) {
+        expect(isInside(point, polygon)).toBe(true)
+        expect(distanceToPolyline(point, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+        // 다리 아래쪽 — 배(y≈620)보다 밑이라야 발이다.
+        expect(point.y).toBeGreaterThan(700)
+      }
     }
   })
 
@@ -209,7 +268,7 @@ describe('고양이 수염 (결정 058 · 061)', () => {
     expect(whiskers).toHaveLength(3)
   })
 
-  it('keeps the whole face within six identity strokes (결정 058 ①)', () => {
+  it('keeps the whole face within the identity-stroke cap (결정 058 ①)', () => {
     expect(art.outlines.slice(1)).toHaveLength(4)
     expect(art.outlines.slice(1).length).toBeLessThanOrEqual(MAX_IDENTITY_STROKES)
   })
