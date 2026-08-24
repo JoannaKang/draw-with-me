@@ -116,8 +116,8 @@ export type SilhouetteArt = {
 }
 
 /**
- * 테마 → 실루엣 자산. 여덟 테마가 빠짐없이 들어 있는 `Record`라 조회가 빗나갈 수
- * 없다 — 아홉 번째 테마는 아이 앞의 빈 종이가 되기 전에 여기서 타입 오류가 된다.
+ * 테마 → 실루엣 자산. 카탈로그의 모든 테마가 빠짐없이 들어 있는 `Record`라 조회가
+ * 빗나갈 수 없다 — 새 테마는 아이 앞의 빈 종이가 되기 전에 여기서 타입 오류가 된다.
  */
 export function silhouetteArtFor(theme: ThemeSlug): SilhouetteArt {
   return SILHOUETTES[theme]
