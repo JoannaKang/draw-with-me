@@ -176,6 +176,30 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.queryByTestId('fill-surface')).toBeNull()
   })
 
+  /**
+   * 덮개는 SR에서 생기는 것이 아니라 **덮인 채로 내려온다** (scene-reveal §9 S2 행).
+   *
+   * 크림 종이가 앉은 뒤 덮개가 따로 나타나면 0.8초 경계에서 종이가 한 번 갈아 끼워지는
+   * 것으로 보인다 — 아이가 긁을 물건은 내려온 그 종이여야 한다.
+   */
+  it('긁는 종이는 덮인 채로 내려온다 (§9 S2 행)', () => {
+    mountFlow()
+
+    confirm('dinosaur')
+
+    expect(screen.getByTestId('paper-arrival').className).toMatch(/play-paper-arrival-covered/)
+  })
+
+  it('칠하는 종이는 빈 종이로 내려온다 — 현행 연출 그대로 (scratch-loop §4.2)', () => {
+    mountFlow()
+
+    confirm('dinosaur', 'stegosaurus')
+
+    expect(screen.getByTestId('paper-arrival').className).not.toMatch(
+      /play-paper-arrival-covered/,
+    )
+  })
+
   it('0.8초 뒤 대표 도안은 덮인 종이가 된다 (§5.6 covered)', () => {
     mountFlow()
     confirm('dinosaur')

@@ -278,6 +278,8 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
       ) : stage.kind === 'paper' ? (
         <PaperArrival
           paused={paused}
+          /* 긁는 종이는 덮인 채로 내려온다 (§9 S2 행) — 앉은 그 면이 그대로 긁힌다. */
+          covered={sceneArtOf(stage.choice.theme, stage.choice.variationKey) !== null}
           /* 재료가 종이보다 먼저 와 있다 — 여기서 집은 색이 이 종이의 첫 색이다 (§4.1). */
           tools={<PadRow picked={picked} onPick={setPicked} />}
           under={

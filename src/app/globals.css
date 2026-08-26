@@ -973,6 +973,20 @@ textarea {
   }
 }
 
+/*
+ * 덮인 종이 (scene-reveal §9 S2 행 · §4.3 F3).
+ *
+ * 긁는 종이의 S2다. 바뀌는 것은 **내려오는 종이의 면 한 가지**이고, 떨어지는 박자도
+ * 도장 팝도 종이 결도 그대로다 — 아이가 배워야 할 문법은 여전히 하나이고(§4.2),
+ * 갈라지는 것은 그 종이 위에서 손이 할 일뿐이다.
+ *
+ * 잉크는 선화와 같은 `--color-outline-ink`다 (F3 · Q4): 이 면이 그대로 SR의 덮개가
+ * 되어야 앉는 순간에 종이가 갈아 끼워지지 않는다.
+ */
+@utility play-paper-arrival-covered {
+  background-color: var(--color-outline-ink);
+}
+
 /* 숨 0.2초의 반짝이 하나 (§4.2). 종이가 앉고 나서 튄다. */
 @utility play-arrival-sparkle {
   fill: none;
@@ -2115,7 +2129,21 @@ html {
   max-inline-size: 13%;
   padding-inline: 0.5rem;
   padding-block: 0.3rem;
-  font-size: 1.125rem;
+  /*
+   * 한 이름은 중간에서 꺾이지 않는다 (결정 015 / D-10 · S1b 카드의 `NAME_STEPS`와 같은
+   * 판단).
+   *
+   * 한글은 기본 줄바꿈 규칙에서 **글자 단위로** 꺾이므로, 띠보다 긴 이름이 오면
+   * 「브라키오사우루-스」가 된다 — 두 줄이 된 이름은 보호자에게 두 낱말로 읽히고,
+   * 이름표가 부르는 이름은 하나여야 한다 (PRD 4.6). `keep-all`이 낱말 안쪽의 줄바꿈을
+   * 막고, 줄은 가운뎃점 옆 공백에서만 갈린다.
+   *
+   * 크기를 한 단계 내린 것이 그 짝이다: 「브라키오사우루스」 여덟 자는 1.125rem에서
+   * 250단위 띠(13%)를 아슬아슬하게 넘어, 안 꺾이게만 하면 이번에는 띠 밖으로 삐져
+   * 나온다. S1b가 같은 이름에서 같은 결론에 이르렀다 — 값은 타이포 단계에서만 온다.
+   */
+  font-size: 1rem;
+  word-break: keep-all;
   text-align: center;
   pointer-events: none;
   rotate: -2deg;
