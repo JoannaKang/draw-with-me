@@ -36,7 +36,7 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
     expect(CATEGORIES.map((one) => one.slug)).toEqual(CATEGORY_SLUGS)
   })
 
-  it('대표 도안은 §8.5 표 그대로 — 우주만 아직 빈 칸이다', () => {
+  it('대표 도안은 §8.5 표 그대로 — 로켓이 우주 칸을 열었다', () => {
     const lead = (slug: CategorySlug) => CATEGORIES.find((one) => one.slug === slug)!.lead
 
     expect(lead('dinosaur')).toMatchObject({ theme: 'dinosaur', variationKey: PLAIN_CARD })
@@ -44,7 +44,7 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
     expect(lead('vehicle')).toMatchObject({ theme: 'car', variationKey: PLAIN_CARD })
     expect(lead('nature')).toMatchObject({ theme: 'flower', variationKey: PLAIN_CARD })
     expect(lead('sea')).toMatchObject({ theme: 'fish', variationKey: PLAIN_CARD })
-    expect(lead('space')).toBeNull()
+    expect(lead('space')).toMatchObject({ theme: 'rocket', variationKey: PLAIN_CARD })
   })
 
   it('모든 테마가 §8.5 매핑 그대로 소속된다 — 사과는 자연이다 (결정 060)', () => {
@@ -58,6 +58,7 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
       apple: 'nature',
       fish: 'sea',
       elephant: 'animal',
+      rocket: 'space',
     }
 
     for (const theme of THEMES) {
@@ -78,8 +79,8 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
       }
     }
 
-    /* 9 plain + 32 소품 변주 + 공룡 종 3 = 44. 삭제 0 (§8.5). */
-    expect(seen.size).toBe(44)
+    /* 10 plain + 32 소품 변주 + 공룡 종 3 = 45. 삭제 0 (§8.5). */
+    expect(seen.size).toBe(45)
   })
 
   it('공룡 블록의 풀 순서는 다른 종 먼저, 소품 변주 나중이다 (C5 · §8.6)', () => {
@@ -106,10 +107,16 @@ describe('CATEGORIES — 여섯 묶음 (§8.5)', () => {
     expect(pool('nature').slice(0, 2)).toEqual(['butterfly/plain', 'apple/plain'])
   })
 
-  it('우주는 도안이 없다 — 빈 칸을 만들어 두지 않는다 (§8.5)', () => {
+  /**
+   * 우주 블록은 대표 한 장뿐이다 — 우주비행사·행성·달은 아직 아트 대기다.
+   *
+   * 이 검사가 재는 것은 "짧은 블록이 허용된다"이지 "우주가 비어 있다"가 아니다:
+   * 대표가 생긴 순간 칸이 서고, 풀이 비어 있어도 블록은 한 장 길이로 돈다 (R6').
+   */
+  it('우주 블록은 대표 한 장으로 선다 (§8.5)', () => {
     const space = CATEGORIES.find((one) => one.slug === 'space')!
 
-    expect(designsOf(space)).toEqual([])
+    expect(designsOf(space).map((one) => one.theme)).toEqual(['rocket'])
   })
 })
 

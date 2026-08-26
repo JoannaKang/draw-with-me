@@ -92,12 +92,13 @@ const THEME_CATEGORY: Record<ThemeSlug, CategorySlug> = {
   apple: 'nature',
   fish: 'sea',
   elephant: 'animal',
+  rocket: 'space',
 }
 
 /**
  * 이 도안은 어느 묶음의 것인가 (C1 · C3).
  *
- * `Record`라 아홉 번째 테마는 아이 앞의 미아가 되기 전에 여기서 타입 오류가 된다.
+ * `Record`라 새 테마는 아이 앞의 미아가 되기 전에 여기서 타입 오류가 된다.
  */
 export function categoryOfTheme(theme: ThemeSlug): CategorySlug {
   return THEME_CATEGORY[theme]
@@ -181,10 +182,14 @@ export const CATEGORIES: readonly Category[] = [
     lead: plain('fish'),
     pool: props('fish'),
   },
-  /* 우주 — 오너 확정 6종의 여섯 번째. 로켓·우주비행사·행성·달·태양은 아트 대기다. */
+  /*
+   * 우주 — 오너 확정 6종의 여섯 번째. **로켓이 오면서 칸이 열렸다** (장면 스크래치
+   * 1단계). 우주비행사·행성·달은 아직 아트 대기라 풀은 비어 있고, 블록은 대표 한 장
+   * 길이로 선다 — 짧은 블록은 다음 블록으로 이어붙으므로 아이 쪽에 구멍이 없다 (R6').
+   */
   {
     slug: 'space',
-    lead: null,
+    lead: plain('rocket'),
     pool: [],
   },
 ] as const satisfies readonly Category[]

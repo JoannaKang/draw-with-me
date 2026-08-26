@@ -1,6 +1,6 @@
 /**
  * The themes the catalogue draws from — eight at first (flows §6.4), nine since
- * the elephant joined the animal block.
+ * the elephant joined the animal block, ten since the rocket opened the space one.
  *
  * Data only: no copy lives here. A theme's names come from the dictionary at
  * `subject.<slug>.name` / `.nameAlt` (flows §9.1, decision 015), and the slug is
@@ -34,7 +34,7 @@ export type StageTwoThemeSlug =
   | 'apple'
   | 'flower'
 
-export type ThemeSlug = StageTwoThemeSlug | 'elephant'
+export type ThemeSlug = StageTwoThemeSlug | 'elephant' | 'rocket'
 
 export type Theme = {
   slug: ThemeSlug
@@ -57,4 +57,7 @@ export const THEMES: readonly Theme[] = [
   { slug: 'apple', motion: 'bounce' },
   { slug: 'flower', motion: 'bounce' },
   { slug: 'elephant', motion: 'walk' },
+  /* 열 번째 — 우주 칸을 여는 도안이다 (장면 스크래치 1단계). 코끼리와 같은 자리에
+     선다: 단계 1 자산만 갖고 왔고 `StageTwoThemeSlug` 밖에 있다. */
+  { slug: 'rocket', motion: 'fly' },
 ] as const

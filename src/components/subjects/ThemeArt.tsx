@@ -48,6 +48,10 @@ export const THEME_TINT: Record<ThemeSlug, string> = {
   /* 물고기와 같은 파랑을 나눠 쓴다 — 둘은 서로 다른 카테고리에 있어 한 판에서 만나지
      않고, 소재 하나에 토큰 하나를 더 뽑는 것은 팔레트를 늘리는 일이다. */
   elephant: 'var(--color-point-blue)',
+  /* 자동차와 같은 빨강을 나눠 쓴다 — 코끼리·물고기가 파랑을 나눈 것과 같은 판단이다.
+     둘은 탈것·우주로 카테고리가 갈라져 한 판에서 만나지 않고, 소재 하나에 토큰을
+     새로 뽑는 것은 팔레트를 늘리는 일이다. */
+  rocket: 'var(--color-point-red)',
 }
 
 function Art({ slug, children }: { slug: ThemeSlug; children: ReactNode }) {
@@ -439,6 +443,39 @@ function Elephant() {
   )
 }
 
+/**
+ * 로켓 — a nose cone, a barrel body, two swept fins and one round window.
+ *
+ * No face: "얼굴은 동물의 경우에만" (오너 확정 · 결정 070), the same判 that took the
+ * eyes off the car. What carries the subject instead is the structure — the cone,
+ * the window and the fins — exactly as the wheels and windows carry the car.
+ * No flame either (§2.5 S3 · R10): the rocket stands, it does not blast.
+ */
+function Rocket() {
+  return (
+    <Art slug="rocket">
+      <path
+        d={
+          'M 24 4 C 28.2 6.2 31.2 12 32.6 19 C 33.6 24 34 27.2 34.2 30' +
+          ' C 36.8 31.2 39.8 33.6 41.4 36.8 C 42.6 39.2 42.8 41.6 42.2 43.8' +
+          ' C 39.2 43.2 35.8 41.8 33.2 40' +
+          ' C 32 41.6 30 43.2 28 44 C 26.6 44.6 25.2 44.8 24 44.8' +
+          ' C 22.8 44.8 21.4 44.6 20 44 C 18 43.2 16 41.6 14.8 40' +
+          ' C 12.2 41.8 8.8 43.2 5.8 43.8 C 5.2 41.6 5.4 39.2 6.6 36.8' +
+          ' C 8.2 33.6 11.2 31.2 13.8 30 C 14 27.2 14.4 24 15.4 19' +
+          ' C 16.8 12 19.8 6.2 24 4 Z'
+        }
+      />
+      <path d="M 16.6 15.8 C 19.8 17.2 28.2 17.2 31.4 15.8" fill="none" />
+      <circle cx="24" cy="23" r="4.6" />
+      <path
+        d="M 21.4 34.2 C 20.8 37.2 20.6 40.4 20.6 43.2 M 26.6 34.2 C 27.2 37.2 27.4 40.4 27.4 43.2"
+        fill="none"
+      />
+    </Art>
+  )
+}
+
 const ART: Record<ThemeSlug, () => ReactNode> = {
   dinosaur: Dinosaur,
   cat: Cat,
@@ -449,6 +486,7 @@ const ART: Record<ThemeSlug, () => ReactNode> = {
   apple: Apple,
   flower: Flower,
   elephant: Elephant,
+  rocket: Rocket,
 }
 
 /**
