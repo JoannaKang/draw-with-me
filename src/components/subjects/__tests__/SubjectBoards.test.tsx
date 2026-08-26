@@ -86,14 +86,17 @@ describe('SubjectBoards — the category board (S1a)', () => {
   it('lays out the categories that have art, in catalogue order', () => {
     renderBoards()
 
-    // scratch-loop §8.5: 우주 is empty, so there is no 우주 square at all —
-    // no grey tile, no "coming soon", nothing to press that answers nothing.
+    // scratch-loop §8.5: a category with no art has no square at all — no grey
+    // tile, no "coming soon", nothing to press that answers nothing. 우주 was
+    // that empty square until the rocket arrived (장면 스크래치 1단계); now the
+    // board is six, and the rule is still what keeps an artless category off it.
     expect(cardIds('category')).toEqual([
       'dinosaur',
       'animal',
       'vehicle',
       'nature',
       'sea',
+      'space',
     ])
   })
 

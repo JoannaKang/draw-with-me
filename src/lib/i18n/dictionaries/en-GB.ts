@@ -79,6 +79,8 @@ export const enGB: Messages = {
   'subject.flower.nameAlt': '꽃',
   'subject.elephant.name': 'Elephant',
   'subject.elephant.nameAlt': '코끼리',
+  'subject.rocket.name': 'Rocket',
+  'subject.rocket.nameAlt': '로켓',
 
   // ── Dinosaur design names (name tape) — scratch-loop §8.6 · §12.6, decisions 060·061.
   //    The lead is the existing artwork renamed (a long neck is exactly how a

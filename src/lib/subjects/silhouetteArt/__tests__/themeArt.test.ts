@@ -76,6 +76,12 @@ const CASES: ReadonlyArray<{ readonly theme: ThemeSlug; readonly name: string }>
    */
   { theme: 'dinosaur', name: '브라키오사우루스' },
   { theme: 'car', name: '자동차' },
+  /**
+   * 로켓은 장면 스크래치 라운드에서 새로 그려졌다. **장면의 주인공으로 그린 도안이지만
+   * 이 자를 먼저 지난다** — 단계 2가 깨어나는 날 이 종이가 실루엣 채움으로도 놀아야
+   * 하고, 그때 다시 그릴 수 없다면 지금 맞춰 두는 것이 맞다.
+   */
+  { theme: 'rocket', name: '로켓' },
 ]
 
 describe.each(CASES)('$name silhouette art', ({ theme }) => {
@@ -899,6 +905,85 @@ describe('물고기 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정
     expect(art.dots).toHaveLength(1)
     expect(eye.r).toBeGreaterThanOrEqual(50)
     expect(eye.r).toBeLessThanOrEqual(60)
+  })
+})
+
+/**
+ * 로켓 — **정면 대칭의 무얼굴 탈것** (장면 스크래치 1단계).
+ *
+ * 우주 칸을 여는 도안이다. 자동차가 세운 문법을 그대로 잇는다 — **탈것은 구조로 읽힌다**:
+ * 얼굴 대신 원뿔 머리 · 통 몸통 · 펼쳐진 지느러미 · 둥근 창이 R1을 진다.
+ *
+ * 그래서 이 도안의 자는 갈래 수로 잰다: 위에서는 하나(원뿔), 아래에서는 셋(지느러미
+ * 둘과 치마). 그 셋이 붙으면 로켓이 아니라 종이 되고, 갈라지지 않으면 총알이 된다.
+ */
+describe('로켓 — 정면 대칭의 무얼굴 탈것 (§10.2 R1 · R3 · R7)', () => {
+  const art = SILHOUETTES.rocket
+  const polygon = closedPolygon(art.silhouette)
+  const [, seam, window] = art.outlines
+
+  itFacesTheFront(polygon)
+
+  /** 얼굴은 동물만 (오너 확정 · 결정 070) — 자동차와 같은 자리에 선다. */
+  it('wears no face — 탈것은 구조로 읽힌다 (결정 070)', () => {
+    expect(art.dots ?? []).toHaveLength(0)
+  })
+
+  /**
+   * **위는 하나, 아래는 셋** (R1).
+   *
+   * 정수리에서는 원뿔 하나가 지나 둘로 갈리고, 바닥 가까이에서는 지느러미 둘이 치마
+   * 양옆에 떨어져 서서 여섯으로 갈린다.
+   */
+  it('tapers to one cone and lands on three lumps (R1)', () => {
+    expect(crossingsAt(polygon, 200)).toHaveLength(2)
+    expect(crossingsAt(polygon, 600)).toHaveLength(2)
+    expect(crossingsAt(polygon, 900)).toHaveLength(6)
+  })
+
+  /** 지느러미는 몸통보다 훨씬 넓게 펴진다 — 좁으면 지느러미가 아니라 밑동이다. */
+  it('spreads the fins wide of the body (R1)', () => {
+    expect(widthAt(polygon, 860)).toBeGreaterThanOrEqual(widthAt(polygon, 600) + 400)
+  })
+
+  /**
+   * **창은 아래가 트인 고리 하나** (R1 · R7 · 꽃심의 선례, 결정 069).
+   *
+   * 닫히는 순간 창은 색이 멎는 칸이 된다. 지름을 재는 이유는 꽃심과 같다 — 작으면
+   * 잉크 얼룩이고, 크면 몸통 경계까지 밀고 나가 두 번째 경계선이 된다.
+   */
+  it('opens one ring for the window (R1 · R7)', () => {
+    const points = samplePath(window)
+    const box = boundingBox(points)
+
+    expect(box.width).toBeGreaterThanOrEqual(240)
+    expect(box.width).toBeLessThanOrEqual(300)
+    expect(Math.abs((box.minX + box.maxX) / 2 - MIDLINE)).toBeLessThanOrEqual(MIRROR_SLACK)
+
+    const head = points[0]
+    const tail = points[points.length - 1]
+    expect(Math.hypot(tail.x - head.x, tail.y - head.y)).toBeGreaterThanOrEqual(60)
+
+    for (const point of points) {
+      expect(isInside(point, polygon)).toBe(true)
+      expect(distanceToPolyline(point, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+    }
+  })
+
+  /** 코 이음선은 창 위에 있고, 양 끝이 경계에서 떠 있다 (R7). */
+  it('rings the nose above the window, floating clear of the boundary (R7)', () => {
+    const seamPoints = samplePath(seam)
+    const windowTop = Math.min(...samplePath(window).map((point) => point.y))
+
+    for (const point of seamPoints) expect(point.y).toBeLessThan(windowTop)
+    for (const end of [seamPoints[0], seamPoints[seamPoints.length - 1]]) {
+      expect(distanceToPolyline(end, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+    }
+  })
+
+  /** 그을 것은 둘뿐이다 — 이음선과 창. 잔선이 늘면 정면 얼굴로 읽히기 시작한다. */
+  it('draws nothing but the seam and the window', () => {
+    expect(art.outlines).toHaveLength(3)
   })
 })
 

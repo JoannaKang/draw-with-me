@@ -133,6 +133,9 @@ export const VARIATIONS = {
    * 목록에 오르지 않는다(§7.3 자산 게이트) — 이름만 넷 더 만드는 대신 빈 풀로 둔다.
    */
   elephant: [],
+
+  /* 3.10 로켓 — 코끼리와 같은 이유로 빈 풀이다. */
+  rocket: [],
 } as const satisfies Record<ThemeSlug, readonly VariationShape[]>
 
 export type Variation = (typeof VARIATIONS)[ThemeSlug][number]

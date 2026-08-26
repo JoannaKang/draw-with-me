@@ -26,7 +26,7 @@ import { FLOWER_COLOURING } from './colouringArt/flower'
  * are full `Record`s over **`StageTwoThemeSlug`**, so every theme that has a
  * stage-two drawing has its own and the lookup cannot miss.
  *
- * **원년 여덟만 여기 있다.** 단계 2는 휴면이라(§10.4 A3) 아홉 번째 테마(코끼리)는
+ * **원년 여덟만 여기 있다.** 단계 2는 휴면이라(§10.4 A3) 그 뒤에 온 테마들(코끼리·로켓)은
  * 단계 1 자산만 갖고 왔고, 그 사실이 표의 모양에 남아 있다 — 여덟 칸짜리 표에 억지로
  * 아홉째 줄을 채워 넣으면 "그리지 않았다"가 코드에서 사라진다.
  *
@@ -64,8 +64,15 @@ const COLOURING: Record<StageTwoThemeSlug, ColouringArt> = {
  * 실루엣" 폴백과 같은 정신이다 (CLAUDE.md 규칙 4): 자산 하나가 비었다는 이유로 아이
  * 앞의 종이가 빈 종이가 되는 경로를 남기지 않는다.
  */
+const STAGE_TWO_STAND_IN: Partial<Record<ThemeSlug, StageTwoThemeSlug>> = {
+  /* 코끼리는 동물이므로 고양이가, 로켓은 탈것이므로 자동차가 대신 선다 — 폴백의 기준은
+     카테고리가 아니라 **단계 2 자산이 있는 가장 가까운 소재**다. */
+  elephant: 'cat',
+  rocket: 'car',
+}
+
 const stageTwo = (theme: ThemeSlug): StageTwoThemeSlug =>
-  theme === 'elephant' ? 'cat' : theme
+  STAGE_TWO_STAND_IN[theme] ?? (theme as StageTwoThemeSlug)
 
 export function tracingArtFor(theme: ThemeSlug): TracingArt {
   return TRACING[stageTwo(theme)]

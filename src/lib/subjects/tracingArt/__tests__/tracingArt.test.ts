@@ -39,9 +39,12 @@ const ART: Record<StageTwoThemeSlug, TracingArt> = {
 const STAGE_TWO = Object.keys(ART) as readonly StageTwoThemeSlug[]
 
 describe('the stage-two roster', () => {
-  it('covers every theme but the elephant — 빠뜨린 자산은 여기서 드러난다', () => {
+  /* 단계 2가 휴면인 동안 온 테마들은 단계 1 자산만 갖고 왔다 (코끼리 · 로켓). */
+  it('covers every theme but the stage-one newcomers — 빠뜨린 자산은 여기서 드러난다', () => {
+    const STAGE_ONE_ONLY = new Set(['elephant', 'rocket'])
+
     expect(STAGE_TWO).toEqual(
-      THEMES.map((theme) => theme.slug).filter((slug) => slug !== 'elephant'),
+      THEMES.map((theme) => theme.slug).filter((slug) => !STAGE_ONE_ONLY.has(slug)),
     )
   })
 })

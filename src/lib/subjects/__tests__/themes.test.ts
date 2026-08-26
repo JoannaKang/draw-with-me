@@ -4,8 +4,8 @@ import { MOTION_PRESETS, THEMES } from '../themes'
 
 describe('THEMES', () => {
   it('holds the themes in catalogue order — 새 테마는 끝에 붙는다', () => {
-    // flows §6.4의 여덟 뒤로 코끼리가 아홉 번째. 판의 배치가 아니라 카탈로그의
-    // 순서다 (§8.5) — 어느 블록에 서는지는 `categories.ts`가 정한다.
+    // flows §6.4의 여덟 뒤로 코끼리가 아홉 번째, 로켓이 열 번째. 판의 배치가 아니라
+    // 카탈로그의 순서다 (§8.5) — 어느 블록에 서는지는 `categories.ts`가 정한다.
     expect(THEMES.map((theme) => theme.slug)).toEqual([
       'dinosaur',
       'cat',
@@ -16,6 +16,7 @@ describe('THEMES', () => {
       'apple',
       'flower',
       'elephant',
+      'rocket',
     ])
   })
 
@@ -30,6 +31,7 @@ describe('THEMES', () => {
       'bounce',
       'bounce',
       'walk',
+      'fly',
     ])
   })
 
