@@ -5,6 +5,7 @@ import { ARRIVING_MS } from '../AliveStage'
 import { REVEAL_MS } from '../FillingBoard'
 import { ARRIVAL_MS } from '../PaperArrival'
 import { PickBoardProvider, usePickBoardCorner } from '../PickBoardDoor'
+import type { SceneArtwork } from '../SceneBoard'
 import { MIN_WATCH_MS, QUIET_MS } from '../ScratchAliveBoard'
 import { ScratchFlow, nextStage, type ScratchStage } from '../ScratchFlow'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
@@ -13,15 +14,21 @@ import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { categoryOfTheme } from '@/lib/subjects/categories'
 import { papers, sessionPlaylist } from '@/lib/subjects/playlist'
+import { sceneArtOf } from '@/lib/subjects/sceneArt'
 import { silhouetteArtFor, silhouetteArtOf } from '@/lib/subjects/silhouette'
 import type { ThemeSlug } from '@/lib/subjects/themes'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
- * 단계 1의 한 바퀴 — S1 → S2 → SF → S5 → S2 → … (scratch-loop §2.1).
+ * 놀이의 한 바퀴 — S1 → S2 → **SR 또는 SF** → S5 → S2 → … (scratch-loop §2.1 ·
+ * scene-reveal §11 단계 4).
  *
  * 아이에게 이것은 화면 넷이 아니라 **한 장의 종이를 두고 벌어지는 일들**이고, 한 바퀴가
  * 끝나면 고르는 화면으로 **돌아가지 않는다** — 다음 종이가 저절로 온다 (인사이트 6).
+ *
+ * **종이마다 모드가 갈린다**: 장면 자산이 있는 도안(여섯 카테고리의 대표)은 덮인 종이가
+ * 되어 긁히고, 없는 도안은 빈 종이가 되어 칠해진다. 목록도 판도 순서도 그대로다 — 그래서
+ * 공룡 블록은 브라키오(긁기) → 스테고(칠하기)로 이어진다.
  */
 
 /**
@@ -94,27 +101,43 @@ const at = (x: number, y: number) => ({
   clientY: y,
 })
 
+/** 지금 종이가 긁는 종이인가 — 표면이 답한다. */
+const scratching = () => screen.queryByTestId('scene-surface') !== null
+
+const surface = () =>
+  measure(screen.getByTestId(scratching() ? 'scene-surface' : 'fill-surface'))
+
+/** 지금 종이 위의 자국 수 — 두 모드가 같은 모양의 자국을 남긴다 (§2.3 획 필드). */
+const strokes = () =>
+  screen.getByTestId(scratching() ? 'scene-marks' : 'fill-marks').querySelectorAll(
+    'path[data-colour]',
+  ).length
+
 /** 종이를 가로지르는 한 줄 — 한 줄이 종이의 16%쯤을 덮는다. */
 function band(y: number) {
-  const surface = measure(screen.getByTestId('fill-surface'))
-  fireEvent.pointerDown(surface, at(0, y))
-  fireEvent.pointerMove(surface, at(STAGE_VIEWBOX.width, y))
-  fireEvent.pointerUp(surface, at(STAGE_VIEWBOX.width, y))
+  const paper = surface()
+  fireEvent.pointerDown(paper, at(0, y))
+  fireEvent.pointerMove(paper, at(STAGE_VIEWBOX.width, y))
+  fireEvent.pointerUp(paper, at(STAGE_VIEWBOX.width, y))
 }
 
-/** 세 줄이면 종이 전체 임계(40%)를 넘는다 — 손을 뗀 순간 공개가 시작된다 (§6.1 B). */
-function fillUntilRevealed() {
+/**
+ * 세 줄이면 두 모드의 임계를 다 넘는다 — 칠하기 40%, 긁기 35% (§6.1 B · §5.1 D).
+ *
+ * 손을 뗀 순간 연출이 시작되고, 긴 쪽(공개 1.5초)을 기다리면 두 모드 모두 문이 서 있다.
+ */
+function untilDoor() {
   band(150)
   band(500)
   band(850)
   tick(REVEAL_MS)
 }
 
-/** 확정 → 종이 도착 → 칠하기 → 드러남 → 모서리 탭. 한 바퀴가 S5에 닿는다. */
+/** 확정 → 종이 도착 → 긁기/칠하기 → 문 → 모서리 탭. 한 바퀴가 S5에 닿는다. */
 function playOneRound(theme: ThemeSlug = 'dinosaur', card = 'plain') {
   confirm(theme, card)
   tick(ARRIVAL_MS)
-  fillUntilRevealed()
+  untilDoor()
   fireEvent.pointerDown(screen.getByTestId('paper-corner'))
 }
 
@@ -140,7 +163,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.queryByTestId('play-stage')).toBeNull()
   })
 
-  it('확정하면 빈 종이가 내려온다 — 크레용 연출은 단계 2로 휴면이다 (§4.2)', () => {
+  it('확정하면 종이가 내려온다 — 크레용 연출은 따라 그리기로 휴면이다 (§4.2)', () => {
     mountFlow()
 
     confirm('dinosaur')
@@ -148,27 +171,61 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
     expect(screen.queryByTestId('making-scene')).toBeNull()
     expect(screen.queryByTestId('subject-boards')).toBeNull()
-    /* 종이 위에 도안이 미리 그려져 있지 않다 — 그것이 스크래치의 전부다. */
+    /* 종이 위에 도안이 미리 보이지 않는다 — 그것이 스크래치의 전부다. */
+    expect(screen.queryByTestId('scene-surface')).toBeNull()
     expect(screen.queryByTestId('fill-surface')).toBeNull()
   })
 
-  it('0.8초 뒤 아이가 칠할 종이가 된다 (§4.4 · §6.7 blank)', () => {
+  it('0.8초 뒤 대표 도안은 덮인 종이가 된다 (§5.6 covered)', () => {
     mountFlow()
     confirm('dinosaur')
 
     tick(ARRIVAL_MS)
 
-    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
-    expect(screen.getByTestId('filling-board')).toHaveAttribute('data-phase', 'blank')
+    expect(screen.getByTestId('scene-board')).toHaveAttribute('data-phase', 'covered')
+    expect(screen.getByTestId('scene-cover')).toBeInTheDocument()
     expect(screen.getByTestId('pad-row')).toBeInTheDocument()
   })
 
-  it('칠하면 드러나고, 모서리를 톡 치면 그 그림이 살아난다 (§6.6 · §7.1)', () => {
+  /** 장면이 없는 도안은 현행 채움 루프 그대로다 — 한 줄도 달라지지 않는다 (§11 단계 4). */
+  it('장면이 없는 도안은 빈 종이가 된다 (scratch-loop §6.7 blank)', () => {
+    mountFlow()
+    confirm('dinosaur', 'stegosaurus')
+
+    tick(ARRIVAL_MS)
+
+    expect(screen.getByTestId('filling-board')).toHaveAttribute('data-phase', 'blank')
+    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-board')).toBeNull()
+    expect(screen.queryByTestId('scene-cover')).toBeNull()
+  })
+
+  it('긁으면 주인공이 마무리되고, 모서리를 톡 치면 그 그림이 살아난다 (§5.2 · §8)', () => {
     mountFlow()
     confirm('dinosaur')
     tick(ARRIVAL_MS)
 
-    fillUntilRevealed()
+    untilDoor()
+    expect(screen.getByTestId('scene-board')).toHaveAttribute('data-phase', 'revealed')
+
+    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+
+    /* 주인공은 아이의 색과 함께 일어나고, 배경은 무대에 남는다 (§8). */
+    expect(
+      screen.getByTestId('scene-alive-hero').querySelectorAll('path[data-colour]').length,
+    ).toBe(3)
+    expect(screen.getByTestId('scene-alive-paper')).toBeInTheDocument()
+    /* 대표 공룡의 이름표는 「브라키오사우루스」다 (§5.4 · 결정 060). */
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('브라키오사우루스')
+    expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
+  })
+
+  it('칠하면 드러나고, 모서리를 톡 치면 그 그림이 살아난다 (scratch-loop §6.6 · §7.1)', () => {
+    mountFlow()
+    confirm('dinosaur', 'stegosaurus')
+    tick(ARRIVAL_MS)
+
+    untilDoor()
     expect(screen.getByTestId('filling-board')).toHaveAttribute('data-phase', 'revealed')
 
     fireEvent.pointerDown(screen.getByTestId('paper-corner'))
@@ -176,8 +233,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(
       screen.getByTestId('scratch-alive-marks').querySelectorAll('path[data-colour]').length,
     ).toBe(3)
-    /* 대표 공룡의 이름표는 「브라키오사우루스」다 (§8.6 · 결정 060). */
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('브라키오사우루스')
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고사우루스')
     expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
   })
 
@@ -190,9 +246,9 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
    */
   it('무대에 오른 윤곽은 공개 때와 같은 굵기다 (결정 058)', () => {
     mountFlow()
-    confirm('dinosaur')
+    confirm('dinosaur', 'stegosaurus')
     tick(ARRIVAL_MS)
-    fillUntilRevealed()
+    untilDoor()
 
     const widths = (testId: string) =>
       Array.from(screen.getByTestId(testId).querySelectorAll('path[data-edge]')).map(
@@ -240,7 +296,7 @@ describe('ScratchFlow — 색 패드는 종이보다 먼저 와 있다 (§4.1 ·
     band(150)
 
     expect(
-      Array.from(screen.getByTestId('fill-marks').querySelectorAll('path[data-colour]')).map(
+      Array.from(screen.getByTestId('scene-marks').querySelectorAll('path[data-colour]')).map(
         (path) => path.getAttribute('data-colour'),
       ),
     ).toEqual(['blue'])
@@ -254,7 +310,7 @@ describe('ScratchFlow — 색 패드는 종이보다 먼저 와 있다 (§4.1 ·
     band(150)
 
     expect(
-      screen.getByTestId('fill-marks').querySelector('path[data-colour]'),
+      screen.getByTestId('scene-marks').querySelector('path[data-colour]'),
     ).toHaveAttribute('data-colour', 'red')
   })
 
@@ -264,7 +320,7 @@ describe('ScratchFlow — 색 패드는 종이보다 먼저 와 있다 (§4.1 ·
     fireEvent.pointerDown(screen.getByTestId('pad-blue'))
     tick(ARRIVAL_MS)
 
-    fillUntilRevealed()
+    untilDoor()
     fireEvent.pointerDown(screen.getByTestId('paper-corner'))
     tick(MIN_WATCH_MS)
 
@@ -294,6 +350,8 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
     expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
     /* 앞 그림은 걸어 나가지 않는다 — 새 종이 아래에 그대로 있다 (§7.2 전환 연출). */
     expect(screen.getByTestId('alive-still')).toBeInTheDocument()
+    /* 장면 종이는 자기 배경째로 아래에 남는다 (§8). */
+    expect(screen.getByTestId('scene-alive-paper')).toBeInTheDocument()
   })
 
   it('놀고 있는 아이에게서는 오지 않는다 — 탭이 시계를 되감는다 (§7.2 14행)', () => {
@@ -366,6 +424,27 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
   })
 
   /**
+   * **한 세션 안에서 두 모드가 이어진다** (scene-reveal §11 단계 4).
+   *
+   * 장면은 아직 카테고리 대표 여섯 장뿐이므로 블록의 첫 장은 긁고 나머지는 칠한다.
+   * 아이 쪽 경험에 구멍이 생기지 않는 것이 이 게이트의 요구다 — 어느 쪽이든 종이가
+   * 오고, 어느 쪽이든 문이 열린다 (R6').
+   */
+  it('대표 다음 장은 채움 루프로 갈린다 — 게이트가 모드를 정한다', () => {
+    mountFlow()
+    playOneRound('dinosaur')
+    expect(records()[0]!.mode).toBe('scene')
+
+    tick(MIN_WATCH_MS)
+    tick(ARRIVAL_MS)
+
+    expect(screen.getByTestId('filling-board')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-board')).toBeNull()
+    expect(records()[1]!.mode).toBe('silhouette')
+    expect(records()[1]!.sceneSlug).toBeNull()
+  })
+
+  /**
    * 스테고 종이는 **스테고 실루엣**으로 오려진다 (§10.1 · 결정 061).
    *
    * 종 도안이 대표의 실루엣을 빌리면 그림이 보증하지 못하는 이름이 이름표에 선다 —
@@ -377,7 +456,7 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
 
     tick(MIN_WATCH_MS)
     tick(ARRIVAL_MS)
-    fillUntilRevealed()
+    untilDoor()
 
     expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고사우루스 · Stegosaurus')
     expect(records()[1]!.scratch?.silhouette).toBe(
@@ -392,14 +471,14 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
     tick(ARRIVAL_MS)
 
     expect(screen.getByTestId('filling-board')).toHaveAttribute('data-phase', 'blank')
-    expect(screen.getByTestId('fill-marks').querySelectorAll('path')).toHaveLength(0)
+    expect(strokes()).toBe(0)
     expect(screen.queryByTestId('scratch-outline')).toBeNull()
     expect(screen.queryByTestId('paper-corner')).toBeNull()
   })
 })
 
 describe('ScratchFlow — 보호자의 「고르는 판」 (§7.4 · §8.2)', () => {
-  it('S5에서만 코너에 선다 — 아이가 칠하던 종이를 잃는 경로가 없다', () => {
+  it('S5에서만 코너에 선다 — 아이가 긁던 종이를 잃는 경로가 없다', () => {
     mountFlow()
     expect(screen.queryByTestId('pick-board')).toBeNull()
 
@@ -409,7 +488,7 @@ describe('ScratchFlow — 보호자의 「고르는 판」 (§7.4 · §8.2)', ()
     tick(ARRIVAL_MS)
     expect(screen.queryByTestId('pick-board')).toBeNull()
 
-    fillUntilRevealed()
+    untilDoor()
     expect(screen.queryByTestId('pick-board')).toBeNull()
 
     fireEvent.pointerDown(screen.getByTestId('paper-corner'))
@@ -448,7 +527,7 @@ describe('ScratchFlow — 보호자의 「고르는 판」 (§7.4 · §8.2)', ()
   })
 })
 
-describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
+describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2.3)', () => {
   it('종이가 내려오는 중에는 아직 종이가 아니다 (§9.3 S2 행)', () => {
     mountFlow()
 
@@ -457,7 +536,7 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
     expect(records()).toHaveLength(0)
   })
 
-  it('종이가 앉으면 레코드 하나가 생긴다 — 종이당 하나 (§11.2 생성 시점)', () => {
+  it('긁는 종이는 장면 이름과 함께 열린다 (§2.3 신설 필드)', () => {
     mountFlow()
     confirm('fish')
 
@@ -469,9 +548,24 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
       variationKey: 'plain',
       /* 도안이 프리셋을 자체 지정한다 (결정 025 / D-30 · §8.6). */
       motion: 'swim',
-      level: 1,
+      mode: 'scene',
       stage: 'filling',
+      sceneSlug: 'fish/plain',
       scratch: null,
+    })
+  })
+
+  it('칠하는 종이에는 장면 이름이 없다 (§2.3)', () => {
+    mountFlow()
+    confirm('dinosaur', 'triceratops')
+
+    tick(ARRIVAL_MS)
+
+    expect(records()[0]).toMatchObject({
+      theme: 'dinosaur',
+      variationKey: 'triceratops',
+      mode: 'silhouette',
+      sceneSlug: null,
     })
   })
 
@@ -482,9 +576,6 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
    * 오르지 않으므로 도안 판에 카드로도 서지 않는다. 그래서 아이가 가리킨 것과 오는
    * 종이가 갈라질 자리가 애초에 없다 — 빌려 온 실루엣이 "공 물고 오는 강아지"라
    * 불리는 일이 여기서 끝난다.
-   *
-   * (판을 거치지 않고 게이트에 걸린 값이 들어오는 경우 — SX 생성물·보호자 경로 —
-   * 조용히 그 소재의 plain으로 내려앉는 것은 그대로이고, `playlist.test.ts`가 본다.)
    */
   it('도안 판이 내놓은 카드는 그대로 그 종이가 된다 (§7.3 자산 게이트)', () => {
     mountFlow()
@@ -507,7 +598,7 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
     confirm('dinosaur')
 
     tick(ARRIVAL_MS)
-    fillUntilRevealed()
+    untilDoor()
 
     expect(records()[0]).toMatchObject({
       theme: 'dinosaur',
@@ -519,30 +610,44 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
     )
   })
 
-  it('드러나면 그 시점의 종이가 서랍에 들어간다 (§11.2 갱신 시점)', () => {
+  it('마무리가 끝나면 그 시점의 종이가 서랍에 들어간다 (§11.2 갱신 시점)', () => {
     mountFlow()
     confirm('dinosaur')
     tick(ARRIVAL_MS)
 
-    fillUntilRevealed()
+    untilDoor()
 
     const record = records()[0]!
     expect(record.scratch?.revealed).toBe(true)
     expect(record.scratch?.marks.length).toBe(3)
+    /* `revealedAt`은 주인공 마무리가 끝난 시각이다 (§2.3). */
     expect(record.revealedAt).not.toBeNull()
   })
 
-  it('살아나면 두 겹이 함께 담긴다 (§11.1)', () => {
+  it('살아나면 장면과 자국이 함께 담긴다 (§2.3)', () => {
     mountFlow()
     playOneRound('cat')
 
     const record = records()[0]!
     expect(record.stage).toBe('alive')
+    expect(record.mode).toBe('scene')
+    expect(record.sceneSlug).toBe('cat/plain')
     expect(record.scratch?.silhouette).toBe(silhouetteArtFor('cat'))
     expect(record.scratch?.marks.length).toBe(3)
   })
 
-  it('시계가 끝나 무대가 걷혀도 그리다 만 그대로가 남는다 (§9.3 SF blank 행)', () => {
+  it('칠한 종이는 두 겹이 함께 담긴다 (scratch-loop §11.1)', () => {
+    mountFlow()
+    playOneRound('dog')
+
+    const record = records()[0]!
+    expect(record.stage).toBe('alive')
+    expect(record.mode).toBe('silhouette')
+    expect(record.scratch?.silhouette).toBe(silhouetteArtFor('dog'))
+    expect(record.scratch?.marks.length).toBe(3)
+  })
+
+  it('시계가 끝나 무대가 걷혀도 긁다 만 그대로가 남는다 (§9.3 SF blank 행)', () => {
     const { unmount } = mountFlow()
     confirm('dinosaur')
     tick(ARRIVAL_MS)
@@ -553,11 +658,11 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3)', () => {
     const record = records()[0]!
     expect(record.stage).toBe('filling')
     expect(record.scratch?.marks.length).toBe(1)
-    /* 공개하지 않는다 — 아이가 하지 않은 일이 작품에 들어가지 않는다. */
+    /* 마무리하지 않는다 — 아이가 하지 않은 일이 작품에 들어가지 않는다. */
     expect(record.scratch?.revealed).toBe(false)
   })
 
-  it('한 획도 긋지 않은 종이도 그대로 한 장이다 (§11.3)', () => {
+  it('한 획도 긁지 않은 종이도 그대로 한 장이다 (§11.3)', () => {
     const { unmount } = mountFlow()
     confirm('dinosaur')
     tick(ARRIVAL_MS)
@@ -591,18 +696,17 @@ describe('nextStage — 잘못된 전이는 조용한 no-op', () => {
   })
 
   it('종이가 내려오는 중에는 살아날 것이 없다', () => {
-    expect(
-      nextStage(paper, {
-        kind: 'comeAlive',
-        artwork: {
-          theme: 'cat',
-          variationKey: null,
-          silhouette: silhouetteArtFor('cat'),
-          marks: [],
-          revealed: true,
-        },
-      }),
-    ).toBe(paper)
+    /* 긁은 종이도 칠한 종이도 같은 자리로 나간다 — 전이는 모드를 묻지 않는다 (§2.3). */
+    const artwork: SceneArtwork = {
+      theme: 'cat',
+      variationKey: null,
+      silhouette: silhouetteArtFor('cat'),
+      scene: sceneArtOf('cat')!,
+      marks: [],
+      revealed: true,
+    }
+
+    expect(nextStage(paper, { kind: 'comeAlive', artwork })).toBe(paper)
   })
 
   it('고르는 판은 S5에서만 열린다 (§8.2)', () => {

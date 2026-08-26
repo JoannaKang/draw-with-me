@@ -77,6 +77,8 @@ export function AliveStage({
   onDrawAgain,
   onTap,
   overlay,
+  backdrop,
+  scaled = true,
   children,
 }: {
   /**
@@ -104,6 +106,22 @@ export function AliveStage({
    * 일부가 아니라 화면이 부르는 이름이고, 뱃지와 같은 처리다.
    */
   overlay?: ReactNode
+  /**
+   * 무대의 바닥 — 없으면 프리셋이 정한 손그림 무대다 (§7.3 표).
+   *
+   * **긁는 종이는 자기 배경을 데려온다** (scene-reveal §8): 아이가 칠한 하늘과 땅이
+   * 이미 그 종이에 있으므로, 그 위에 풀밭을 한 장 더 깔면 무대가 둘이 된다. 그래서
+   * 장면이 이 자리를 대신 채운다 — 배경이 사라지면 "내가 꺼낸 것"이 반쯤 없어진다.
+   */
+  backdrop?: ReactNode
+  /**
+   * 무대에 오르며 작아지는가 (`--play-alive-scale` · scene-reveal §8 축소 행).
+   *
+   * 축소는 **무대를 가득 채운 실루엣 작품**이 걸어 다닐 자리를 만들려던 장치다. 장면의
+   * 주인공은 이미 무대의 15~20%(N3)라 돌 자리가 있고, 줄이면 제가 서 있던 배경과
+   * 어긋난다.
+   */
+  scaled?: boolean
   /** 무대에 오르는 겹 — 단계마다 다른 유일한 것 (§7.1 · §11.1). */
   children: ReactNode
 }) {
@@ -151,7 +169,7 @@ export function AliveStage({
         arrived ? <DrawAgain label={t('alive.again')} onTap={drawAgain} /> : null
       }
     >
-      <Backdrop kind={BACKDROP[motion]} />
+      {backdrop === undefined ? <Backdrop kind={BACKDROP[motion]} /> : backdrop}
 
       {/*
        * 판정 영역은 무대 전체다 (§7.4). 지연 0 — `pointerdown`에 걸려 있으므로 손가락이
@@ -186,7 +204,10 @@ export function AliveStage({
               onAnimationEnd={() => setAnswering(false)}
             >
               {/* 겹이 몇이든 한 덩어리로 변형된다 (§7.1 · D-56 요구 3). */}
-              <div data-testid="alive-artwork" className="play-alive-artwork">
+              <div
+                data-testid="alive-artwork"
+                className={scaled ? 'play-alive-artwork' : 'play-alive-artwork-asis'}
+              >
                 {children}
               </div>
             </div>
@@ -216,15 +237,25 @@ export function AliveStage({
  */
 export function AliveStill({
   motion,
+  backdrop,
+  scaled = true,
   children,
 }: {
   motion: MotionPreset
+  /** 앞 종이가 자기 배경을 데려왔다면 그것 (scene-reveal §8). */
+  backdrop?: ReactNode
+  /** 장면의 주인공은 줄이지 않는다 (§8 축소 행). */
+  scaled?: boolean
   children: ReactNode
 }) {
   return (
     <>
-      <Backdrop kind={BACKDROP[motion]} />
-      <div data-testid="alive-still" aria-hidden="true" className="play-alive-artwork">
+      {backdrop === undefined ? <Backdrop kind={BACKDROP[motion]} /> : backdrop}
+      <div
+        data-testid="alive-still"
+        aria-hidden="true"
+        className={scaled ? 'play-alive-artwork' : 'play-alive-artwork-asis'}
+      >
         {children}
       </div>
     </>

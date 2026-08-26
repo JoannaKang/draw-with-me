@@ -95,7 +95,7 @@ describe('Home', () => {
       vi.advanceTimersByTime(POP_MS)
     })
 
-    // S2 — 빈 종이 한 장이 내려앉는다 (scratch-loop §4.2 · 결정 052의 기본값).
+    // S2 — 종이 한 장이 내려앉는다 (scratch-loop §4.2 · 결정 052의 기본값).
     expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
     expect(screen.queryByTestId('picked')).toBeNull()
 
@@ -103,8 +103,9 @@ describe('Home', () => {
       vi.advanceTimersByTime(ARRIVAL_MS)
     })
 
-    // SF — 같은 자리, 같은 크기의 무대 위에서 아이가 칠하기 시작한다 (§9.2 / D-43).
-    expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
+    // SR — 같은 자리, 같은 크기의 무대 위에서 아이가 긁기 시작한다 (§9.2 / D-43).
+    // 대표 도안에는 장면이 있으므로 이 종이는 덮인 종이다 (scene-reveal §11 단계 4).
+    expect(screen.getByTestId('scene-surface')).toBeInTheDocument()
     expect(screen.getByTestId('pad-row')).toBeInTheDocument()
   })
 
