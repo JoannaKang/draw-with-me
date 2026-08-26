@@ -16,6 +16,7 @@ export function SubjectName({
   label,
   alt,
   arriving = false,
+  beat = 'reveal',
 }: {
   label: string
   alt: string
@@ -27,12 +28,22 @@ export function SubjectName({
    * 그것이 "다른 그림"으로 보인다.
    */
   arriving?: boolean
+  /**
+   * 어느 연출의 마지막 박자인가 — 공개(SF · 1.2초)인가 주인공 마무리(SR · 0.6초)인가
+   * (scene-reveal §5.2).
+   *
+   * 두 연출은 길이가 다르므로 이름표가 붙는 시각도 다르다. 자리와 생김새는 하나이고
+   * 박자만 갈린다 — 같은 이름표가 두 화면에서 다른 물건으로 보이면 안 된다.
+   */
+  beat?: 'reveal' | 'finish'
 }) {
+  const arrival = beat === 'finish' ? 'play-scene-name-in' : 'play-scratch-name-in'
+
   return (
     <p
       data-testid="scratch-name"
       className={`play-scratch-name ${
-        arriving ? 'play-scratch-name-in' : ''
+        arriving ? arrival : ''
       } font-display leading-tight text-ink`}
     >
       <span>{label}</span>

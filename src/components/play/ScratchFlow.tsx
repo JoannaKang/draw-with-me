@@ -7,11 +7,14 @@ import { FillingBoard, type ScratchArtwork } from './FillingBoard'
 import { PadRow } from './PadRow'
 import { PaperArrival } from './PaperArrival'
 import { usePickBoardKey } from './PickBoardDoor'
+import { SceneAliveBoard, SceneHeroPiece, ScenePaperStill } from './SceneAliveBoard'
+import { SceneBoard, isSceneArtwork } from './SceneBoard'
 import { ScratchAliveBoard, ScratchArtworkLayers } from './ScratchAliveBoard'
 import { SubjectBoards } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
 import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
 import { findDesign } from '@/lib/subjects/categories'
+import { sceneSlugOf } from '@/lib/subjects/paperMode'
 import {
   first,
   nextBlock,
@@ -21,11 +24,18 @@ import {
   type Playlist,
 } from '@/lib/subjects/playlist'
 import { currentRotation } from '@/lib/subjects/rotation'
+import { sceneArtOf } from '@/lib/subjects/sceneArt'
 import { silhouetteArtOf } from '@/lib/subjects/silhouette'
 import { THEMES, type MotionPreset, type ThemeSlug } from '@/lib/subjects/themes'
 
 /**
- * 단계 1의 놀이 루프 — S1 → S2 → SF → S5 → S2 → … (scratch-loop §2.1 · 결정 052).
+ * 놀이 루프 — S1 → S2 → **SR 또는 SF** → S5 → S2 → … (scratch-loop §2.1 · 결정 052 ·
+ * scene-reveal §2.4 · §11 단계 4).
+ *
+ * **종이 한 장마다 모드가 갈린다** (`paperModeOf`). 장면 자산이 있는 도안은 덮인 종이가
+ * 되어 긁히고(SR), 없는 도안은 빈 종이가 되어 칠해진다(SF) — 목록도 판도 순서도 하나
+ * 바뀌지 않고, 바뀌는 것은 그 종이 위에서 손이 하는 일뿐이다. 지금은 여섯 카테고리의
+ * 대표 도안에만 장면이 있으므로 블록의 첫 장이 긁기이고 그 뒤가 채움 루프로 이어진다.
  *
  * 아이에게 이것은 화면 넷이 아니라 **한 장의 종이를 두고 벌어지는 일들**이다 (D-43).
  * 그래서 이 컴포넌트가 하는 일은 화면을 고르는 것이 아니라 **종이를 다음 장으로
@@ -268,10 +278,21 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
       ) : stage.kind === 'paper' ? (
         <PaperArrival
           paused={paused}
+          /* 긁는 종이는 덮인 채로 내려온다 (§9 S2 행) — 앉은 그 면이 그대로 긁힌다. */
+          covered={sceneArtOf(stage.choice.theme, stage.choice.variationKey) !== null}
           /* 재료가 종이보다 먼저 와 있다 — 여기서 집은 색이 이 종이의 첫 색이다 (§4.1). */
           tools={<PadRow picked={picked} onPick={setPicked} />}
           under={
-            stage.leaving === null ? null : (
+            stage.leaving === null ? null : isSceneArtwork(stage.leaving.artwork) ? (
+              /* 앞 종이가 장면이면 그 배경째로 아래에 남는다 (§8 · §7.2 전환 연출). */
+              <AliveStill
+                motion={stage.leaving.motion}
+                scaled={false}
+                backdrop={<ScenePaperStill artwork={stage.leaving.artwork} />}
+              >
+                <SceneHeroPiece artwork={stage.leaving.artwork} />
+              </AliveStill>
+            ) : (
               <AliveStill motion={stage.leaving.motion}>
                 <ScratchArtworkLayers artwork={stage.leaving.artwork} />
               </AliveStill>
@@ -281,43 +302,46 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
             /* 종이가 앉은 이 순간이 종이가 아이 앞에 놓인 순간이다 (§11.2 생성 시점).
                내려오는 중에 시계가 끝났다면 여기까지 오지 않는다 — 레코드도 없다. */
             if (record.current === null) {
-              record.current = drawingsStore.openScratch(
-                stage.choice.theme,
-                stage.choice.variationKey,
-                motionOf(stage.choice.theme, stage.choice.variationKey),
-              )
+              record.current = openPaper(stage.choice)
             }
             send({ kind: 'settled' })
           }}
         />
       ) : stage.kind === 'filling' ? (
-        <FillingBoard
-          /* 종이 한 장에 보드 하나 (결정 056). 새 종이는 빈 상태로 다시 태어난다. */
-          key={stage.sheet}
-          /* 실루엣은 테마가 아니라 **도안**의 것이다 — 스테고는 스테고로 오려진다 (§10.1). */
-          silhouette={silhouetteArtOf(stage.choice.theme, stage.choice.variationKey)}
-          theme={stage.choice.theme}
-          variationKey={stage.choice.variationKey}
-          /* 종이가 오는 동안 집은 색을 그대로 이어 든다 (§4.3 · D-64). */
-          initialColour={picked}
+        sceneArtOf(stage.choice.theme, stage.choice.variationKey) !== null ? (
+          <SceneBoard
+            /* 종이 한 장에 보드 하나 (결정 056). 새 종이는 덮인 채로 다시 태어난다. */
+            key={stage.sheet}
+            scene={sceneArtOf(stage.choice.theme, stage.choice.variationKey)!}
+            theme={stage.choice.theme}
+            variationKey={stage.choice.variationKey}
+            /* 종이가 오는 동안 집은 색을 그대로 이어 든다 (§4.1 · C6). */
+            initialColour={picked}
+            paused={paused}
+            onArtwork={keepPaper}
+            onComeAlive={leavePaper}
+          />
+        ) : (
+          <FillingBoard
+            /* 종이 한 장에 보드 하나 (결정 056). 새 종이는 빈 상태로 다시 태어난다. */
+            key={stage.sheet}
+            /* 실루엣은 테마가 아니라 **도안**의 것이다 — 스테고는 스테고로 오려진다 (§10.1). */
+            silhouette={silhouetteArtOf(stage.choice.theme, stage.choice.variationKey)}
+            theme={stage.choice.theme}
+            variationKey={stage.choice.variationKey}
+            initialColour={picked}
+            paused={paused}
+            onArtwork={keepPaper}
+            onComeAlive={leavePaper}
+          />
+        )
+      ) : isSceneArtwork(stage.artwork) ? (
+        <SceneAliveBoard
+          artwork={stage.artwork}
+          motion={motionOf(stage.choice.theme, stage.choice.variationKey)}
           paused={paused}
-          onArtwork={(artwork) => {
-            latest.current = artwork
-
-            /* 공개도 갱신 시점이다 (§11.2) — 그 뒤로는 무대가 바뀔 때 담는다. */
-            if (artwork.revealed && !saved.current && record.current !== null) {
-              saved.current = true
-              drawingsStore.update(record.current, { scratch: artwork })
-            }
-          }}
-          onComeAlive={(artwork) => {
-            if (record.current !== null) {
-              drawingsStore.update(record.current, { stage: 'alive', scratch: artwork })
-            }
-            /* 결정본이 들어갔다 — 무대가 걷힐 때 같은 것을 한 번 더 밀지 않는다. */
-            latest.current = null
-            send({ kind: 'comeAlive', artwork })
-          }}
+          onDrawAgain={() => turnPage(stage)}
+          onNextPaper={() => turnPage(stage)}
         />
       ) : (
         <ScratchAliveBoard
@@ -330,6 +354,53 @@ export function ScratchFlow({ paused = false }: { paused?: boolean }) {
       )}
     </div>
   )
+
+  /**
+   * 서랍에 종이 한 장을 놓는다 — 모드에 따라 두 문 중 하나로 (§2.3).
+   *
+   * 갈라지는 것은 `mode`와 장면 이름 하나뿐이고, 생성 시점도 세는 방식도 같다: 종이가
+   * 아이 앞에 놓인 순간이 한 장이다 (§9 S6 행).
+   */
+  function openPaper(choice: PaperChoice): string {
+    const motion = motionOf(choice.theme, choice.variationKey)
+    const scene = sceneArtOf(choice.theme, choice.variationKey)
+
+    return scene === null
+      ? drawingsStore.openScratch(choice.theme, choice.variationKey, motion)
+      : drawingsStore.openScene(
+          choice.theme,
+          choice.variationKey,
+          motion,
+          sceneSlugOf(scene),
+        )
+  }
+
+  /**
+   * 지금 종이의 모습 (§11.2 갱신 시점 · §2.3).
+   *
+   * **두 모드가 같은 자리에 담긴다.** 긁은 자국과 칠한 자국은 구조가 같고(§2.3 획 필드)
+   * 뜻만 갈리므로, 서랍에 넣는 손도 하나면 된다 — 갈라 두면 한쪽만 고쳐진 날 한 모드의
+   * 종이가 조용히 저장되지 않는다.
+   */
+  function keepPaper(artwork: ScratchArtwork) {
+    latest.current = artwork
+
+    /* 마무리(공개)도 갱신 시점이다 — 그 뒤로는 무대가 바뀔 때 담는다. */
+    if (artwork.revealed && !saved.current && record.current !== null) {
+      saved.current = true
+      drawingsStore.update(record.current, { scratch: artwork })
+    }
+  }
+
+  /** 종이가 문 밖으로 나간다 — 그 순간의 결정본이 서랍에 들어간다 (§11.2). */
+  function leavePaper(artwork: ScratchArtwork) {
+    if (record.current !== null) {
+      drawingsStore.update(record.current, { stage: 'alive', scratch: artwork })
+    }
+    /* 결정본이 들어갔다 — 무대가 걷힐 때 같은 것을 한 번 더 밀지 않는다. */
+    latest.current = null
+    send({ kind: 'comeAlive', artwork })
+  }
 
   /**
    * 다음 종이로 (§7.2 · §7.4).

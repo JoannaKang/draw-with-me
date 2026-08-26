@@ -40,12 +40,22 @@ const SPARKLE_AT: StagePoint = { x: 1560, y: 250 }
 
 export function PaperArrival({
   paused = false,
+  covered = false,
   tools,
   under,
   onSettled,
 }: {
   /** 커버 아래에서는 연출도 도착 시계도 함께 멈춘다 (§9.4 · 결정 034 / D-60). */
   paused?: boolean
+  /**
+   * 덮인 종이인가 — 긁는 종이(SR)의 S2다 (scene-reveal §9 S2 행 · §2.4).
+   *
+   * **연출도 시계도 그대로이고, 내려오는 종이의 면만 덮개 잉크가 된다.** 크림 종이가
+   * 앉은 뒤 덮개가 따로 나타나면 0.8초 경계에서 종이가 한 번 갈아 끼워지는 것으로
+   * 보이고, 그러면 아이가 긁을 물건이 어디서 왔는지 알 수 없다 — 내려온 그 종이가
+   * 그대로 긁히는 것이 이 놀이의 물리다 (§3.1).
+   */
+  covered?: boolean
   /**
    * 도구 띠에 서 있는 것 — 단계 1에서는 색 패드 줄이다 (§4.1 · §4.4 · D-64).
    *
@@ -123,7 +133,9 @@ export function PaperArrival({
 
       <div
         data-testid="paper-arrival"
-        className={`play-paper-arrival ${paused ? 'play-paused' : ''}`}
+        className={`play-paper-arrival ${covered ? 'play-paper-arrival-covered' : ''} ${
+          paused ? 'play-paused' : ''
+        }`}
         onPointerDown={sparkle}
       >
         <svg

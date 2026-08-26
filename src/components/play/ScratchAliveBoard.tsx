@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId } from 'react'
 
 import { AliveStage } from './AliveStage'
 import type { ScratchArtwork } from './FillingBoard'
 import { SubjectName } from './SubjectName'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import { crayonVar } from '@/lib/paint/palette'
+import { useAutoNextPaper } from '@/lib/play/useAutoNextPaper'
 import { subjectNameStem } from '@/lib/subjects/naming'
 import { IDENTITY_WIDTH, OUTLINE_WIDTH } from '@/lib/subjects/silhouette'
 import type { MotionPreset } from '@/lib/subjects/themes'
@@ -29,11 +30,11 @@ import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
  * 이름표는 무대에 남는다 (§6.4) — 작품과 함께 움직이지 않고, 저장 이미지에도 없다.
  */
 
-/** 최소 감상 — 그림이 무대에 선 순간부터 이만큼은 절대 넘어가지 않는다 (§7.2). */
-export const MIN_WATCH_MS = 20_000
-
-/** 조용한 시간 — 마지막 아이 입력으로부터. 탭할 때마다 처음으로 되감긴다 (§7.2). */
-export const QUIET_MS = 8_000
+/**
+ * 두 시계는 `useAutoNextPaper`가 든다 — 긁는 종이의 S5와 **같은 한 벌**이다 (§7.2).
+ * 이름은 여기서도 나간다: 이 상수를 읽던 자리들이 이 모듈을 보고 있다.
+ */
+export { MIN_WATCH_MS, QUIET_MS } from '@/lib/play/useAutoNextPaper'
 
 export function ScratchAliveBoard({
   artwork,
@@ -56,77 +57,16 @@ export function ScratchAliveBoard({
   const { t } = useLocale()
   const stem = subjectNameStem(artwork.theme, artwork.variationKey)
 
-  /**
-   * 무대에 선 뒤로 흐른 시간 — **정지 중에는 멈춘다** (§9.4).
-   *
-   * ref인 이유는 화면에 나타나지 않기 때문이다: 남은 시간도 흐른 시간도 아이도 보호자도
-   * 보지 않는다. 벽시계는 핸들러·이펙트에서만 읽고 렌더에서는 한 번도 읽지 않는다
-   * (결정 034의 원칙 · `MakingScene`·`FillingBoard`와 같은 규칙).
-   */
-  const clock = useRef<{ elapsed: number; since: number | null }>({ elapsed: 0, since: null })
-
-  const activeMs = () => {
-    const { elapsed, since } = clock.current
-    return since === null ? elapsed : elapsed + (Date.now() - since)
-  }
-
-  /**
-   * 다음 종이가 오는 시각 = `max(등장 + 20초, 마지막 입력 + 8초)` (§7.2).
-   *
-   * 두 값을 따로 재지 않고 **늦은 쪽 하나**로 든다. 탭마다 뒤로 밀리므로 계속 노는
-   * 아이에게서는 영원히 오지 않는다 — 화면을 빼앗기는 경로가 구조적으로 없다.
-   *
-   * 탭 반응(≈0.6초)이 진행 중일 때 넘어가지 않는 것도 이 값이 지킨다: 어떤 탭이든
-   * 8초를 뒤로 미니, 반응이 끝나기 전에 종이가 바뀌는 경우가 만들어지지 않는다.
-   */
-  const due = useRef(MIN_WATCH_MS)
-
-  /** 탭이 시계를 되감았다는 신호. 값이 아니라 박자라 수가 곧 정체성이다. */
-  const [beat, setBeat] = useState(0)
-
-  /** 이 종이에서 이미 나갔는가 — 래치 하나 (다른 화면의 문과 같은 처리). */
-  const gone = useRef(false)
-
-  const call = useRef(onNextPaper)
-  useEffect(() => {
-    call.current = onNextPaper
-  })
-
-  useEffect(() => {
-    if (paused || gone.current) return
-
-    const running = clock.current
-    running.since = Date.now()
-
-    const timer = window.setTimeout(
-      () => {
-        if (gone.current) return
-        gone.current = true
-        call.current()
-      },
-      Math.max(0, due.current - activeMs()),
-    )
-
-    return () => {
-      window.clearTimeout(timer)
-      if (running.since !== null) {
-        running.elapsed += Date.now() - running.since
-        running.since = null
-      }
-    }
-  }, [paused, beat])
+  const clock = useAutoNextPaper({ paused, onNextPaper })
 
   return (
     <AliveStage
       paper={artwork}
       motion={motion}
-      onTap={() => {
-        /* 아이가 아직 놀고 있다 — 조용한 시계를 처음으로 되감는다 (§7.2). */
-        due.current = Math.max(MIN_WATCH_MS, activeMs() + QUIET_MS)
-        setBeat((count) => count + 1)
-      }}
+      /* 아이가 아직 놀고 있다 — 조용한 시계를 처음으로 되감는다 (§7.2). */
+      onTap={clock.playing}
       onDrawAgain={() => {
-        gone.current = true
+        clock.leave()
         onDrawAgain()
       }}
       overlay={<SubjectName label={t(`${stem}.name`)} alt={t(`${stem}.nameAlt`)} />}

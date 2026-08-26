@@ -1,7 +1,7 @@
 import { PlayStage } from '@/components/play/PlayStage'
+import { SceneLines } from '@/components/subjects/SceneLines'
 import { TimerBar } from '@/components/session/TimerBar'
-import { SCENES, SCENE_WIDTHS, sceneArtOf, type SceneArt } from '@/lib/subjects/sceneArt'
-import { silhouetteArtOf } from '@/lib/subjects/silhouette'
+import { SCENES, sceneArtOf, type SceneArt } from '@/lib/subjects/sceneArt'
 import { THEMES, type ThemeSlug } from '@/lib/subjects/themes'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
@@ -20,8 +20,9 @@ import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
  *                      가운데가 비어 보여야 주인공이 설 자리가 있었다는 뜻이고,
  *                      배경만으로도 꽉 차 보이면 밀도가 이미 과했다는 뜻이다.
  *
- * **덮개는 그리지 않는다.** 이 화면이 보는 것은 자산이지 놀이가 아니다 — 긁기 화면(SR)의
- * 덮개·긁힘·색은 2단계 엔진의 몫이고, 그 엔진은 여기서 검수한 선화를 그대로 든다.
+ * **덮개는 그리지 않는다.** 이 화면이 보는 것은 자산이지 놀이가 아니다 — 덮개·긁힘·색은
+ * 긁기 화면(SR)의 몫이고, 그 화면은 여기서 검수한 **같은 선화 컴포넌트**를 그대로 든다
+ * (`SceneLines`).
  *
  * 아이의 경로에서는 아무 데서도 이리로 오지 않는다.
  */
@@ -32,82 +33,7 @@ const only = (value: string | string[] | undefined) =>
 const isTheme = (value: string | undefined): value is ThemeSlug =>
   THEMES.some((theme) => theme.slug === value)
 
-/** 잘라내기 마스크의 부풀림 — 배경 선이 경계에 닿아 보이지 않을 만큼만 (§6.3 N17). */
-const CUT_MARGIN = 6
-
-/** 마스크는 무대 밖까지 덮는다 — 지평선의 블리드가 마스크 밖에서 되살아나지 않도록. */
-const MASK_BLEED = 60
-
-/**
- * 주인공 — 자산은 `silhouetteArt`의 것 그대로, 자리와 크기만 장면이 정한다 (§6.6).
- *
- * 굵기를 배율로 나누는 것이 이 컴포넌트의 전부다: 변환이 굵기에도 걸리므로, 나눠 두지
- * 않으면 축소한 주인공의 선이 함께 가늘어져 배경과 위계가 뒤집힌다.
- */
-function Hero({ scene }: { scene: SceneArt }) {
-  const art = silhouetteArtOf(scene.theme, scene.variationKey)
-  const { scale, tx, ty } = scene.hero
-  const [edge, ...identity] = art.outlines
-
-  return (
-    <g transform={`translate(${tx} ${ty}) scale(${scale})`}>
-      <path d={edge} strokeWidth={SCENE_WIDTHS.heroEdge / scale} />
-      {[...identity.map((d) => ({ d, width: SCENE_WIDTHS.heroDetail })), ...(scene.hero.extraStrokes ?? [])].map(
-        (stroke) => (
-          <path key={stroke.d} d={stroke.d} strokeWidth={stroke.width / scale} />
-        ),
-      )}
-      <g fill="var(--color-outline-ink)" stroke="none">
-        {[...(art.dots ?? []), ...(scene.hero.extraDots ?? [])].map((dot, index) => (
-          <circle key={index} cx={dot.cx} cy={dot.cy} r={dot.r} />
-        ))}
-      </g>
-    </g>
-  )
-}
-
-/** 주인공을 검게 메운 마스크 — 이 자리에서 배경 선이 끊긴다 (N17). */
-function HeroCut({ scene }: { scene: SceneArt }) {
-  const art = silhouetteArtOf(scene.theme, scene.variationKey)
-  const { scale, tx, ty } = scene.hero
-
-  return (
-    <g
-      transform={`translate(${tx} ${ty}) scale(${scale})`}
-      fill="#000"
-      stroke="#000"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={art.silhouette} strokeWidth={(SCENE_WIDTHS.heroEdge + CUT_MARGIN) / scale} />
-      {[
-        ...art.outlines.slice(1).map((d) => ({ d, width: SCENE_WIDTHS.heroDetail })),
-        ...(scene.hero.extraStrokes ?? []),
-      ].map((stroke) => (
-        <path
-          key={stroke.d}
-          d={stroke.d}
-          fill="none"
-          strokeWidth={(stroke.width + CUT_MARGIN) / scale}
-        />
-      ))}
-    </g>
-  )
-}
-
 function SceneSvg({ scene, hero }: { scene: SceneArt; hero: boolean }) {
-  const cutId = `scene-cut-${scene.theme}`
-  const behind = scene.background.filter((one) => one.layer !== 'near')
-  const front = scene.background.filter((one) => one.layer === 'near')
-
-  const group = (name: string, layer: string, strokes: SceneArt['background'][number]['strokes']) => (
-    <g key={name} data-element={name} data-layer={layer}>
-      {strokes.map((stroke, index) => (
-        <path key={index} d={stroke.d} strokeWidth={stroke.width} />
-      ))}
-    </g>
-  )
-
   return (
     <svg
       data-testid={`scene-${scene.theme}`}
@@ -115,38 +41,7 @@ function SceneSvg({ scene, hero }: { scene: SceneArt; hero: boolean }) {
       viewBox={`0 0 ${STAGE_VIEWBOX.width} ${STAGE_VIEWBOX.height}`}
       className="absolute inset-0 h-full w-full"
     >
-      <defs>
-        <mask
-          id={cutId}
-          maskUnits="userSpaceOnUse"
-          x={-MASK_BLEED}
-          y={-MASK_BLEED}
-          width={STAGE_VIEWBOX.width + 2 * MASK_BLEED}
-          height={STAGE_VIEWBOX.height + 2 * MASK_BLEED}
-        >
-          <rect
-            x={-MASK_BLEED}
-            y={-MASK_BLEED}
-            width={STAGE_VIEWBOX.width + 2 * MASK_BLEED}
-            height={STAGE_VIEWBOX.height + 2 * MASK_BLEED}
-            fill="#fff"
-          />
-          {hero ? <HeroCut scene={scene} /> : null}
-        </mask>
-      </defs>
-
-      <g
-        fill="none"
-        stroke="var(--color-outline-ink)"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <g mask={`url(#${cutId})`}>
-          {behind.map((one) => group(one.name, one.layer, one.strokes))}
-        </g>
-        {hero ? <Hero scene={scene} /> : null}
-        {front.map((one) => group(one.name, one.layer, one.strokes))}
-      </g>
+      <SceneLines scene={scene} cutId={`scene-cut-${scene.theme}`} hero={hero} />
     </svg>
   )
 }

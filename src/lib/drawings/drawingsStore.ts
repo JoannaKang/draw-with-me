@@ -18,18 +18,26 @@ import type { MotionPreset, ThemeSlug } from '@/lib/subjects/themes'
 /**
  * 종이가 지금 어느 장면에 있는가.
  *
- * 단계 2는 S3 → S4 → S5(`tracing` · `colouring` · `alive`, §8.3), 단계 1은
- * SF → S5(`filling` · `alive`, scratch-loop §11.2 "현재 국면"). 한 레코드는 자기
- * 단계의 값만 쓰고, `alive`는 두 단계가 함께 쓰는 마지막 자리다.
+ * 따라 그리기는 S3 → S4 → S5(`tracing` · `colouring` · `alive`, §8.3), 칠하기는
+ * SF → S5, **긁기는 SR → S5** (scratch-loop §11.2 "현재 국면"). 한 레코드는 자기
+ * 놀이의 값만 쓰고, `alive`는 셋이 함께 쓰는 마지막 자리다.
+ *
+ * **SR과 SF가 `filling`을 함께 쓴다.** 이 값이 세는 것은 "종이가 아이 앞에 있는
+ * 국면"이지 화면 이름이 아니고, 그 국면은 두 놀이에서 같은 자리다 — 무엇이 그려지고
+ * 있었는지는 `mode`가 이미 적어 두었다 (scene-reveal §2.3 "해석을 정하는 것은 mode").
  */
 export type DrawingStage = 'tracing' | 'colouring' | 'filling' | 'alive'
 
 /**
- * 어느 놀이의 종이인가 — 1 = 채우기, 2 = 따라 그리기 (scratch-loop §11.1 · 결정 052).
+ * 어느 놀이의 종이인가 — **서수가 아니라 이름이다** (scene-reveal §2.3).
  *
- * "레코드에 어느 단계의 작품인지 적어 두면 두 스키마가 한 서랍에 공존한다."
+ * 어제의 `level: 1`은 실루엣 채움이었고 오늘의 단계 1은 장면 스크래치다. 순서가 바뀔
+ * 때마다 뜻이 바뀌는 값을 레코드에 적어 두면, 갤러리(SY)가 생기는 날 지난 작품이 틀린
+ * 이름으로 열린다. 단계 서수는 카탈로그가 정하는 **파생값**이지 레코드의 것이 아니다.
+ *
+ * 세 이름은 하는 일의 이름이지 등급이 아니다 (§2.1 규칙 4) — 긁기 · 칠하기 · 따라 그리기.
  */
-export type DrawingLevel = 1 | 2
+export type DrawingMode = 'scene' | 'silhouette' | 'tracing'
 
 /** 단계는 앞으로만 간다. 늦게 도착한 옛 신호가 종이를 되감지 않는다. */
 const STAGE_ORDER: readonly DrawingStage[] = ['tracing', 'colouring', 'filling', 'alive']
@@ -46,9 +54,17 @@ export type DrawingRecord = {
    * 해석 결과를 그대로 담는다.
    */
   readonly motion: MotionPreset
-  /** 어느 놀이의 종이인가 (§11.1). 아래 겹 중 어느 쪽이 채워지는지를 이 값이 가른다. */
-  readonly level: DrawingLevel
+  /** 어느 놀이의 종이인가 (§2.3). 아래 겹 중 어느 쪽이 채워지는지를 이 값이 가른다. */
+  readonly mode: DrawingMode
   readonly stage: DrawingStage
+  /**
+   * 어느 장면이었는가 — `mode: 'scene'`의 종이에만 있다 (scene-reveal §2.3 신설 필드).
+   *
+   * 장면 자산 자체를 담지 않는 이유는 갤러리(SY)의 영속화 때문이다: 좌표를 잔뜩 든
+   * 객체를 한 종이마다 복사해 두면 서랍이 그림보다 무거워지고, 다시 열 때 필요한 것은
+   * **어느 장면이었는가** 하나다. 자산은 그 이름으로 다시 조회된다 (`sceneArtOf`).
+   */
+  readonly sceneSlug: string | null
   /** 단계 2 겹 ① 도안 선 + 겹 ②의 S3 몫. 한 획도 긋지 않았다면 없다. */
   readonly traced: TracedArtwork | null
   /** 단계 2 겹 ③ 색칠 + 겹 ②의 S4 몫. 색칠까지 가지 않았다면 없다. */
@@ -96,13 +112,14 @@ function laterOf(current: DrawingStage, next: DrawingStage): DrawingStage {
   return STAGE_ORDER.indexOf(next) > STAGE_ORDER.indexOf(current) ? next : current
 }
 
-/** 종이 한 장을 서랍에 놓는다 — 두 단계가 같은 자리에서 열린다 (§11.1). */
+/** 종이 한 장을 서랍에 놓는다 — 세 놀이가 같은 자리에서 열린다 (§2.3). */
 function lay(
   theme: ThemeSlug,
   variationKey: string,
   motion: MotionPreset,
-  level: DrawingLevel,
+  mode: DrawingMode,
   stage: DrawingStage,
+  sceneSlug: string | null = null,
 ): string {
   const now = Date.now()
   const id = String(++counter)
@@ -114,8 +131,9 @@ function lay(
       theme,
       variationKey,
       motion,
-      level,
+      mode,
       stage,
+      sceneSlug,
       traced: null,
       painted: null,
       scratch: null,
@@ -160,7 +178,7 @@ export const drawingsStore = {
    * 세지 않는다 (§8.1 S2 행).
    */
   open(theme: ThemeSlug, variationKey: string, motion: MotionPreset): string {
-    return lay(theme, variationKey, motion, 2, 'tracing')
+    return lay(theme, variationKey, motion, 'tracing', 'tracing')
   },
 
   /**
@@ -170,7 +188,23 @@ export const drawingsStore = {
    * 종이는 아직 아이 앞에 놓이지 않았고, 요약에도 세지 않는다.
    */
   openScratch(theme: ThemeSlug, variationKey: string, motion: MotionPreset): string {
-    return lay(theme, variationKey, motion, 1, 'filling')
+    return lay(theme, variationKey, motion, 'silhouette', 'filling')
+  },
+
+  /**
+   * SR 진입(= S2 덮인 종이 도착) — 긁기 종이가 아이 앞에 놓였다 (scene-reveal §2.3).
+   *
+   * 생성 시점도, 세는 방식도 채움 종이와 같다 (§9 S6 행 — 요약은 "종이가 아이 앞에 놓인
+   * 횟수"이고 단계 1에서는 SR 진입 횟수다). 갈라지는 것은 `mode`와 장면 이름 하나뿐이라
+   * 같은 몸통을 쓴다.
+   */
+  openScene(
+    theme: ThemeSlug,
+    variationKey: string,
+    motion: MotionPreset,
+    sceneSlug: string,
+  ): string {
+    return lay(theme, variationKey, motion, 'scene', 'filling', sceneSlug)
   },
 
   /**

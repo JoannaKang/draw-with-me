@@ -19,6 +19,7 @@ import { localeStore } from '@/lib/i18n/localeStore'
 function mount(
   props: {
     paused?: boolean
+    covered?: boolean
     under?: React.ReactNode
     onSettled?: () => void
   } = {},
@@ -27,6 +28,7 @@ function mount(
     <LocaleProvider>
       <PaperArrival
         paused={props.paused}
+        covered={props.covered}
         under={props.under}
         onSettled={props.onSettled ?? (() => undefined)}
       />
@@ -166,5 +168,28 @@ describe('PaperArrival — 앞 그림은 아래로 들어간다 (§7.2 전환 �
     mount()
 
     expect(screen.queryByTestId('leaving')).toBeNull()
+  })
+})
+
+/**
+ * 긁는 종이는 **덮인 채로** 내려온다 (scene-reveal §9 S2 행 · §2.4).
+ *
+ * 연출도 시계도 그대로이고, 내려오는 종이의 면이 덮개 잉크일 뿐이다. 크림 종이가
+ * 내려앉은 뒤 덮개가 따로 나타나면 0.8초 경계에서 종이가 한 번 갈아 끼워지는 것으로
+ * 보이고, 그러면 아이가 긁을 물건이 어디서 왔는지 알 수 없다.
+ */
+describe('PaperArrival — 덮인 종이 (scene-reveal §9)', () => {
+  it('긁는 종이는 덮개 면으로 내려온다', () => {
+    mount({ covered: true })
+
+    expect(screen.getByTestId('paper-arrival').className).toMatch(/play-paper-arrival-covered/)
+  })
+
+  it('칠하는 종이는 크림 그대로다 — 현행 연출이 한 줄도 바뀌지 않는다', () => {
+    mount()
+
+    const sheet = screen.getByTestId('paper-arrival')
+    expect(sheet.className).toMatch(/play-paper-arrival/)
+    expect(sheet.className).not.toMatch(/play-paper-arrival-covered/)
   })
 })

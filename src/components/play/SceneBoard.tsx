@@ -1,0 +1,355 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+
+import type { ScratchArtwork } from './FillingBoard'
+import { PadRow } from './PadRow'
+import { CornerLabel, PaperCorner } from './PaperDoor'
+import { PlayStage } from './PlayStage'
+import { SceneSurface, type HeroOpening } from './SceneSurface'
+import { Sparkle } from './Sparkle'
+import { SubjectName } from './SubjectName'
+import { useLocale } from '@/lib/i18n/LocaleProvider'
+import { createFillTally } from '@/lib/fill/coverage'
+import { sceneFinishThreshold } from '@/lib/fill/reveal'
+import { heroShapeOf } from '@/lib/scene/heroShape'
+import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
+import type { ScratchMark } from '@/lib/play/useBrushMarks'
+import { subjectNameStem } from '@/lib/subjects/naming'
+import type { SceneArt } from '@/lib/subjects/sceneArt'
+import { silhouetteArtOf } from '@/lib/subjects/silhouette'
+import type { ThemeSlug } from '@/lib/subjects/themes'
+import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
+import type { StagePoint } from '@/lib/tracing/centreline'
+
+/**
+ * SR 긁기 — 한 화면, 세 국면 (scene-reveal §4 · §5 · §5.6).
+ *
+ * `covered`   덮인 종이. 아이가 긁으면 그 자리에 색이 깔리고 선화가 드러난다.
+ *             화면은 아무 말도 하지 않는다 (§4.1 · §10.2)
+ * `finishing` 임계에 닿았다. 주인공 위 잔여 덮개만 삭아 들고 — 배경은 한 조각도
+ *             건드리지 않는다 — **긁기는 계속된다** (§5.2)
+ * `revealed`  같은 종이·같은 패드. 이름표가 붙고 종이 모서리가 들려 있다 (§5.4 · §5.5)
+ *
+ * **드러남 자체에는 임계가 없다** (§5.1). 오너 지시 1 그대로 긁는 자리는 긁는 순간
+ * 드러나 있고, 임계가 정하는 것은 마무리·이름표·문의 **리듬**뿐이다. 그래서 이 보드가
+ * 하는 일은 표면이 이미 하고 있는 일을 재는 것이지 무엇을 보여 줄지 고르는 것이 아니다.
+ *
+ * **이 보드가 국면·활동 시계·연출을 소유한다** (`FillingBoard`와 같은 규율 · 결정 053).
+ * 표면(`SceneSurface`)은 손을 읽고 자국을 들 뿐이고, 집계(`createFillTally`)와 임계
+ * (`sceneFinishThreshold`)는 시계를 갖지 않는 순수 함수다. 시계는 여기 하나뿐이다.
+ *
+ * 없는 것들: 진행 표시(F6), 임계 노출, 재촉, 완료 조건, 되돌리기, 실패 상태 (§5.6).
+ */
+
+/** SR이 S5로 건네는 종이 한 장 — 획 필드는 채움 종이와 같은 모양이다 (§2.3). */
+export type SceneArtwork = ScratchArtwork & {
+  /** 이 종이의 장면 선화. 서랍에는 이름(`sceneSlug`)만 남는다 (§2.3). */
+  readonly scene: SceneArt
+}
+
+/**
+ * 긁은 종이인가 칠한 종이인가 — 종이 자신에게 묻는다.
+ *
+ * 흐름이 도안을 다시 조회해 모드를 되짚을 수도 있지만, 그러면 무대에 오른 그림과 그것을
+ * 만든 종이가 서로 다른 근거를 갖게 된다. **종이가 자기 정체를 들고 다니는** 편이
+ * 갈라질 자리가 없다.
+ */
+export const isSceneArtwork = (artwork: ScratchArtwork): artwork is SceneArtwork =>
+  'scene' in artwork
+
+/**
+ * 임계에 닿고 나서 종이가 바뀌기까지 — pointerup 또는 이 시간 중 이른 쪽 (§5.2 시작 시점).
+ *
+ * 한 박자 기다리는 이유는 하나다: **손 밑에서 종이가 바뀌지 않게.**
+ */
+export const FINISH_HOLD_MS = 1500
+
+/** 마무리 연출 전체 (§5.6 — 삭아 듦 0.6 + 이름 0.3). */
+export const FINISH_MS = 900
+
+/**
+ * 모서리가 한 단 더 들리는 자리 — **배경이 대부분 열린 순간** (§5.5 강조).
+ *
+ * 기준이 채움 루프의 "실루엣 안 85%"에서 **장면 전체 D**로 개정됐다. 그뿐이다 — 자동
+ * 전이도, 진행 표시도, 몇 %가 남았다는 말도 없다. 실기기 튜닝 항목.
+ */
+const CORNER_LIFT_AT = 0.75
+
+type Phase = 'covered' | 'finishing' | 'revealed'
+
+/**
+ * 마무리의 마지막 박자에 튀는 손그림 반짝이 (§5.2 반짝임 · 톤앤매너 §5 ⑥).
+ *
+ * 셋. **파티클 분출이 아니다** — 자리는 고정이고, 한 번 튀었다 사라진다 (PRD 4.7).
+ * 도안이 닿지 않는 오른쪽 띠(250단위)에는 두지 않는다: 그 자리는 이름표의 것이다.
+ */
+const SPARKLES: readonly StagePoint[] = [
+  { x: 470, y: 240 },
+  { x: 1180, y: 170 },
+  { x: 760, y: 850 },
+]
+
+export function SceneBoard({
+  scene,
+  theme,
+  variationKey,
+  initialColour = DEFAULT_PAD,
+  paused = false,
+  onArtwork,
+  onComeAlive,
+}: {
+  /** 이 종이의 장면 — 덮개 아래에 있는 선화 한 장 (§6). */
+  scene: SceneArt
+  /** 이름표가 부를 주인공의 테마 (§5.4). */
+  theme: ThemeSlug
+  /** 주인공이 변주 카드라면 그 카드. 없으면 테마 이름이 이름표가 된다 (§5.4). */
+  variationKey?: string | null
+  /** 종이가 오는 동안(S2) 이미 집혀 있던 색 (§4.1 · C6). **처음 상태로만** 쓰인다. */
+  initialColour?: PadColour
+  /** 커버 아래에서는 무대가 멈춘다 — 연출도, 활동 시계도 (§9.4 계승). */
+  paused?: boolean
+  /** 지금 종이의 모습 — 자국이 늘어날 때마다, 그리고 국면이 바뀔 때마다 (§2.3). */
+  onArtwork?: (artwork: SceneArtwork) => void
+  /** 들린 모서리를 톡 쳤다 — 한 번만, 그 순간의 종이와 함께 (§5.5). */
+  onComeAlive?: (artwork: SceneArtwork) => void
+}) {
+  const { t } = useLocale()
+
+  /** 처음부터 하나가 집혀 있다 — S2에서 집은 색, 아니면 첫 자리 (C1 · §4.5 1행). */
+  const [picked, setPicked] = useState<PadColour>(initialColour)
+
+  const [phase, setPhase] = useState<Phase>('covered')
+  /** 임계를 넘었다 — 아직 마무리가 시작되지는 않았다 (§5.2 시작 시점의 한 박자). */
+  const [armed, setArmed] = useState(false)
+  /** 배경이 대부분 열렸는가 (§5.5 강조). 화면에 나오는 것은 모서리 한 단뿐이다. */
+  const [wideOpen, setWideOpen] = useState(false)
+
+  /**
+   * 종이 한 장에 집계 하나 — 기준 형상은 **주인공**이다 (§5.1).
+   *
+   * `inside`가 조건 C(주인공 안 열린 비율), `overall`이 조건 D(종이 전체)다. 격자도
+   * 셈법도 채움 루프의 것 그대로이고(결정 053), 바뀐 것은 "안/밖"을 정하는 형상이
+   * 실루엣에서 **장면이 놓은 자리의 주인공**으로 옮겨 간 것뿐이다.
+   */
+  const tally = useMemo(() => createFillTally(heroShapeOf(scene)), [scene])
+
+  /**
+   * 활동 시계 t — 첫 자국부터, 정지 중에는 멈춘다 (§5.1 · §9.4).
+   *
+   * ref인 이유는 이것이 **화면에 나타나지 않기** 때문이다: 남은 시간도, 흐른 시간도
+   * 아이도 보호자도 보지 않는다 (F6). 벽시계는 핸들러·이펙트에서만 읽고 렌더에서는 한
+   * 번도 읽지 않는다 (결정 034의 원칙 · `FillingBoard`와 같은 규칙).
+   */
+  const clock = useRef<{ started: boolean; elapsed: number; since: number | null }>({
+    started: false,
+    elapsed: 0,
+    since: null,
+  })
+
+  const activeMs = () => {
+    const { elapsed, since } = clock.current
+    return since === null ? elapsed : elapsed + (Date.now() - since)
+  }
+
+  useEffect(() => {
+    const running = clock.current
+    if (!running.started) return
+
+    if (paused) {
+      if (running.since !== null) {
+        running.elapsed += Date.now() - running.since
+        running.since = null
+      }
+      return
+    }
+    if (running.since === null) running.since = Date.now()
+  }, [paused])
+
+  /** 종이 위 자국 — 렌더에 쓰이지 않고 문을 나갈 때 읽힌다 (SF와 같은 자리). */
+  const marks = useRef<readonly ScratchMark[]>([])
+
+  /** 이 종이에서 이미 나갔는가 — 래치 하나 (§5.5 · 다른 화면의 문과 같은 처리). */
+  const left = useRef(false)
+
+  /** 보고 콜백은 ref로 든다 — 부모의 렌더 횟수가 이 보고의 박자가 되지 않게. */
+  const hand = useRef(onArtwork)
+  useEffect(() => {
+    hand.current = onArtwork
+  }, [onArtwork])
+
+  /**
+   * 긁개가 지나갔다 (§5.1).
+   *
+   * 여기가 임계를 보는 유일한 자리다: 집계는 자국이 늘어날 때만 자라므로, 자국이 없는
+   * 종이에는 마무리가 오지 않는다 — 저절로 벗겨지는 덮개는 "내가 꺼냈다"를 거짓으로
+   * 만든다 (§5.1 t의 정의).
+   */
+  const sweep = (from: StagePoint, to: StagePoint, radius: number) => {
+    if (!clock.current.started) {
+      clock.current.started = true
+      if (!paused) clock.current.since = Date.now()
+    }
+
+    const progress = tally.extend(from, to, radius)
+
+    if (progress.overall >= CORNER_LIFT_AT) setWideOpen(true)
+
+    if (phase !== 'covered' || armed) return
+
+    /* 둘 중 먼저 닿는 쪽 (§5.1 OR) — 주인공을 지난 손도, 구석만 긁은 손도 닿는다. */
+    const threshold = sceneFinishThreshold(activeMs())
+    if (progress.inside >= threshold.inside || progress.overall >= threshold.overall) {
+      setArmed(true)
+    }
+  }
+
+  /**
+   * 손이 종이에서 떨어졌다 (§5.2 시작 시점).
+   *
+   * 무장 중이었다면 여기서 마무리가 시작된다. 도구 띠에서 손을 뗀 경우도 같다 — 그때는
+   * 손 밑에 종이가 없으니 기다릴 이유가 더더욱 없다.
+   */
+  const lift = () => {
+    if (armed && phase === 'covered') setPhase('finishing')
+  }
+
+  /**
+   * 무장에서 마무리까지의 한 박자 (§5.2 · §9.4).
+   *
+   * 정지가 걸리면 타이머를 걷어 내면서 흘러간 만큼을 빼고, 재개하면 남은 만큼으로 다시
+   * 건다 — `FillingBoard`가 1.5초를 다루던 방식 그대로다. 정지 중에 마무리가 끝나면
+   * 커버를 걷은 보호자 앞에 아이가 보지 못한 사건이 이미 지나가 있다.
+   */
+  const holdLeft = useRef(FINISH_HOLD_MS)
+  useEffect(() => {
+    if (!armed || paused || phase !== 'covered') return
+
+    const from = Date.now()
+    const timer = window.setTimeout(() => setPhase('finishing'), holdLeft.current)
+
+    return () => {
+      window.clearTimeout(timer)
+      holdLeft.current = Math.max(0, holdLeft.current - (Date.now() - from))
+    }
+  }, [armed, paused, phase])
+
+  /** 연출 자신도 같은 규칙으로 멈춘다 — 재개하면 이어서 진행된다 (§9.4). */
+  const showLeft = useRef(FINISH_MS)
+  useEffect(() => {
+    if (phase !== 'finishing' || paused) return
+
+    const from = Date.now()
+    const timer = window.setTimeout(() => setPhase('revealed'), showLeft.current)
+
+    return () => {
+      window.clearTimeout(timer)
+      showLeft.current = Math.max(0, showLeft.current - (Date.now() - from))
+    }
+  }, [phase, paused])
+
+  const revealed = phase === 'revealed'
+  const finishing = phase !== 'covered'
+
+  /**
+   * 지금 종이 한 장 (§2.3).
+   *
+   * 서랍이 받는 것과 문 밖으로 나가는 것이 **같은 한 장**이다 — 두 곳에서 다르게
+   * 조립하면 무대에 오른 그림과 저장된 그림이 갈린다 (PRD 4.7).
+   *
+   * `silhouette`은 주인공 도안 그대로다: 획 레코드가 채움 종이와 완전히 같은 모양이
+   * 되도록(§2.3 획 필드) 같은 자리에 같은 것을 담는다.
+   */
+  const paper = (made: readonly ScratchMark[], done: boolean): SceneArtwork => ({
+    theme,
+    variationKey: variationKey ?? null,
+    silhouette: silhouetteArtOf(theme, variationKey),
+    scene,
+    marks: made,
+    revealed: done,
+  })
+
+  /** 지금 국면 — 자국을 넘길 때 읽는 자리 (핸들러가 렌더 사이에 갇히지 않게). */
+  const shown = useRef(false)
+
+  /** 마무리도 갱신 시점이다 — 자국이 늘지 않아도 종이가 달라졌다 (§2.3). */
+  useEffect(() => {
+    shown.current = phase === 'revealed'
+    if (phase === 'covered') return
+
+    hand.current?.(paper(marks.current, shown.current))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase])
+
+  /** 이름표가 읽을 줄기 — 주인공의 이름이다 (§5.4). */
+  const stem = subjectNameStem(theme, variationKey)
+
+  const comeAlive = () => {
+    if (left.current) return
+    left.current = true
+    onComeAlive?.(paper(marks.current, revealed))
+  }
+
+  const opening: HeroOpening = phase === 'covered' ? 'covered' : phase === 'finishing' ? 'opening' : 'open'
+
+  return (
+    <div
+      data-testid="scene-board"
+      data-phase={phase}
+      className={`flex min-h-0 w-full flex-1 flex-col ${paused ? 'play-paused' : ''}`}
+      onPointerUp={lift}
+      onPointerCancel={lift}
+    >
+      <PlayStage tools={<PadRow picked={picked} onPick={setPicked} />}>
+        <SceneSurface
+          colour={picked}
+          scene={scene}
+          hero={opening}
+          onSweep={sweep}
+          onMarks={(made) => {
+            marks.current = made
+            hand.current?.(paper(made, shown.current))
+          }}
+        />
+
+        {/* 연출은 손을 받지 않는다 (`play-stage-layer`) — 아이는 그 위에 계속 긁는다. */}
+        {finishing ? <FinishSparkles /> : null}
+
+        {finishing ? (
+          <SubjectName
+            arriving
+            beat="finish"
+            label={t(`${stem}.name`)}
+            alt={t(`${stem}.nameAlt`)}
+          />
+        ) : null}
+
+        {/* 문은 마무리 직후에 생긴다 (§5.5 나타남). */}
+        {revealed ? (
+          <>
+            <PaperCorner lifted={wideOpen} onTap={comeAlive} label={t('paint.comeAlive')} />
+            <CornerLabel onTap={comeAlive} label={t('paint.comeAlive')} />
+          </>
+        ) : null}
+      </PlayStage>
+    </div>
+  )
+}
+
+/** 마무리의 마지막 박자, 손그림 반짝이 셋 (§5.2). */
+function FinishSparkles() {
+  return (
+    <svg
+      data-testid="scene-sparkles"
+      aria-hidden="true"
+      viewBox={`0 0 ${STAGE_VIEWBOX.width} ${STAGE_VIEWBOX.height}`}
+      className="play-stage-layer"
+    >
+      <g className="play-scene-sparkles">
+        {SPARKLES.map((at, index) => (
+          <Sparkle key={index} testId={`scene-sparkle-${index}`} at={at} className="" />
+        ))}
+      </g>
+    </svg>
+  )
+}

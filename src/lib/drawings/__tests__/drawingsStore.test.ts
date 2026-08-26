@@ -80,9 +80,10 @@ describe('drawingsStore — 종이가 놓인다 (§8.3 생성 시점 · D-58)', 
       variationKey: 'swim',
       /* 변주가 프리셋을 자체 지정하므로 테마 slug만으로는 복원할 수 없다 (결정 025). */
       motion: 'swim',
-      /* 따라 그리기 종이다 — 단계 2 (scratch-loop §11.1 · 결정 052). */
-      level: 2,
+      /* 따라 그리기 종이다 — 서수가 아니라 이름이다 (scene-reveal §2.3). */
+      mode: 'tracing',
       stage: 'tracing',
+      sceneSlug: null,
       traced: null,
       painted: null,
       scratch: null,
@@ -216,8 +217,9 @@ describe('drawingsStore — 단계 1의 종이 (scratch-loop §11.1 · §11.2)',
       theme: 'cat',
       variationKey: 'hat',
       motion: 'walk',
-      level: 1,
+      mode: 'silhouette',
       stage: 'filling',
+      sceneSlug: null,
       traced: null,
       painted: null,
       scratch: null,
@@ -236,9 +238,9 @@ describe('drawingsStore — 단계 1의 종이 (scratch-loop §11.1 · §11.2)',
 
     const records = drawingsStore.getSnapshot()
     expect(records[0]!.scratch).toBe(paper)
-    expect(records[0]!.level).toBe(1)
-    /* 단계 2의 종이는 자기 겹을 그대로 쓴다 — 스키마가 서로를 밀어내지 않는다. */
-    expect(records[1]!.level).toBe(2)
+    expect(records[0]!.mode).toBe('silhouette')
+    /* 따라 그리기 종이는 자기 겹을 그대로 쓴다 — 스키마가 서로를 밀어내지 않는다. */
+    expect(records[1]!.mode).toBe('tracing')
     expect(records[1]!.scratch).toBeNull()
   })
 
@@ -264,5 +266,55 @@ describe('drawingsStore — 단계 1의 종이 (scratch-loop §11.1 · §11.2)',
     drawingsStore.update(id, { stage: 'filling' })
 
     expect(drawingsStore.getSnapshot()[0]!.stage).toBe('alive')
+  })
+})
+
+/**
+ * 긁기 종이 — `mode: 'scene'` (scene-reveal §2.3).
+ *
+ * 획 필드는 채움 종이와 **완전히 같은 모양**이고(좌표열·색·굵기·순서), 뜻만 갈린다 —
+ * 해석을 정하는 것은 `mode`다. 신설 필드는 `sceneSlug` 하나뿐: 장면 자산은 좌표를 잔뜩
+ * 든 객체라 서랍에 그대로 남길 수 없고, 갤러리(SY)가 다시 열 때 필요한 것은 **어느
+ * 장면이었는가** 하나다.
+ */
+describe('drawingsStore — 긁기 종이 (scene-reveal §2.3)', () => {
+  it('장면 종이는 이름과 장면 슬러그를 함께 든다', () => {
+    const id = drawingsStore.openScene('dinosaur', 'plain', 'run', 'dinosaur/plain')
+
+    expect(drawingsStore.getSnapshot()[0]).toEqual({
+      id,
+      theme: 'dinosaur',
+      variationKey: 'plain',
+      motion: 'run',
+      mode: 'scene',
+      stage: 'filling',
+      sceneSlug: 'dinosaur/plain',
+      traced: null,
+      painted: null,
+      scratch: null,
+      revealedAt: null,
+      createdAt: T0,
+      updatedAt: T0,
+    })
+  })
+
+  it('획 레코드는 채움 종이와 같은 자리에 담긴다 — 뜻만 갈린다', () => {
+    const id = drawingsStore.openScene('cat', 'plain', 'walk', 'cat/plain')
+    const paper: ScratchArtwork = {
+      theme: 'cat',
+      variationKey: 'plain',
+      silhouette: silhouetteArtFor('cat'),
+      marks: [{ d: 'M 100 100 L 400 400', colour: 'blue', width: 160 }],
+      revealed: true,
+    }
+
+    vi.spyOn(Date, 'now').mockReturnValue(T0 + 20_000)
+    drawingsStore.update(id, { scratch: paper })
+
+    const record = drawingsStore.getSnapshot()[0]!
+    expect(record.scratch).toBe(paper)
+    expect(record.mode).toBe('scene')
+    /* `revealedAt`은 뜻이 좁아졌다 — 주인공 마무리가 끝난 시각이다 (§2.3). */
+    expect(record.revealedAt).toBe(T0 + 20_000)
   })
 })

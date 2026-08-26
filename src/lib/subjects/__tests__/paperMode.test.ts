@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+
+import { paperModeOf, sceneSlugOf } from '../paperMode'
+import { SCENES, hasScene, sceneArtOf } from '../sceneArt'
+
+/**
+ * 종이 한 장의 모드 — 장면 자산이 정한다 (scene-reveal §11 단계 4 · 결정 059).
+ *
+ * 목록도 판도 바뀌지 않는다. 바뀌는 것은 **그 종이 위에서 손이 하는 일**뿐이고, 장면이
+ * 있는 도안은 긁고 없는 도안은 칠한다 — 그래서 블록의 첫 장(대표)은 긁기이고, 그 뒤의
+ * 종 도안·소품 변주는 채움 루프로 이어진다.
+ */
+describe('paperModeOf', () => {
+  it('장면이 있는 도안은 긁는 종이다', () => {
+    for (const scene of SCENES) {
+      expect(paperModeOf(scene.theme, scene.variationKey)).toBe('scene')
+    }
+  })
+
+  it('장면이 없는 도안은 칠하는 종이다 — 현행 채움 루프 그대로', () => {
+    expect(paperModeOf('dinosaur', 'stegosaurus')).toBe('silhouette')
+    expect(paperModeOf('dog', 'plain')).toBe('silhouette')
+    expect(paperModeOf('elephant', 'plain')).toBe('silhouette')
+    expect(paperModeOf('cat', 'hat')).toBe('silhouette')
+  })
+
+  it('변주키가 없으면 대표 도안을 묻는 것과 같다', () => {
+    expect(paperModeOf('dinosaur')).toBe('scene')
+    expect(paperModeOf('dinosaur', null)).toBe('scene')
+  })
+
+  /** 게이트가 둘로 갈리면 화면이 고른 모드와 자산이 있는 모드가 어긋난다. */
+  it('자산 게이트와 같은 답을 낸다', () => {
+    const asked = [
+      ['dinosaur', 'plain'],
+      ['dinosaur', 'triceratops'],
+      ['cat', 'plain'],
+      ['apple', 'plain'],
+    ] as const
+
+    for (const [theme, variationKey] of asked) {
+      expect(paperModeOf(theme, variationKey) === 'scene').toBe(hasScene(theme, variationKey))
+    }
+  })
+})
+
+describe('sceneSlugOf — 서랍에 남는 장면의 이름 (§2.3)', () => {
+  it('도안 한 쌍이 곧 이름이다', () => {
+    expect(sceneSlugOf(sceneArtOf('dinosaur')!)).toBe('dinosaur/plain')
+    expect(sceneSlugOf(sceneArtOf('rocket')!)).toBe('rocket/plain')
+  })
+
+  it('여섯 장면의 이름이 서로 다르다 — 갤러리가 같은 장면 둘을 보지 않는다', () => {
+    expect(new Set(SCENES.map(sceneSlugOf)).size).toBe(SCENES.length)
+  })
+})
