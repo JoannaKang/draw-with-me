@@ -163,8 +163,9 @@ const MIRROR_SLACK = 8
  *
  * 꽃·사과·나비는 눈코입을 달지 않는다. 카와이 일괄 전환(결정 067)이 열두 장 전부에
  * 얼굴을 앉혔지만, 자연물에서 그 얼굴은 실제 모양을 밀어냈다 — 사과는 눈이 앉을 자리를
- * 만드느라 어깨가 둘로 쪼개졌고, 꽃은 꽃심 대신 웃음을 얻었다. 동물과 자동차의 얼굴은
- * 그대로 남는다: 그쪽에서는 얼굴이 곧 그 소재의 모습이다.
+ * 만드느라 어깨가 둘로 쪼개졌고, 꽃은 꽃심 대신 웃음을 얻었다. 같은 판정이 뒤이어
+ * 탈것까지 갔다 — **얼굴은 동물의 경우에만**이고, 자동차의 얼굴은 창문으로 돌아갔다
+ * (오너 확정). 동물의 얼굴만 그대로 남는다: 그쪽에서는 얼굴이 곧 그 소재의 모습이다.
  */
 const itWearsNoFace = (art: SilhouetteArt) => {
   it('wears no face — 자연물은 눈·코·입을 달지 않는다 (결정 069)', () => {
@@ -902,22 +903,32 @@ describe('물고기 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정
 })
 
 /**
- * 자동차 — 카와이 옆모습, **앞유리에 얼굴** (그림체 일괄 전환 · 결정 067).
+ * 자동차 — 카와이 옆모습, **얼굴 없는 구조형 탈것** (오너 확정 · 결정 067 개정).
  *
- * 1차 실작이 R1을 지우던 셋 중 둘(부푼 바퀴 둘 · 솟은 캐빈)은 그대로다. 바뀐 것은
- * 셋째다: **창문 허리선이 얼굴로 교체됐다.** 그 선이 하던 일은 "여기가 캐빈이다"를
- * 말하는 것이었고, 앞유리에 찍힌 점 눈 둘과 그 아래 웃음은 같은 일을 더 분명하게
- * 한다 — 두 살은 물활론의 한복판에 있어서 얼굴 있는 차를 이상하게 여기지 않는다
- * (PRD 2장). 바퀴 축은 획이 아니라 점으로 갔다: 30굵기 고리는 지름 380짜리 바퀴
- * 안에서 갈고리로 읽혔다.
+ * 카와이 일괄 전환은 앞유리에 점 눈 둘과 웃음을 앉혔고, 그 판을 오너가 물렸다:
+ * **"얼굴은 동물의 경우에만."** 자연물 셋이 무얼굴로 간 판정(결정 069)이 탈것까지
+ * 이어진 것이고, 자동차에서 얼굴이 밀어낸 것은 사과의 어깨와 같은 종류다 — 눈 둘과
+ * 웃음이 캐빈을 차지하는 동안 **창문**이 자리를 잃었다.
+ *
+ * 그래서 R1을 지는 셋이 원래 자리로 돌아온다: **부푼 바퀴 둘 · 솟은 캐빈 · 창문**.
+ * 창문은 결정 063 이전의 허리선 한 획이 아니라 **아래가 트인 아치 둘**이다 — 위와
+ * 양옆이 막히고 아래로 열려 있어 칸을 닫지 않으면서(R7) "여기가 유리다"를 허리선보다
+ * 분명히 말한다. 둘의 크기는 일부러 다르다 — 같은 크기의 아치 둘이 나란하면 그것은
+ * 창이 아니라 눈썹이고, 이 라운드가 지운 것이 그 얼굴이다.
+ *
+ * 바퀴 축 점 둘은 그대로 남는다 — 얼굴이 아니라 구조다. 30굵기 고리는 지름 380짜리
+ * 바퀴 안에서 갈고리로 읽혔고, 채운 점이 그 자리를 대신한다.
  */
-describe('자동차 — 카와이 옆모습 · 앞유리의 얼굴 (§10.2 R1 · R3 · 결정 067)', () => {
+describe('자동차 — 카와이 옆모습 · 창문 구조 (§10.2 R1 · R3 · R7 · 오너 확정)', () => {
   const art = SILHOUETTES.car
   const polygon = closedPolygon(art.silhouette)
   const box = boundingBox(polygon)
-  const smile = art.outlines[1]
+  const structure = art.outlines.slice(1)
+  const [rearWindow, frontWindow] = structure
   const dots = art.dots ?? []
-  const [leftEye, rightEye, rearHub, frontHub] = dots
+  const [rearHub, frontHub] = dots
+
+  const pointsOf = (d: string) => samplePath(d)
 
   /** 그 높이에서 x를 품는 덩어리의 가운데 — 축이 바퀴 한가운데 있는지 재는 자. */
   const centreOfLumpAt = (x: number, y: number): number => {
@@ -951,21 +962,22 @@ describe('자동차 — 카와이 옆모습 · 앞유리의 얼굴 (§10.2 R1 ·
   })
 
   /**
-   * **점 넷 — 눈 둘과 바퀴 축 둘** (결정 067의 상한이 정확히 넷이다).
+   * **얼굴은 동물만** (오너 확정).
    *
-   * 넷이 다 같은 까만 점이라 자리와 크기가 역할을 가른다: 눈은 위에서 나란히, 축은
-   * 아래에서 각자의 바퀴 한가운데. 축이 바퀴 가운데를 벗어나면 굴러가는 바퀴가 아니라
-   * 바퀴에 박힌 못이 된다.
+   * 남는 점은 바퀴 축 둘뿐이고 둘 다 차 아래쪽 바퀴 안에 있다 — 캐빈에는 아무 점도
+   * 찍히지 않는다. 그을 획도 창문·문이라 웃음이 끼어들 자리가 없다.
    */
-  it('sets two eyes in the windscreen and one hub in each wheel (결정 067)', () => {
-    expect(dots).toHaveLength(4)
+  it('wears no face — 눈도 웃음도 없다 (오너 확정)', () => {
+    expect(dots).toHaveLength(2)
+    for (const dot of dots) expect(dot.cy).toBeGreaterThan(box.minY + 0.5 * box.height)
+    expect(structure).toHaveLength(2)
+  })
 
-    expect(leftEye.r).toBe(rightEye.r)
-    expect(leftEye.cy).toBe(rightEye.cy)
-    expect(rightEye.cx).toBeGreaterThan(leftEye.cx)
-
+  /**
+   * **축이 바퀴 가운데를 벗어나면** 굴러가는 바퀴가 아니라 바퀴에 박힌 못이 된다.
+   */
+  it('sets one hub dot in the middle of each wheel (R3)', () => {
     expect(rearHub.cy).toBe(frontHub.cy)
-    expect(rearHub.cy).toBeGreaterThan(leftEye.cy + 300)
     expect(frontHub.cx).toBeGreaterThan(rearHub.cx)
 
     for (const hub of [rearHub, frontHub]) {
@@ -973,14 +985,41 @@ describe('자동차 — 카와이 옆모습 · 앞유리의 얼굴 (§10.2 R1 ·
     }
   })
 
-  it('smiles once, under the two eyes (R10)', () => {
-    const points = samplePath(smile)
-    const middle = points[Math.floor(points.length / 2)]
+  /**
+   * **창문 둘 — 아래가 트인 아치** (R1 · R7).
+   *
+   * 위와 양옆이 막히고 아래로만 열린다: 두 끝이 그 획의 가장 낮은 자리이고, 그 사이
+   * 어디에도 아래를 막는 점이 없다. 아치는 지붕 쪽으로 솟아야 창으로 읽힌다 — 납작하면
+   * 그것은 창이 아니라 옛 허리선이다.
+   */
+  it('opens two side windows under the roof — 아래가 트인 아치 (R7)', () => {
+    for (const window of [rearWindow, frontWindow]) {
+      const points = pointsOf(window)
+      const head = points[0]
+      const tail = points[points.length - 1]
+      const sill = Math.max(head.y, tail.y)
 
-    expect(middle.y).toBeGreaterThan(points[0].y)
-    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
-    expect(middle.x).toBeGreaterThan(leftEye.cx)
-    expect(middle.x).toBeLessThan(rightEye.cx)
-    for (const point of points) expect(point.y).toBeGreaterThan(leftEye.cy)
+      for (const point of points) expect(point.y).toBeLessThanOrEqual(sill)
+      expect(Math.min(...points.map((point) => point.y))).toBeLessThanOrEqual(sill - 100)
+
+      // 캐빈 안에 뜬다 — 어느 점도 경계에 닿지 않는다.
+      for (const point of points) {
+        expect(distanceToPolyline(point, polygon)).toBeGreaterThanOrEqual(CLEAR_OF_BOUNDARY)
+      }
+    }
+  })
+
+  /**
+   * **창 둘은 나란하되 같지 않다.** 같은 크기의 아치 둘이 나란히 서면 눈썹으로 읽히고,
+   * 그것이 이 라운드가 지운 얼굴의 다른 이름이다 — 뒤 창은 넓고 네모지고, 앞 창은
+   * 보닛 쪽으로 누워 좁다.
+   */
+  it('sets the two windows side by side, a pillar apart and unlike (결정 058 ②)', () => {
+    const rear = pointsOf(rearWindow).map((point) => point.x)
+    const front = pointsOf(frontWindow).map((point) => point.x)
+    const spanOf = (xs: readonly number[]) => Math.max(...xs) - Math.min(...xs)
+
+    expect(Math.min(...front)).toBeGreaterThan(Math.max(...rear))
+    expect(spanOf(rear)).toBeGreaterThan(spanOf(front) + 30)
   })
 })
