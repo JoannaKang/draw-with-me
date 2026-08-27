@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { FINISH_HOLD_MS, FINISH_MS, SceneBoard, type SceneArtwork } from '../SceneBoard'
+import { FINISH_MS, SceneBoard, type SceneArtwork } from '../SceneBoard'
+import { SCENE_QUIET_MS } from '@/lib/fill/reveal'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sceneArtOf } from '@/lib/subjects/sceneArt'
@@ -89,11 +90,12 @@ function tick(ms: number) {
   })
 }
 
-/** 세 줄이면 D(종이 전체 35%)를 넘는다 — 손을 뗀 순간 마무리가 시작된다 (§5.1). */
+/** 세 줄이면 D(종이 전체 35%)를 넘는다 — 그리고 손이 쉬면 마무리가 시작된다 (§5.1 · §5.2). */
 function scratchUntilFinished() {
   band(150)
   band(500)
   band(850)
+  tick(SCENE_QUIET_MS)
   tick(FINISH_MS)
 }
 
@@ -151,19 +153,80 @@ describe('SceneBoard — 덮인 종이 (§5.6 covered)', () => {
     const surface = measure()
     fireEvent.pointerDown(surface, at(950, 500))
     fireEvent.pointerUp(surface, at(950, 500))
-    tick(FINISH_HOLD_MS + FINISH_MS)
+    tick(SCENE_QUIET_MS + FINISH_MS)
 
     expect(phase()).toBe('covered')
   })
 })
 
-describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
-  it('임계에 닿고 손을 떼면 주인공 안이 열린다', () => {
+/**
+ * 조용한 손 대기 (§5.2 시작 시점 — 오너 실기기 관찰 1).
+ *
+ * "펜으로 칠하다 보면 갑자기 메인 물체 안에 하얀 여백이 생긴다." 임계에 닿은 뒤 획과 획
+ * 사이의 짧은 뗌마다 마무리가 열려, 한창 긁는 손이 끊긴 것이다. **긁는 동안에는 절대
+ * 발동하지 않는다.**
+ */
+describe('SceneBoard — 긁는 손을 끊지 않는다 (§5.2)', () => {
+  it('임계를 넘겨도 손이 이어지는 동안에는 마무리가 오지 않는다', () => {
     mount()
 
     band(150)
     band(500)
     band(850)
+    expect(phase()).toBe('covered')
+
+    /* 획과 획 사이의 한 박자 — 아이는 계속 긁고 있다. */
+    for (const y of [300, 650, 200, 750, 450]) {
+      tick(SCENE_QUIET_MS - 300)
+      band(y)
+      expect(phase()).toBe('covered')
+    }
+
+    expect(marks()).toHaveLength(8)
+  })
+
+  it('손이 쉬면 그때 열린다', () => {
+    mount()
+
+    band(150)
+    band(500)
+    band(850)
+
+    tick(SCENE_QUIET_MS - 1)
+    expect(phase()).toBe('covered')
+
+    tick(1)
+    expect(phase()).toBe('finishing')
+    expect(screen.getByTestId('scene-hero-finish')).toBeInTheDocument()
+  })
+
+  /** 커버 아래에서 흐른 시간은 쉰 시간이 아니다 — 아이의 손은 막혀 있었다 (§9.4). */
+  it('일시정지 중에는 쉼이 쌓이지 않는다', () => {
+    const view = render(
+      <LocaleProvider>
+        <SceneBoard scene={SCENE} theme={SCENE.theme} variationKey={SCENE.variationKey} paused />
+      </LocaleProvider>,
+    )
+    measure()
+
+    band(150)
+    band(500)
+    band(850)
+    tick(SCENE_QUIET_MS * 4)
+
+    expect(phase()).toBe('covered')
+    view.unmount()
+  })
+})
+
+describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
+  it('임계에 닿고 손이 쉬면 주인공 안이 열린다', () => {
+    mount()
+
+    band(150)
+    band(500)
+    band(850)
+    tick(SCENE_QUIET_MS)
 
     expect(phase()).toBe('finishing')
     expect(screen.getByTestId('scene-hero-finish')).toBeInTheDocument()
@@ -190,6 +253,7 @@ describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
     band(150)
     band(500)
     band(850)
+    tick(SCENE_QUIET_MS)
     expect(phase()).toBe('finishing')
 
     band(300)
@@ -202,16 +266,16 @@ describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
     scratchUntilFinished()
 
     band(300)
-    tick(FINISH_HOLD_MS + FINISH_MS)
+    tick(SCENE_QUIET_MS + FINISH_MS)
 
     expect(phase()).toBe('revealed')
   })
 
   /** 커버 아래에서는 무대 위에서 도는 것이 전부 선다 (§9.4 계승). */
-  it('일시정지 중에는 마무리가 시작되지 않는다', () => {
+  it('일시정지 중에는 마무리 연출이 흐르지 않는다', () => {
     const view = render(
       <LocaleProvider>
-        <SceneBoard scene={SCENE} theme={SCENE.theme} variationKey={SCENE.variationKey} paused />
+        <SceneBoard scene={SCENE} theme={SCENE.theme} variationKey={SCENE.variationKey} />
       </LocaleProvider>,
     )
     measure()
@@ -219,10 +283,18 @@ describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
     band(150)
     band(500)
     band(850)
+    tick(SCENE_QUIET_MS)
+    expect(phase()).toBe('finishing')
+
+    view.rerender(
+      <LocaleProvider>
+        <SceneBoard scene={SCENE} theme={SCENE.theme} variationKey={SCENE.variationKey} paused />
+      </LocaleProvider>,
+    )
     tick(FINISH_MS)
 
-    expect(phase()).toBe('finishing')
     /* 연출이 정지 중에 끝나 버리면, 커버를 걷은 아이 앞에 이미 끝난 사건이 있다. */
+    expect(phase()).toBe('finishing')
     expect(screen.getByTestId('scene-board').className).toMatch(/play-paused/)
     view.unmount()
   })
@@ -247,7 +319,7 @@ describe('SceneBoard — 문 밖으로 나가는 종이 (§2.3 · §8)', () => {
     scratchUntilFinished()
 
     fireEvent.pointerDown(screen.getByTestId('paper-corner'))
-    fireEvent.pointerDown(screen.getByTestId('paper-corner-label'))
+    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
 
     expect(onComeAlive).toHaveBeenCalledTimes(1)
     const paper = onComeAlive.mock.calls[0]![0]
@@ -256,5 +328,59 @@ describe('SceneBoard — 문 밖으로 나가는 종이 (§2.3 · §8)', () => {
     expect(paper.revealed).toBe(true)
     /* 획 레코드는 채움 종이와 같은 모양이다 (§2.3) — 주인공 형상이 함께 간다. */
     expect(paper.silhouette.theme).toBe('dinosaur')
+  })
+})
+
+/**
+ * 종이 위에 뜬 것들과 긁는 손 (§5.5 · 오너 실기기 관찰 2).
+ *
+ * "오른쪽 위, 누르면 움직이게 만드는 영역은 긁히지 않는 것 같다." 문의 탭 타깃이 사각형이라
+ * 오른쪽 위 한 뭉치를 통째로 삼키고 있었다. **긁을 수 없는 자리는 종이에 없다** (§5.3).
+ */
+describe('SceneBoard — 이름표·문 아래에서도 종이가 긁힌다 (§5.5)', () => {
+  it('덮인 종이 위에는 뜬 것이 하나도 없다 — 오른쪽 위 구석까지 종이다', () => {
+    mount()
+
+    band(150)
+
+    expect(screen.queryByTestId('paper-corner')).toBeNull()
+    expect(screen.queryByTestId('paper-corner-label')).toBeNull()
+    expect(screen.queryByTestId('scratch-name')).toBeNull()
+  })
+
+  it('마무리 뒤에도 계속 긁힌다 — 문이 열리지도, 국면이 바뀌지도 않는다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+    scratchUntilFinished()
+
+    expect(screen.getByTestId('paper-corner')).toBeInTheDocument()
+    band(120)
+
+    expect(marks()).toHaveLength(4)
+    expect(phase()).toBe('revealed')
+    expect(onComeAlive).not.toHaveBeenCalled()
+  })
+
+  /**
+   * 탭 타깃은 **들린 모서리 그림 하나**다 (§5.5 타깃).
+   *
+   * 그림(모서리 삼각형)과 글자(이름표·「움직여 봐!」)는 손을 받지 않고, 문은 자기 그림
+   * 밖으로 타깃을 넓히지 않는다 — 그 밖은 전부 아이가 긁을 종이다.
+   */
+  it('뜬 것들은 손을 받지 않는다 — 문은 모서리 그림만큼만 받는다', () => {
+    mount()
+    scratchUntilFinished()
+
+    const corner = screen.getByTestId('paper-corner')
+    expect(corner).toHaveClass('play-paper-corner-flap')
+    expect(corner.querySelector('svg')).toHaveClass('pointer-events-none')
+
+    /* 「움직여 봐!」는 문의 이름이지 두 번째 문이 아니다 — 눌리는 자리가 아니다. */
+    const label = screen.getByTestId('paper-corner-label')
+    expect(label.tagName).toBe('P')
+    expect(label).toHaveClass('pointer-events-none')
+
+    /* 이름표는 종이의 글자다 (`play-scratch-name`이 손을 받지 않는다). */
+    expect(screen.getByTestId('scratch-name').tagName).toBe('P')
   })
 })
