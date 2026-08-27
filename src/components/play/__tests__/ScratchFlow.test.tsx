@@ -5,11 +5,12 @@ import { ARRIVING_MS } from '../AliveStage'
 import { REVEAL_MS } from '../FillingBoard'
 import { ARRIVAL_MS } from '../PaperArrival'
 import { PickBoardProvider, usePickBoardCorner } from '../PickBoardDoor'
-import type { SceneArtwork } from '../SceneBoard'
+import { FINISH_MS, type SceneArtwork } from '../SceneBoard'
 import { MIN_WATCH_MS, QUIET_MS } from '../ScratchAliveBoard'
 import { ScratchFlow, nextStage, type ScratchStage } from '../ScratchFlow'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
+import { SCENE_QUIET_MS } from '@/lib/fill/reveal'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { categoryOfTheme } from '@/lib/subjects/categories'
@@ -124,13 +125,17 @@ function band(y: number) {
 /**
  * 세 줄이면 두 모드의 임계를 다 넘는다 — 칠하기 40%, 긁기 35% (§6.1 B · §5.1 D).
  *
- * 손을 뗀 순간 연출이 시작되고, 긴 쪽(공개 1.5초)을 기다리면 두 모드 모두 문이 서 있다.
+ * 칠하기는 손을 뗀 순간 공개가 시작되고(1.5초), 긁기는 **손이 쉰 지 1.5초** 뒤에 마무리가
+ * 시작해 다시 1.5초를 흐른다 (scene-reveal §5.2 개정). 긴 쪽을 기다리면 두 모드 모두 문이
+ * 서 있다.
  */
 function untilDoor() {
   band(150)
   band(500)
   band(850)
-  tick(REVEAL_MS)
+  /* 쉼과 연출은 따로 흘린다 — 한 번에 감으면 두 번째 시계가 첫 번째 안에서 걸리지 않는다. */
+  tick(Math.max(SCENE_QUIET_MS, REVEAL_MS))
+  tick(FINISH_MS)
 }
 
 /** 확정 → 종이 도착 → 긁기/칠하기 → 문 → 모서리 탭. 한 바퀴가 S5에 닿는다. */

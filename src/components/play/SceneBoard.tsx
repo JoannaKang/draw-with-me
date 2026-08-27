@@ -11,7 +11,7 @@ import { Sparkle } from './Sparkle'
 import { SubjectName } from './SubjectName'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import { createFillTally } from '@/lib/fill/coverage'
-import { sceneFinishThreshold } from '@/lib/fill/reveal'
+import { sceneFinishThreshold, sceneFinishWaitLeft } from '@/lib/fill/reveal'
 import { heroShapeOf } from '@/lib/scene/heroShape'
 import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
 import type { ScratchMark } from '@/lib/play/useBrushMarks'
@@ -59,14 +59,13 @@ export const isSceneArtwork = (artwork: ScratchArtwork): artwork is SceneArtwork
   'scene' in artwork
 
 /**
- * 임계에 닿고 나서 종이가 바뀌기까지 — pointerup 또는 이 시간 중 이른 쪽 (§5.2 시작 시점).
+ * 마무리 연출 전체 (§5.6 — 삭아 듦 1.2 + 이름 0.3).
  *
- * 한 박자 기다리는 이유는 하나다: **손 밑에서 종이가 바뀌지 않게.**
+ * 삭아 듦이 0.6초에서 **1.2초**로 길어졌다 (오너 실기기 관찰 1 · `--play-scene-finish-in`).
+ * 0.6초는 긁는 아이 눈에 "갑자기"였다 — 열리는 자리가 스르르 넓어져야 아이가 이미 연
+ * 자리가 자라는 것으로 읽힌다 (§5.2 "속도를 아이의 획보다 느리게").
  */
-export const FINISH_HOLD_MS = 1500
-
-/** 마무리 연출 전체 (§5.6 — 삭아 듦 0.6 + 이름 0.3). */
-export const FINISH_MS = 900
+export const FINISH_MS = 1500
 
 /**
  * 모서리가 한 단 더 들리는 자리 — **배경이 대부분 열린 순간** (§5.5 강조).
@@ -166,6 +165,14 @@ export function SceneBoard({
     if (running.since === null) running.since = Date.now()
   }, [paused])
 
+  /**
+   * 마지막 획이 지나간 시각 — **활동 시계 위의 값**이다 (§5.2 · §9.4).
+   *
+   * 벽시계가 아닌 이유는 일시정지다: 커버 아래에서 흐른 시간은 아이가 쉰 시간이 아니라
+   * 손이 막혀 있던 시간이라, 커버를 걷자마자 주인공이 열리면 그것이야말로 "갑자기"다.
+   */
+  const lastStroke = useRef(0)
+
   /** 종이 위 자국 — 렌더에 쓰이지 않고 문을 나갈 때 읽힌다 (SF와 같은 자리). */
   const marks = useRef<readonly ScratchMark[]>([])
 
@@ -193,6 +200,9 @@ export function SceneBoard({
 
     const progress = tally.extend(from, to, radius)
 
+    /* 손이 지금 종이 위에 있다 — 조용한 손 시계는 여기서 0으로 돌아간다 (§5.2). */
+    lastStroke.current = activeMs()
+
     if (progress.overall >= CORNER_LIFT_AT) setWideOpen(true)
 
     if (phase !== 'covered' || armed) return
@@ -205,33 +215,31 @@ export function SceneBoard({
   }
 
   /**
-   * 손이 종이에서 떨어졌다 (§5.2 시작 시점).
+   * 조용한 손 대기 — 임계에 닿았고, 마지막 획에서 손이 쉬었을 때 (§5.2 시작 시점 개정).
    *
-   * 무장 중이었다면 여기서 마무리가 시작된다. 도구 띠에서 손을 뗀 경우도 같다 — 그때는
-   * 손 밑에 종이가 없으니 기다릴 이유가 더더욱 없다.
-   */
-  const lift = () => {
-    if (armed && phase === 'covered') setPhase('finishing')
-  }
-
-  /**
-   * 무장에서 마무리까지의 한 박자 (§5.2 · §9.4).
+   * 실기기에서 "임계 도달 또는 pointerup 중 이른 쪽"은 **한창 긁는 손을 끊었다**: 획과 획
+   * 사이의 짧은 뗌마다 마무리가 열려, 아이 눈에는 자기가 긁지 않은 자리가 갑자기 하얘지는
+   * 일이 됐다 (오너 관찰 1). 그래서 시작 조건이 하나로 바뀐다 — **손이 쉰 지 1.5초**.
+   * 획이 이어지면 `sweep`이 시계를 되돌리므로 긁는 동안에는 절대 발동하지 않는다.
    *
-   * 정지가 걸리면 타이머를 걷어 내면서 흘러간 만큼을 빼고, 재개하면 남은 만큼으로 다시
-   * 건다 — `FillingBoard`가 1.5초를 다루던 방식 그대로다. 정지 중에 마무리가 끝나면
-   * 커버를 걷은 보호자 앞에 아이가 보지 못한 사건이 이미 지나가 있다.
+   * 스스로 다시 거는 타이머인 이유도 같다: 자국마다 상태를 건드리면 한 획에 렌더가
+   * 수십 번 돈다. 깨어난 시점에 시계를 한 번 읽고, 아직 이르면 남은 만큼 다시 잔다.
    */
-  const holdLeft = useRef(FINISH_HOLD_MS)
   useEffect(() => {
     if (!armed || paused || phase !== 'covered') return
 
-    const from = Date.now()
-    const timer = window.setTimeout(() => setPhase('finishing'), holdLeft.current)
-
-    return () => {
-      window.clearTimeout(timer)
-      holdLeft.current = Math.max(0, holdLeft.current - (Date.now() - from))
+    let timer = 0
+    const look = () => {
+      const left = sceneFinishWaitLeft(activeMs() - lastStroke.current)
+      if (left <= 0) {
+        setPhase('finishing')
+        return
+      }
+      timer = window.setTimeout(look, left)
     }
+
+    look()
+    return () => window.clearTimeout(timer)
   }, [armed, paused, phase])
 
   /** 연출 자신도 같은 규칙으로 멈춘다 — 재개하면 이어서 진행된다 (§9.4). */
@@ -297,8 +305,6 @@ export function SceneBoard({
       data-testid="scene-board"
       data-phase={phase}
       className={`flex min-h-0 w-full flex-1 flex-col ${paused ? 'play-paused' : ''}`}
-      onPointerUp={lift}
-      onPointerCancel={lift}
     >
       <PlayStage tools={<PadRow picked={picked} onPick={setPicked} />}>
         <SceneSurface
@@ -327,8 +333,13 @@ export function SceneBoard({
         {/* 문은 마무리 직후에 생긴다 (§5.5 나타남). */}
         {revealed ? (
           <>
-            <PaperCorner lifted={wideOpen} onTap={comeAlive} label={t('paint.comeAlive')} />
-            <CornerLabel onTap={comeAlive} label={t('paint.comeAlive')} />
+            {/*
+              문이 뜬 뒤에도 아이는 계속 긁는다 (§5.2 입력 · §5.5) — 그래서 이 화면의 문은
+              **자기 그림만큼만** 손을 받고, 이름은 글자로만 선다. 오른쪽 위도 끝까지
+              긁혀야 한다 (오너 실기기 관찰 2).
+            */}
+            <PaperCorner flapOnly lifted={wideOpen} onTap={comeAlive} label={t('paint.comeAlive')} />
+            <CornerLabel label={t('paint.comeAlive')} />
           </>
         ) : null}
       </PlayStage>

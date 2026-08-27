@@ -37,11 +37,23 @@ export function PaperCorner({
   lifted,
   label,
   onTap,
+  flapOnly = false,
 }: {
   /** 한 단 더 들려 있는가 — 방금 한 행동에 대한 반응이지 재촉이 아니다. */
   lifted: boolean
   label: string
   onTap: () => void
+  /**
+   * 탭 타깃을 **접힌 그림 자체로** 좁히는가 (scene-reveal §5.5 · 오너 실기기 관찰 2).
+   *
+   * 문이 뜬 뒤에도 손이 계속 종이 위에 있는 화면 — 긁는 종이(SR) — 에서 켠다. 사각 타깃은
+   * 오른쪽 위 한 뭉치를 통째로 삼켜서, 아이가 그 자리를 긁으면 종이가 반응하지 않거나
+   * 종이가 통째로 넘어가 버렸다. 잘려 나간 자리의 포인터는 그 아래 종이가 받는다.
+   *
+   * 칠하는 종이(SF·S4)는 그대로다: 그 화면들의 문은 아이가 손을 놓은 뒤에 눌리고, 타깃이
+   * 넓을수록 좋다 (play-loop §6.7 "판정은 시각 경계보다 넓게").
+   */
+  flapOnly?: boolean
 }) {
   return (
     <button
@@ -52,9 +64,12 @@ export function PaperCorner({
       onClick={(event) => {
         if (fromKeyboard(event)) onTap()
       }}
-      className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''}`}
+      className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''} ${
+        flapOnly ? 'play-paper-corner-flap' : ''
+      }`}
     >
-      <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full flex-1">
+      {/* 그림은 손을 받지 않는다 — 받는 것은 버튼 자신이다 (§5.5). */}
+      <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full flex-1 pointer-events-none">
         <path d="M 98 2 L 98 96 L 4 2 Z" fill="var(--color-paper-back)" />
         <path
           d="M 3 6 L 94 98"
@@ -83,7 +98,25 @@ export function PaperCorner({
  * 선다. 자리는 종이 안, 자산이 닿지 않는 오른쪽 띠다 (4라운드 · 결정 050): 작품을 한
  * 픽셀도 가리지 않는다는 결정 043의 요구가 그 띠 안에서 지켜진다.
  */
-export function CornerLabel({ label, onTap }: { label: string; onTap: () => void }) {
+export function CornerLabel({ label, onTap }: { label: string; onTap?: () => void }) {
+  /*
+   * 손을 받지 않는 이름 (scene-reveal §5.5 · 오너 실기기 관찰 2).
+   *
+   * `onTap`이 없으면 이름은 **글자로만** 선다. 긁는 종이에서는 문이 뜬 뒤에도 손이 계속
+   * 종이 위에 있어서, 두 번째 탭 자리는 문을 넓히는 것이 아니라 긁을 자리를 빼앗는다.
+   * 문은 그때 하나 — 들린 모서리뿐이다.
+   */
+  if (onTap === undefined) {
+    return (
+      <p
+        data-testid="paper-corner-label"
+        className="play-paper-corner-label pointer-events-none font-display text-lg leading-none text-ink"
+      >
+        {label}
+      </p>
+    )
+  }
+
   return (
     <button
       type="button"

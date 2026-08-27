@@ -64,3 +64,30 @@ export function revealThreshold(activeMs: number): RevealThreshold {
 export function sceneFinishThreshold(activeMs: number): RevealThreshold {
   return descending(activeMs, SCENE_OPENING, SCENE_FLOOR)
 }
+
+/**
+ * 임계에 닿은 손이 쉬어야 하는 시간 (scene-reveal §5.2 시작 시점 — 오너 실기기 관찰 개정).
+ *
+ * 설계는 "임계에 닿은 자국이 끝날 때(`pointerup`) 또는 1.5초 뒤 중 이른 쪽"이었다. 실기기에서
+ * 그 규칙은 **한창 긁는 손을 끊었다**: 획과 획 사이의 짧은 뗌마다 마무리가 열려, 아이 눈에는
+ * 자기가 긁지 않은 자리가 갑자기 하얘지는 일이 된다. 임계는 "다 나왔다"를 아는 자리이지
+ * 아이의 손이 멈췄다고 말하는 자리가 아니었다.
+ *
+ * 그래서 조건이 하나 늘었다 — **임계 도달 AND 마지막 획에서 이만큼 쉼**. 긁는 동안에는
+ * 어떤 경우에도 발동하지 않고, 획이 이어지면 호출자가 이 시계를 0부터 다시 잰다.
+ */
+export const SCENE_QUIET_MS = 1500
+
+/**
+ * 마무리가 열리기까지 남은 조용한 시간. 0이면 지금 열린다.
+ *
+ * 시계를 갖지 않는다 — 무엇을 "쉼"으로 셀지(일시정지 중에는 쉬는 것이 아니다)는 호출자가
+ * 정한다. 말이 안 되는 값은 **방금 그은 손**으로 읽는다: 이 함수가 틀리는 방향은 언제나
+ * 기다리는 쪽이어야 한다 (무실패 원칙 — 손을 뺏지 않는다).
+ */
+export function sceneFinishWaitLeft(quietMs: number): number {
+  if (typeof quietMs !== 'number' || !Number.isFinite(quietMs) || quietMs <= 0) {
+    return SCENE_QUIET_MS
+  }
+  return Math.max(0, SCENE_QUIET_MS - quietMs)
+}

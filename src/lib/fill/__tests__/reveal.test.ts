@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { revealThreshold, sceneFinishThreshold } from '../reveal'
+import {
+  SCENE_QUIET_MS,
+  revealThreshold,
+  sceneFinishThreshold,
+  sceneFinishWaitLeft,
+} from '../reveal'
 
 /**
  * 임계 하강 스케줄 (scratch-loop §6.1 표).
@@ -87,5 +92,37 @@ describe('sceneFinishThreshold', () => {
   it('시작하지 않은 시계도, 말이 안 되는 시계도 0으로 읽는다', () => {
     expect(sceneFinishThreshold(-5_000)).toEqual({ inside: 0.5, overall: 0.35 })
     expect(sceneFinishThreshold(Number.NaN)).toEqual({ inside: 0.5, overall: 0.35 })
+  })
+})
+
+/**
+ * 조용한 손 대기 (scene-reveal §5.2 시작 시점 · 오너 실기기 관찰).
+ *
+ * 임계에 닿았다고 마무리가 시작되지 않는다 — **마지막 획에서 손이 쉰 시간**만이 마무리를
+ * 연다. 긁는 중에 주인공이 열리면 아이에게 그것은 "내가 안 긁은 자리가 갑자기 하얘졌다"이고,
+ * 그 순간 놀이는 아이의 것이 아니게 된다.
+ */
+describe('sceneFinishWaitLeft', () => {
+  it('막 그은 손에게는 대기 시간이 전부 남아 있다', () => {
+    expect(sceneFinishWaitLeft(0)).toBe(SCENE_QUIET_MS)
+  })
+
+  it('쉰 만큼 줄어든다 — 획이 이어지면 호출자가 0부터 다시 잰다', () => {
+    expect(sceneFinishWaitLeft(500)).toBe(SCENE_QUIET_MS - 500)
+    expect(sceneFinishWaitLeft(SCENE_QUIET_MS - 1)).toBe(1)
+  })
+
+  it('손이 그만큼 쉬면 0 — 그때 비로소 마무리가 열린다', () => {
+    expect(sceneFinishWaitLeft(SCENE_QUIET_MS)).toBe(0)
+    expect(sceneFinishWaitLeft(60_000)).toBe(0)
+  })
+
+  it('말이 안 되는 시계는 방금 그은 손으로 읽는다 — 손을 뺏는 쪽으로 기울지 않는다', () => {
+    expect(sceneFinishWaitLeft(-500)).toBe(SCENE_QUIET_MS)
+    expect(sceneFinishWaitLeft(Number.NaN)).toBe(SCENE_QUIET_MS)
+  })
+
+  it('1.5초다 — 한 획과 다음 획 사이보다 길다 (§5.2)', () => {
+    expect(SCENE_QUIET_MS).toBe(1500)
   })
 })
