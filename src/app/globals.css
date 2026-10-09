@@ -12,6 +12,9 @@
   /* 종이의 뒷면 — 접힌 모서리에서만 보인다 (play-loop §6.7). 크림보다 한 톤 어두운
      같은 색: 두 톤이 없으면 접힌 자리가 접힌 것으로 보이지 않는다. */
   --color-paper-back: #ece3d0;
+  /* 말린 뒷면이 굽어 들어가는 자리의 그늘 (S5 문 재설계 · 오너 실관찰). 뒷면의 한 단 아래 같은
+     크림 — 이 한 단이 있어야 뒷면이 납작한 삼각형이 아니라 **둥글게 말린 면**으로 읽힌다. */
+  --color-paper-back-shade: #dccdb0;
   --color-mustard: #e8b84b; /* secondary background, highlighter band */
   --color-point-red: #c94f3d;
   --color-point-pink: #e8a5a0;
@@ -332,6 +335,47 @@
 
   /* 마지막 영역이 칠해질 때 모서리가 한 단 더 들리는 데 0.4초. 그뿐이다 (§6.7). */
   --play-corner-lift: 400ms;
+
+  /*
+   * 저절로 벗겨지는 모서리 — 숨 (S5 문 재설계 · 오너 실관찰).
+   *
+   * 아이는 들린 모서리를 "그림을 가린 스티커"로 보고 그 자리를 칠하려고만 했다. 모서리가
+   * 문이라는 것은 말로 가르칠 수 없고(2세), **종이가 스스로 조금 더 벗겨졌다가 돌아오는
+   * 것**을 보여 줄 수밖에 없다. 그래서 숨이다 — 터지거나 흔들리지 않고, 한 주기의 앞
+   * 40%에서만 사르르 말렸다 풀리고 나머지는 가만히 있는다 (`crayon-beat`와 같은 문법).
+   *
+   *   breath        한 주기. 4초 — 그리는 손을 끊지 않을 만큼 드물고, 고개를 든 아이가
+   *                 한 번은 볼 만큼 잦다.
+   *   breath-wait   문이 생긴 뒤 첫 숨까지. 마무리 반짝이가 다 지나간 뒤에 시작한다.
+   *   breaths-light 얕은 숨의 횟수. 그 뒤로는 한 단 깊은 숨이 계속된다 (2단계가 상한).
+   *   breath-light / breath-deep  말림이 커지는 배율. 모서리 꼭짓점을 축으로 커지므로
+   *                 "더 벗겨졌다"로 읽힌다. 깊은 숨의 끝이 탭 타깃 삼각형의 빗변에
+   *                 닿는다 — 그 밖은 `clip-path`가 잘라 버리므로 그 이상은 의미가 없다.
+   */
+  --play-corner-breath: 4s;
+  --play-corner-breath-wait: 2s;
+  --play-corner-breaths-light: 3;
+  --play-corner-breath-light: 1.14;
+  --play-corner-breath-deep: 1.27;
+
+  /*
+   * 말린 모서리의 그늘 두 겹 — 블러가 아니라 **옅은 잉크의 면**이다 (톤앤매너 6·9장).
+   *
+   *   cast   말린 면이 종이 위에 드리운 그림자. 말림을 살짝 비켜 찍은 같은 모양.
+   *   under  벗겨진 자리 — 종이가 들려 그늘이 진 틈. 옅어서 아래의 그림이 그대로 비친다.
+   */
+  --play-corner-cast: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  --play-corner-under: color-mix(in srgb, var(--color-ink) 12%, transparent);
+
+  /*
+   * 「움직여 봐!」가 서는 높이 — 말린 모서리 바로 밑.
+   *
+   * 앞의 삼각형은 타깃 상자 바닥까지 내려왔으므로 이름이 상자 바로 밑(1배)에 섰다. 말린
+   * 그림은 상자의 44%에서 쉬고 깊은 숨에도 56%(한 단 더 들리면 64%)까지라, 1배에 두면
+   * 이름과 모서리 사이가 70px 넘게 벌어져 두 물건으로 읽힌다. 0.66배 = 깊은 숨의 끝 바로
+   * 아래. 소재 이름표는 이 이름 밑에 줄 서므로 같은 값에서 잰다 (`play-scratch-name`).
+   */
+  --play-corner-label-at: calc(var(--play-child-target) * 0.66);
 
   /*
    * 살아나는 그림 (play-loop §7.3 · §7.4).
@@ -1258,26 +1302,93 @@ textarea {
  * 무대 종이 자신의 오른쪽 위 가장자리다 — 새 모티프가 아니다 (§2.4). 아이 타깃 규격
  * (짧은 변의 20%)이고, 탭 판정은 삼각형보다 넓은 사각 영역 전체다.
  *
- * 마지막 영역이 칠해지면 한 단 더 들린다. 재촉이 아니라 방금 한 행동에 대한 반응이라,
- * 아무것도 하지 않는 아이에게는 아무 일도 일어나지 않는다 (§6.7).
+ * 마지막 영역이 칠해지면 한 단 더 들린다 — 방금 한 행동에 대한 반응이다 (§6.7).
+ *
+ * **말린 모서리로 다시 그렸다 (S5 문 재설계 · 오너 실관찰).** 앞의 그림은 모서리 자리를
+ * 통째로 뒷면색으로 채운 삼각형이었고, 아이에게 그것은 "그림을 가린 불투명한 스티커"였다
+ * — 아이는 그 자리를 칠하려고만 했다. 지금은 세 겹이다 (`PaperCorner`의 svg):
+ *
+ *   ① 벗겨진 틈 — 꼭짓점 쪽 작은 삼각형. 옅은 그늘(`--play-corner-under`)뿐이라 방금
+ *      칠한 그림이 그대로 비친다. 모서리가 **가리는** 것이 아니라 **들린** 것이 된다.
+ *   ② 말린 뒷면 — 접힌 선 안쪽으로 굽어 들어간 잎 모양. 접힌 자리 쪽이 한 단 어둡다
+ *      (`--color-paper-back-shade`) — 이 한 단이 납작한 면을 둥근 말림으로 바꾼다.
+ *   ③ 드리운 그림자 — 말림을 살짝 비켜 찍은 같은 모양, 옅은 잉크(`--play-corner-cast`).
+ *
+ * 뒷면색은 종이마다 다르다: 크림 종이(SF·S4)의 뒷면은 한 톤 어두운 크림이고, 어두운
+ * 덮개(SR)의 뒷면은 크림이다 (`play-paper-corner-on-cover`) — 스크래치 카드의 모서리가
+ * 벗겨질 때 보이는 그 뒷면이다.
+ *
+ * 탭 판정은 이 버튼 상자이고 그림과 따로다: 그림은 숨을 쉬어도 타깃은 움직이지 않는다.
  */
 @utility play-paper-corner {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
   inline-size: var(--play-child-target);
   block-size: var(--play-child-target);
-  padding: 0.35rem 0.5rem 0 0;
+  padding: 0;
   transform-origin: top right;
   transition: transform var(--play-corner-lift) cubic-bezier(0.34, 1.56, 0.64, 1);
+  --play-corner-back: var(--color-paper-back);
+  --play-corner-back-shade: var(--color-paper-back-shade);
 }
 
 @utility play-paper-corner-lifted {
   transform: scale(1.14);
+}
+
+/* 어두운 덮개(SR)의 모서리 — 뒷면은 크림, 굽은 자리는 크림 종이의 뒷면 톤. */
+@utility play-paper-corner-on-cover {
+  --play-corner-back: var(--color-card);
+  --play-corner-back-shade: var(--color-paper-back);
+}
+
+/*
+ * 말린 모서리 그림 — 숨을 쉰다 (S5 문 재설계 · 오너 실관찰).
+ *
+ * 꼭짓점(오른쪽 위)을 축으로 커졌다 돌아온다: "조금 더 벗겨졌다가 사르르 내려앉는다".
+ * 처음 몇 번은 얕게, 그 뒤로는 한 단 깊게 — 두 단계가 상한이고, 단계 전이는 상태도
+ * 타이머도 없이 애니메이션 두 개의 시작 시각만으로 일어난다(앞의 것이 횟수를 다 쓰면
+ * 뒤의 것이 이어 받는다). 문이 다시 마운트되면 처음부터 얕게 시작한다.
+ *
+ * 감속 설정에서는 전역 규칙이 숨을 멈춘다 — 말린 모서리는 가만히 남는다.
+ */
+@keyframes corner-breath-light {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(var(--play-corner-breath-light));
+  }
+}
+
+@keyframes corner-breath-deep {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(var(--play-corner-breath-deep));
+  }
+}
+
+@utility play-paper-corner-art {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  overflow: visible;
+  transform-origin: top right;
+  animation:
+    corner-breath-light var(--play-corner-breath) ease-in-out var(--play-corner-breath-wait)
+      var(--play-corner-breaths-light),
+    corner-breath-deep var(--play-corner-breath) ease-in-out
+      calc(var(--play-corner-breath-wait) + var(--play-corner-breath) * var(--play-corner-breaths-light))
+      infinite;
 }
 
 /*
@@ -1288,8 +1399,8 @@ textarea {
  * `clip-path`는 그림만 자르는 것이 아니라 **판정도 함께** 자르므로, 잘려 나간 삼각형
  * 아래의 포인터는 그대로 종이가 받는다.
  *
- * 남는 타깃은 모서리 그림과 같은 위쪽 삼각형이다 — 두 변이 아이 타깃 규격(짧은 변의 20%)
- * 그대로라 문은 여전히 크고, 눌리는 자리와 보이는 자리가 처음으로 정확히 같아졌다.
+ * 남는 타깃은 위쪽 삼각형이다 — 두 변이 아이 타깃 규격(짧은 변의 20%) 그대로라 문은
+ * 여전히 크다. 말린 그림은 이 삼각형 안에서 숨을 쉬고, 깊은 숨의 끝이 빗변에 닿는다.
  */
 @utility play-paper-corner-flap {
   clip-path: polygon(0 0, 100% 0, 100% 100%);
@@ -1312,7 +1423,7 @@ textarea {
  */
 @utility play-paper-corner-label {
   position: absolute;
-  inset-block-start: var(--play-child-target);
+  inset-block-start: var(--play-corner-label-at);
   inset-inline-end: 0.4rem;
   max-inline-size: 13%;
   padding-inline: 0.4rem;
@@ -2139,7 +2250,7 @@ html {
  */
 @utility play-scratch-name {
   position: absolute;
-  inset-block-start: calc(var(--play-child-target) + 2.4rem);
+  inset-block-start: calc(var(--play-corner-label-at) + 2.4rem);
   inset-inline-end: 0.4rem;
   max-inline-size: 13%;
   padding-inline: 0.5rem;

@@ -65,4 +65,8 @@ describe('prefers-reduced-motion', () => {
       expect(block).not.toContain(`.play-alive-step-${preset}`)
     }
   })
+
+  it('lets the curled corner rest — its breath is a nudge, not an answer', () => {
+    expect(block).not.toContain('play-paper-corner')
+  })
 })

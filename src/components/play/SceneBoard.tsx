@@ -338,7 +338,13 @@ export function SceneBoard({
               **자기 그림만큼만** 손을 받고, 이름은 글자로만 선다. 오른쪽 위도 끝까지
               긁혀야 한다 (오너 실기기 관찰 2).
             */}
-            <PaperCorner flapOnly lifted={wideOpen} onTap={comeAlive} label={t('paint.comeAlive')} />
+            <PaperCorner
+              flapOnly
+              onCover
+              lifted={wideOpen}
+              onTap={comeAlive}
+              label={t('paint.comeAlive')}
+            />
             <CornerLabel label={t('paint.comeAlive')} />
           </>
         ) : null}
