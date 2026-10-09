@@ -179,6 +179,60 @@ describe('SceneSurface — 한 획이 열고·깔고·드러낸다 (§4.2 · §4
   })
 })
 
+/**
+ * 팜 리젝션 — 긁기도 칠하기와 같은 손이다 (`useBrushMarks` · `handPolicy`).
+ *
+ * 오너 관찰: 잡은 손이 캔버스 밖을 짚은 뒤부터 펜을 아무리 문질러도 안 칠해졌다.
+ */
+describe('SceneSurface — 팜 리젝션 (오너 실기기 관찰)', () => {
+  const by = (x: number, y: number, pointerId: number, pointerType: string) => ({
+    ...at(x, y),
+    pointerId,
+    pointerType,
+  })
+
+  it('긁던 펜의 끝을 못 들었어도 다음 펜 down은 새로 긁는다', () => {
+    const { surface } = mount()
+
+    fireEvent.pointerDown(surface, by(200, 400, 1, 'pen'))
+    fireEvent.pointerMove(surface, by(300, 400, 1, 'pen'))
+    // pen 1의 up/cancel이 표면에 오지 않았다.
+
+    fireEvent.pointerDown(surface, by(600, 400, 2, 'pen'))
+    fireEvent.pointerMove(surface, by(700, 400, 2, 'pen'))
+
+    expect(marks().map((path) => path.getAttribute('d'))).toEqual([
+      'M 200 400 L 300 400',
+      'M 600 400 L 700 400',
+    ])
+  })
+
+  it('종이 밖을 쥔 손이 있어도 펜은 계속 긁는다', () => {
+    const { surface } = mount()
+
+    fireEvent.pointerDown(document.body, by(-40, 300, 7, 'touch'))
+
+    fireEvent.pointerDown(surface, by(200, 400, 1, 'pen'))
+    fireEvent.pointerMove(surface, by(300, 400, 1, 'pen'))
+    fireEvent.pointerUp(surface, by(300, 400, 1, 'pen'))
+    fireEvent.pointerDown(surface, by(600, 400, 2, 'pen'))
+    fireEvent.pointerMove(surface, by(700, 400, 2, 'pen'))
+
+    expect(marks()).toHaveLength(2)
+  })
+
+  it('펜 곁에 얹힌 손바닥은 아무것도 열지 않는다', () => {
+    const { surface } = mount()
+
+    fireEvent.pointerDown(surface, by(200, 400, 1, 'pen'))
+    fireEvent.pointerDown(surface, by(1200, 800, 7, 'touch'))
+    fireEvent.pointerMove(surface, by(1300, 850, 7, 'touch'))
+    fireEvent.pointerMove(surface, by(300, 400, 1, 'pen'))
+
+    expect(marks().map((path) => path.getAttribute('d'))).toEqual(['M 200 400 L 300 400'])
+  })
+})
+
 describe('SceneSurface — 주인공 마무리 (§5.2)', () => {
   it('임계 전에는 열린 자리가 없다 — 저절로 벗겨지는 덮개는 없다', () => {
     mount({ hero: 'covered' })

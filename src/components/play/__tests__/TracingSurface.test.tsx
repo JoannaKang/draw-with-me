@@ -164,15 +164,16 @@ describe('TracingSurface', () => {
     expect(trails().map((path) => path.getAttribute('d'))).toEqual(['M 200 900 L 300 900'])
   })
 
-  it('ignores a second pointer that comes down while one is already drawing', () => {
+  it('lets a new pen down start its own trail even while another is drawing (펜은 언제나 이긴다)', () => {
     const surface = mount()
 
+    // 펜은 하나뿐이다 — 둘째 펜 down은 앞 펜의 끝을 못 들었다는 뜻이다 (오너 실기기 관찰).
     fireEvent.pointerDown(surface, at(200, 900, { pointerId: 1 }))
     fireEvent.pointerDown(surface, at(600, 300, { pointerId: 2 }))
     fireEvent.pointerMove(surface, at(650, 300, { pointerId: 2 }))
     fireEvent.pointerMove(surface, at(300, 900, { pointerId: 1 }))
 
-    expect(trails().map((path) => path.getAttribute('d'))).toEqual(['M 200 900 L 300 900'])
+    expect(trails().map((path) => path.getAttribute('d'))).toEqual(['M 200 900', 'M 600 300 L 650 300'])
   })
 
   it('breaks the trail at the edge of the stage rather than bridging it', () => {

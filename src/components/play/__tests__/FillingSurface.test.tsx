@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { FillingSurface, type ScratchMark } from '../FillingSurface'
 import { BRUSH_MAX_WIDTH, BRUSH_MIN_WIDTH, BRUSH_WIDTH } from '@/lib/fill/brush'
+import { PEN_GRACE_MS } from '@/lib/play/handPolicy'
 import { crayonVar, type PadColour } from '@/lib/paint/palette'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
@@ -195,6 +196,115 @@ describe('FillingSurface', () => {
 
     const drawn = marks().map((path) => path.getAttribute('d'))
     expect(drawn).toEqual(['M 200 400 L 300 400', 'M 1500 900'])
+  })
+})
+
+/**
+ * 팜 리젝션 — 잡은 손이 캔버스 밖을 짚은 뒤 펜이 무효 (오너 실기기 관찰).
+ *
+ * 앞 장부는 그리는 포인터 하나만 받았고, 그 자리는 끝 이벤트가 와야만 비었다. 정책은
+ * `handPolicy`가 순수 함수로 들고, 여기서는 표면이 그 정책대로 자국을 남기는지 본다.
+ */
+describe('FillingSurface — 팜 리젝션 (오너 실기기 관찰)', () => {
+  const pen = (id: number) => ({ pointerId: id, pointerType: 'pen' })
+  const palm = (id: number) => ({ pointerId: id, pointerType: 'touch' })
+
+  it('keeps painting with the pen while a hand holds the glass outside the paper', () => {
+    const { surface } = mount()
+
+    // 잡은 손 — 종이 밖을 짚고 떼지 않는다.
+    fireEvent.pointerDown(document.body, at(-40, 300, palm(7)))
+
+    for (const [index, id] of [1, 2, 3].entries()) {
+      const y = 200 + index * 200
+      fireEvent.pointerDown(surface, at(200, y, pen(id)))
+      fireEvent.pointerMove(surface, at(400, y, pen(id)))
+      fireEvent.pointerUp(surface, at(400, y, pen(id)))
+    }
+
+    expect(marks().map((path) => path.getAttribute('d'))).toEqual([
+      'M 200 200 L 400 200',
+      'M 200 400 L 400 400',
+      'M 200 600 L 400 600',
+    ])
+  })
+
+  it('starts a new mark on every pen down, even when the last one never heard its lift', () => {
+    const { surface } = mount()
+
+    fireEvent.pointerDown(surface, at(200, 400, pen(1)))
+    fireEvent.pointerMove(surface, at(300, 400, pen(1)))
+    // pen 1의 up/cancel이 표면에 오지 않았다.
+
+    fireEvent.pointerDown(surface, at(600, 400, pen(2)))
+    fireEvent.pointerMove(surface, at(700, 400, pen(2)))
+
+    expect(marks().map((path) => path.getAttribute('d'))).toEqual([
+      'M 200 400 L 300 400',
+      'M 600 400 L 700 400',
+    ])
+  })
+
+  it('leaves nothing for a palm that lands beside the pen — and the pen carries on', () => {
+    const onSweep = vi.fn()
+    const { surface } = mount({ onSweep })
+
+    fireEvent.pointerDown(surface, at(200, 400, pen(1)))
+    fireEvent.pointerDown(surface, at(1200, 800, palm(7)))
+    fireEvent.pointerDown(surface, at(1300, 800, palm(8)))
+    fireEvent.pointerMove(surface, at(1250, 850, palm(7)))
+    fireEvent.pointerMove(surface, at(300, 400, pen(1)))
+    fireEvent.pointerUp(surface, at(300, 400, pen(1)))
+    fireEvent.pointerMove(surface, at(1350, 850, palm(8)))
+
+    expect(marks().map((path) => path.getAttribute('d'))).toEqual(['M 200 400 L 300 400'])
+    // 집계도 손바닥을 보지 않는다.
+    expect(onSweep).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends only the cancelled mark — the next pen down starts clean', () => {
+    const { surface } = mount()
+
+    fireEvent.pointerDown(surface, at(200, 400, pen(1)))
+    fireEvent.pointerMove(surface, at(300, 400, pen(1)))
+    fireEvent.pointerCancel(surface, at(300, 400, pen(1)))
+    fireEvent.pointerMove(surface, at(350, 400, pen(1)))
+
+    fireEvent.pointerDown(surface, at(600, 400, pen(2)))
+    fireEvent.pointerMove(surface, at(700, 400, pen(2)))
+
+    expect(marks().map((path) => path.getAttribute('d'))).toEqual([
+      'M 200 400 L 300 400',
+      'M 600 400 L 700 400',
+    ])
+  })
+
+  it('lets a finger paint again once the pen has been put down for a while', () => {
+    vi.useFakeTimers()
+    try {
+      const { surface } = mount()
+
+      fireEvent.pointerDown(surface, at(200, 400, pen(1)))
+      fireEvent.pointerUp(surface, at(200, 400, pen(1)))
+
+      // 펜을 든 직후의 손은 손바닥이다.
+      fireEvent.pointerDown(surface, at(500, 400, palm(7)))
+      fireEvent.pointerMove(surface, at(600, 400, palm(7)))
+      fireEvent.pointerUp(surface, at(600, 400, palm(7)))
+
+      vi.advanceTimersByTime(PEN_GRACE_MS)
+
+      // 펜을 내려놓은 아이의 손가락은 그린다 (무실패).
+      fireEvent.pointerDown(surface, at(800, 400, palm(8)))
+      fireEvent.pointerMove(surface, at(900, 400, palm(8)))
+
+      expect(marks().map((path) => path.getAttribute('d'))).toEqual([
+        'M 200 400',
+        'M 800 400 L 900 400',
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
