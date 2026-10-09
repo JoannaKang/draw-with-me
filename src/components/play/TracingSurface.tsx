@@ -339,7 +339,7 @@ export function TracingSurface({
     onEnd: commit,
   })
 
-  /** 새 종이에는 반쯤 그리던 궤적도 잡고 있던 포인터도 없다. penSeen만 남는다 — 같은 손이다. */
+  /** 새 종이에는 반쯤 그리던 궤적도 잡고 있던 포인터도 없다. 펜을 언제 봤는지만 남는다 — 같은 손이다. */
   const { reset } = pointer
   useEffect(() => {
     reset()
