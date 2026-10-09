@@ -539,6 +539,8 @@ describe('FillingBoard — revealed (§6.5 · §6.6)', () => {
 
     expect(screen.getByTestId('paper-corner')).toBeInTheDocument()
     expect(screen.getByTestId('paper-corner')).toHaveAccessibleName('움직여 봐!')
+    /* 크림 종이 자신의 모서리다 — 덮개의 뒷면(크림)이 아니라 종이의 뒷면 톤. */
+    expect(screen.getByTestId('paper-corner')).not.toHaveClass('play-paper-corner-on-cover')
     expect(screen.getByTestId('paper-corner-label')).toBeInTheDocument()
     expect(screen.getByTestId('play-stage')).toContainElement(
       screen.getByTestId('paper-corner-label'),

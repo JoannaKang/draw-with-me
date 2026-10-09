@@ -23,21 +23,31 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 const fromKeyboard = (event: ReactMouseEvent<HTMLButtonElement>) => event.detail === 0
 
 /**
- * 접힌 모서리 (3라운드 ui).
+ * 말린 모서리 (S5 문 재설계 · 오너 실관찰).
  *
- * 앞의 그림은 테두리를 두른 빈 삼각형이라 "종이에 그린 삼각형"이었다. 접힌 것으로 읽히려면
- * 세 가지가 필요하다:
+ * 앞의 그림은 모서리 자리를 통째로 뒷면색으로 채운 삼각형이라, 아이에게 "그림을 가린
+ * 불투명한 스티커"였다 — 아이는 그 자리를 칠하려고만 했다. 지금은 **종이의 모서리가
+ * 저절로 벗겨지고 있다**로 읽히게 그린다 (100 × 100 상자, 꼭짓점이 오른쪽 위):
  *
- *   ① 뒷면 — 앞면과 다른 톤의 같은 종이색 (`--color-paper-back`).
- *   ② 접힌 선 하나 — 나머지 두 변은 종이 자신의 가장자리이므로 긋지 않는다. 그어 두면
- *      종이 위에 얹힌 삼각형이 되고, 종이의 모서리가 아니게 된다.
- *   ③ 접힌 자리의 그늘 — 뒷면이 앞면 **위에** 얹혀 있다는 유일한 표시.
+ *   ① 벗겨진 틈 — 접힌 선 바깥, 꼭짓점 쪽. 옅은 그늘뿐이라 방금 칠한 그림이 비친다.
+ *   ② 말린 뒷면 — 접힌 선 안쪽으로 굽어 들어간 잎 모양. 꼭짓점이 접혀 넘어온 자리가
+ *      잎의 끝이고, 접힌 자리 쪽 한 단 어두운 띠가 면을 둥글게 만든다.
+ *   ③ 드리운 그림자 — 같은 잎을 살짝 비켜 찍은 옅은 잉크. 말림이 종이에서 떠 있다는 표시.
+ *
+ * 잉크 선은 말린 가장자리 하나뿐이다. 접힌 선과 종이 테두리는 긋지 않는다 — 그으면 다시
+ * 종이 위에 얹힌 도형이 된다. 색은 전부 `globals.css`의 토큰이고, 숨(넛지)도 거기 있다.
  */
+const CURL_EDGE = 'M 56 0 C 57 14, 59 27, 64.8 35.2 C 73 41, 86 43, 100 44'
+const CURL = `${CURL_EDGE} Z`
+const CURL_BEND = 'M 56 0 C 60 12, 83 34, 100 44 Z'
+const PEELED = 'M 56 0 L 100 0 L 100 44 Z'
+
 export function PaperCorner({
   lifted,
   label,
   onTap,
   flapOnly = false,
+  onCover = false,
 }: {
   /** 한 단 더 들려 있는가 — 방금 한 행동에 대한 반응이지 재촉이 아니다. */
   lifted: boolean
@@ -54,6 +64,11 @@ export function PaperCorner({
    * 넓을수록 좋다 (play-loop §6.7 "판정은 시각 경계보다 넓게").
    */
   flapOnly?: boolean
+  /**
+   * 어두운 덮개의 모서리인가 (긁는 종이 SR). 뒷면이 크림으로 바뀐다 — 스크래치 카드의
+   * 모서리가 벗겨질 때 보이는 그 뒷면이다. 크림 종이(SF·S4)의 뒷면은 한 톤 어두운 크림.
+   */
+  onCover?: boolean
 }) {
   return (
     <button
@@ -66,25 +81,28 @@ export function PaperCorner({
       }}
       className={`play-paper-corner ${lifted ? 'play-paper-corner-lifted' : ''} ${
         flapOnly ? 'play-paper-corner-flap' : ''
-      }`}
+      } ${onCover ? 'play-paper-corner-on-cover' : ''}`}
     >
-      {/* 그림은 손을 받지 않는다 — 받는 것은 버튼 자신이다 (§5.5). */}
-      <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full flex-1 pointer-events-none">
-        <path d="M 98 2 L 98 96 L 4 2 Z" fill="var(--color-paper-back)" />
+      {/*
+        그림은 손을 받지 않는다 — 받는 것은 버튼 자신이다 (§5.5). 숨을 쉬는 것도 그림이라
+        타깃은 제자리에 있다.
+      */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 100 100"
+        className="play-paper-corner-art pointer-events-none"
+      >
+        <path d={PEELED} fill="var(--play-corner-under)" />
+        <path d={CURL} transform="translate(-2.5 3.5)" fill="var(--play-corner-cast)" />
+        <path d={CURL} fill="var(--play-corner-back)" />
+        <path d={CURL_BEND} fill="var(--play-corner-back-shade)" />
         <path
-          d="M 3 6 L 94 98"
+          d={CURL_EDGE}
           fill="none"
           stroke="var(--color-ink)"
-          strokeOpacity="0.16"
-          strokeWidth="7"
+          strokeWidth="1.9"
           strokeLinecap="round"
-        />
-        <path
-          d="M 4 2 L 98 96"
-          fill="none"
-          stroke="var(--color-ink)"
-          strokeWidth="3"
-          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     </button>

@@ -374,6 +374,8 @@ describe('SceneBoard — 이름표·문 아래에서도 종이가 긁힌다 (§5
     const corner = screen.getByTestId('paper-corner')
     expect(corner).toHaveClass('play-paper-corner-flap')
     expect(corner.querySelector('svg')).toHaveClass('pointer-events-none')
+    /* 벗겨지는 것은 어두운 덮개의 모서리다 — 뒷면이 크림이다. */
+    expect(corner).toHaveClass('play-paper-corner-on-cover')
 
     /* 「움직여 봐!」는 문의 이름이지 두 번째 문이 아니다 — 눌리는 자리가 아니다. */
     const label = screen.getByTestId('paper-corner-label')
