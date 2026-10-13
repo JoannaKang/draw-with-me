@@ -70,6 +70,12 @@ describe('공룡 넉 장의 주인공 — 076 아트가 장면에 선다', () =>
 
       expect(hero.querySelectorAll('path[fill-rule="evenodd"]').length).toBeGreaterThan(0)
       expect(hero.querySelectorAll('circle')).toHaveLength(0)
+
+      /* 작은 렌더 힌트(minorOutlines)는 카드만의 것이다 — 장면은 발가락 고리까지 전부 긋는다. */
+      const art = silhouetteArtOf('dinosaur', variationKey)
+      const drawn = strokedPaths(hero).map((path) => path.getAttribute('d'))
+      expect(art.minorOutlines?.length ?? 0).toBeGreaterThan(0)
+      for (const index of art.minorOutlines ?? []) expect(drawn).toContain(art.outlines[index])
     },
   )
 })

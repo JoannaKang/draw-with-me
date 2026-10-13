@@ -142,6 +142,16 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
     expect(last.slice(-2)).toEqual(['path', 'circle'])
   })
 
+  /** 생략 힌트(`minorOutlines`)는 카드만의 것이다 — 무대는 자산의 획을 전부 올린다. */
+  it('작은 획 힌트가 있어도 윤곽을 전부 올린다 (카드 전용 힌트)', () => {
+    const cat = silhouetteArtFor('cat')
+    mount({ artwork: { ...artwork, silhouette: { ...cat, minorOutlines: [1] } } })
+
+    expect(
+      screen.getByTestId('scratch-alive-outline').querySelectorAll('path[data-edge]'),
+    ).toHaveLength(cat.outlines.length)
+  })
+
   it('점이 없는 도안에는 아무것도 더 그리지 않는다', () => {
     const cat = silhouetteArtFor('cat')
     mount({

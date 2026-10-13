@@ -1,4 +1,8 @@
 import { DINOSAUR_SPECIES, SILHOUETTES } from '..'
+import BRACHIOSAURUS from '../sceneHero/brachiosaurus.json'
+import PTERANODON from '../sceneHero/pteranodon.json'
+import STEGOSAURUS from '../sceneHero/stegosaurus.json'
+import TRICERATOPS from '../sceneHero/triceratops.json'
 import type { SilhouetteArt } from '@/lib/subjects/silhouette'
 import type { ThemeSlug } from '@/lib/subjects/themes'
 
@@ -24,6 +28,8 @@ export type SceneHero = {
   readonly name: string
   readonly art: SilhouetteArt
   readonly aspect: number
+  /** 데이터 파일의 획 역할 — `outlines`와 같은 순서 (제작 기록 · 계약 테스트의 대조용). */
+  readonly roles: readonly string[]
 }
 
 export const SCENE_HEROES: readonly SceneHero[] = [
@@ -33,6 +39,7 @@ export const SCENE_HEROES: readonly SceneHero[] = [
     name: '브라키오사우루스',
     art: SILHOUETTES.dinosaur,
     aspect: 1.36,
+    roles: BRACHIOSAURUS.outlineRoles,
   },
   {
     theme: 'dinosaur',
@@ -40,6 +47,7 @@ export const SCENE_HEROES: readonly SceneHero[] = [
     name: '스테고사우루스',
     art: DINOSAUR_SPECIES.stegosaurus,
     aspect: 1.8,
+    roles: STEGOSAURUS.outlineRoles,
   },
   {
     theme: 'dinosaur',
@@ -47,6 +55,7 @@ export const SCENE_HEROES: readonly SceneHero[] = [
     name: '프테라노돈',
     art: DINOSAUR_SPECIES.pteranodon,
     aspect: 1.49,
+    roles: PTERANODON.outlineRoles,
   },
   {
     theme: 'dinosaur',
@@ -54,6 +63,7 @@ export const SCENE_HEROES: readonly SceneHero[] = [
     name: '트리케라톱스',
     art: DINOSAUR_SPECIES.triceratops,
     aspect: 1.8,
+    roles: TRICERATOPS.outlineRoles,
   },
 ]
 

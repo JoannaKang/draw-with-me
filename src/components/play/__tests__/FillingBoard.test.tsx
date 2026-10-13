@@ -487,6 +487,13 @@ describe('FillingBoard — 공개 연출 (§6.3)', () => {
     }
   })
 
+  /** 생략 힌트(`minorOutlines`)는 카드만의 것이다 — 공개는 자산의 획을 전부 긋는다. */
+  it('draws every outline even when the art marks some as minor (카드 전용 힌트)', () => {
+    reveal({ art: { ...FILLED, minorOutlines: [1] } })
+
+    expect(outlines()).toHaveLength(FILLED.outlines.length)
+  })
+
   it('layers outlines, then fills, then dots (결정 076)', () => {
     reveal({ art: FILLED })
 

@@ -7,6 +7,7 @@ import { CATEGORIES } from '@/lib/subjects/categories'
 import { categoryBlock } from '@/lib/subjects/playlist'
 import { hasScene } from '@/lib/subjects/sceneArt'
 import { silhouetteArtOf } from '@/lib/subjects/silhouette'
+import { samplePath } from '@/lib/tracing/centreline'
 
 /**
  * 장면 주인공 자산의 계약 — 결정 076 · `Docs/design/scene-hero-art.md` (v3.1).
@@ -25,6 +26,9 @@ const ASPECT_SLACK = 0.12
 
 /** 채운 경로는 자산당 여섯까지 — 눈·콧구멍이 거의 전부다(G1·G4). */
 const MAX_FILLS = 6
+
+/** 생략 힌트에 드는 획의 최대 크기(자산 단위) — 발가락·손가락 고리는 지름 50 안쪽이다. */
+const MINOR_SIZE = 60
 
 /** 하위 경로로 가른다 — 각 조각은 `M`으로 시작한다. */
 const subpaths = (d: string) =>
@@ -118,6 +122,31 @@ describe.each(SCENE_HEROES.map((hero) => [hero.name, hero] as const))(
     it('눈을 채운 경로로 든다 — 점(dots)을 쓰지 않는다 (G1)', () => {
       expect(art.fills?.length ?? 0).toBeGreaterThan(0)
       expect(art.dots ?? []).toHaveLength(0)
+    })
+
+    /**
+     * **발가락·손가락 고리는 작은 렌더에서 생략할 수 있는 획이다** (`minorOutlines`).
+     *
+     * S1b 카드(약 144×77 CSS px)에서 30단위 선(≈2.3px)이 고리 지름(≈2.7px)을 메워 얼룩이
+     * 된다(ui 시각 검증). 다리 표식(발가락 고리) 역할은 빠짐없이 들어가고, 든 것은 전부
+     * 작은 고리이며, 종을 지는 몸통 반점은 들지 않는다.
+     */
+    it('발가락·손가락 고리를 작은 렌더 생략 힌트로 든다 (minorOutlines)', () => {
+      const minor = art.minorOutlines ?? []
+      /* 발가락 고리 3/2 · 손가락 3 — 어느 종이든 다섯은 넘는다. */
+      expect(minor.length).toBeGreaterThanOrEqual(5)
+
+      hero.roles.forEach((role, index) => {
+        if (role.startsWith('mark:leg-')) expect(minor).toContain(index)
+      })
+
+      for (const index of minor) {
+        expect(hero.roles[index]).not.toBe('mark:torso')
+        expect(hero.roles[index].startsWith('mark:')).toBe(true)
+
+        const box = boundingBox(samplePath(art.outlines[index].replace(/Z/g, '')))
+        expect(Math.max(box.width, box.height)).toBeLessThanOrEqual(MINOR_SIZE)
+      }
     })
 
     /**

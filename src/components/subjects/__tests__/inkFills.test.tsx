@@ -31,6 +31,8 @@ const FIXTURE = vi.hoisted(() => {
     /* 반사광 구멍을 둘째 서브패스로 든 눈 하나 + 콧구멍 하나. */
     fills: [`${square(1200, 300, 60)} ${square(1210, 310, 15)}`, square(1400, 400, 12)],
     dots: [{ cx: 900, cy: 600, r: 50 }],
+    /* 작은 렌더에서 생략할 획 — 카드만 건너뛰고 나머지 자리는 전부 긋는다. */
+    minorOutlines: [1],
   }
   return { art }
 })
@@ -74,19 +76,24 @@ const expectFills = (root: Element) => {
 }
 
 describe('fills — 실루엣 자산을 그리는 모든 자리 (결정 076)', () => {
-  it('카드(DesignArt)가 채운 경로를 잉크로, 획 다음·점 앞에 그린다', () => {
+  /*
+   * 카드는 작은 렌더라 `minorOutlines`의 획(여기서는 [1])을 건너뛴다 — 경계는 남는다.
+   */
+  it('카드(DesignArt)가 채운 경로를 잉크로, 획 다음·점 앞에 그린다 — 작은 획은 건너뛴다', () => {
     render(<DesignArt theme="dinosaur" variationKey="plain" />)
     const card = screen.getByTestId('design-art-dinosaur-plain')
 
     expectFills(card)
-    expect(layering(card)).toEqual(['outline', 'outline', 'fill', 'fill', 'dot'])
+    expect(layering(card)).toEqual(['outline', 'fill', 'fill', 'dot'])
+    expect(card.querySelector(`path[d="${ART.outlines[0]}"][stroke-width]`)).not.toBeNull()
+    expect(card.querySelector(`path[d="${ART.outlines[1]}"]`)).toBeNull()
   })
 
   /**
    * 장면 주인공 — 채움은 변환 **안쪽**에서 자산 로컬 좌표 그대로 그린다. 변환이 배율을
    * 함께 먹이므로 화면에서는 눈도 주인공과 같은 비율로 줄어든다 (점과 같은 규약).
    */
-  it('장면 주인공(SceneHero)이 채운 경로를 변환 안쪽에서, 획 다음·점 앞에 그린다', () => {
+  it('장면 주인공(SceneHero)이 채운 경로를 변환 안쪽에서, 획 다음·점 앞에 그린다 — 획은 전부', () => {
     const { container } = render(
       <svg>
         <SceneInk>
@@ -104,7 +111,7 @@ describe('fills — 실루엣 자산을 그리는 모든 자리 (결정 076)', (
     expect(layering(hero)).toEqual(['outline', 'outline', 'fill', 'fill', 'dot'])
   })
 
-  it('검수대(/dev/art/silhouette)도 같은 채움을 그린다', async () => {
+  it('검수대(/dev/art/silhouette)도 같은 채움을 그린다 — 획은 전부', async () => {
     render(await SilhouettePage({ searchParams: Promise.resolve({ theme: 'all' }) }))
     const one = screen.getByTestId('silhouette-dinosaur-fill')
 

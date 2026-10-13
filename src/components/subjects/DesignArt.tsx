@@ -29,6 +29,7 @@ export function DesignArt({
   variationKey: string
 }) {
   const art = silhouetteArtOf(theme, variationKey)
+  const minor = new Set(art.minorOutlines ?? [])
 
   return (
     <svg
@@ -51,9 +52,13 @@ export function DesignArt({
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {art.outlines.map((d, index) => (
-          <path key={d} d={d} strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH} />
-        ))}
+        {/* 카드는 작은 렌더다 — 발가락·손가락 고리(`minorOutlines`)는 건너뛴다. 이 굵기에서
+            고리가 잉크 얼룩이 되고, 종을 지는 획은 그 밖에 다 있다 (ui 시각 검증). */}
+        {art.outlines.map((d, index) =>
+          minor.has(index) ? null : (
+            <path key={d} d={d} strokeWidth={index === 0 ? OUTLINE_WIDTH : IDENTITY_WIDTH} />
+          ),
+        )}
       </g>
 
       {/* 채운 점도 카드에 온다 — 눈이 빠진 얼굴은 다른 그림이다 (결정 067). */}
