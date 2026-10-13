@@ -58,6 +58,10 @@ export function DesignArt({
 
       {/* 채운 점도 카드에 온다 — 눈이 빠진 얼굴은 다른 그림이다 (결정 067). */}
       <g fill="var(--color-outline-ink)" stroke="none">
+        {/* 채운 경로가 점보다 먼저 — 결정 076의 눈과 콧구멍. 반사광 구멍이 살도록 짝수-홀수. */}
+        {(art.fills ?? []).map((d, index) => (
+          <path key={`fill-${index}`} d={d} fillRule="evenodd" />
+        ))}
         {(art.dots ?? []).map((dot, index) => (
           <circle key={index} cx={dot.cx} cy={dot.cy} r={dot.r} />
         ))}

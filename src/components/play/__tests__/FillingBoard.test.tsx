@@ -68,6 +68,20 @@ const DOTTED: SilhouetteArt = {
   ],
 }
 
+/**
+ * 같은 종이에 채운 경로 둘 — 결정 076의 눈 문법 그대로 (`fills`).
+ *
+ * 첫째는 반사광 구멍을 둘째 서브패스로 든 눈이고, 둘째는 콧구멍이다. 점(`dots`)과 함께
+ * 들고 있는 것은 렌더 순서(획 → 채움 → 점)를 한 화면에서 재기 위해서다.
+ */
+const FILLED: SilhouetteArt = {
+  ...DOTTED,
+  fills: [
+    `${box(1600, 760, 1640, 820)} ${box(1606, 766, 1616, 780)}`,
+    box(1700, 780, 1710, 790),
+  ],
+}
+
 function mount(
   props: {
     art?: SilhouetteArt
@@ -149,6 +163,8 @@ const outlines = () =>
   Array.from(screen.queryByTestId('scratch-outline')?.querySelectorAll('path[data-edge]') ?? [])
 const dots = () =>
   Array.from(screen.queryByTestId('scratch-outline')?.querySelectorAll('circle') ?? [])
+const fills = () =>
+  Array.from(screen.queryByTestId('scratch-outline')?.querySelectorAll('path[data-fill]') ?? [])
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -449,6 +465,37 @@ describe('FillingBoard — 공개 연출 (§6.3)', () => {
     reveal()
 
     expect(dots()).toHaveLength(0)
+    expect(fills()).toHaveLength(0)
+  })
+
+  /**
+   * 채운 경로 (결정 076) — 점과 같은 잉크, 같은 몸짓, **짝수-홀수 채움**.
+   *
+   * 눈의 반사광은 같은 path의 둘째 서브패스가 뚫는 구멍이라, 채움 규칙이 nonzero로
+   * 새면 구멍이 메워져 반사광 없는 눈이 된다.
+   */
+  it('fills the closed paths with the ink, evenodd, popping like the dots (결정 076)', () => {
+    reveal({ art: FILLED })
+
+    const drawn = fills()
+    expect(drawn).toHaveLength(2)
+    expect(drawn[0].getAttribute('d')).toBe(FILLED.fills?.[0])
+    for (const one of drawn) {
+      expect(one).toHaveAttribute('fill-rule', 'evenodd')
+      expect(one).toHaveClass('play-scratch-dot')
+      expect(one).toHaveClass('play-scratch-dot-pop')
+    }
+  })
+
+  it('layers outlines, then fills, then dots (결정 076)', () => {
+    reveal({ art: FILLED })
+
+    const order = Array.from(
+      screen.getByTestId('scratch-outline').querySelectorAll('path[data-edge], path[data-fill], circle'),
+    ).map((node) =>
+      node.tagName === 'circle' ? 'dot' : node.hasAttribute('data-fill') ? 'fill' : 'outline',
+    )
+    expect(order).toEqual(['outline', 'outline', 'fill', 'fill', 'dot', 'dot'])
   })
 
   it('starts every piece of the outline at once — no stagger (§6.3 윤곽)', () => {

@@ -19,8 +19,9 @@
  *   2. `translate(hero.tx, hero.ty) scale(hero.scale)` 안에 그린다.
  *   3. 경계(`outlines[0]`)는 굵기 `SCENE_WIDTHS.heroEdge / hero.scale` (자산 로컬 단위).
  *   4. 정체성 획(`outlines[1..]`)과 `hero.extraStrokes`는 `heroDetail / hero.scale`.
- *   5. `dots`와 `hero.extraDots`는 **자산이 적은 크기 그대로** 그린다 — 변환이 함께
- *      배율을 먹이므로 화면에서는 `r × scale`이 된다.
+ *   5. `fills`(결정 076의 눈·콧구멍)와 `dots`·`hero.extraDots`는 **자산이 적은 크기
+ *      그대로** 그린다 — 변환이 함께 배율을 먹이므로 화면에서는 `r × scale`이 된다.
+ *      순서는 획 → 채움 → 점이고, 채움은 짝수-홀수다(반사광 구멍).
  *
  * 나누는 이유는 하나다: 변환이 굵기에도 걸리므로, 나눠 두지 않으면 축소한 주인공의 선이
  * 함께 가늘어져 배경과 위계가 뒤집힌다.

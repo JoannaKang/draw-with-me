@@ -135,6 +135,17 @@ export function ScratchArtworkLayers({ artwork }: { artwork: ScratchArtwork }) {
           />
         ))}
 
+        {/* 채운 경로도 같은 겹에, 점보다 먼저 (결정 076) — 반사광 구멍이 살도록 짝수-홀수. */}
+        {(artwork.silhouette.fills ?? []).map((d, index) => (
+          <path
+            key={`fill-${index}`}
+            data-fill=""
+            className="play-scratch-dot"
+            d={d}
+            fillRule="evenodd"
+          />
+        ))}
+
         {/* 채운 점도 같은 겹에 — 무대에서는 연출 없이 이미 찍혀 있다 (결정 067). */}
         {(artwork.silhouette.dots ?? []).map((dot, index) => (
           <circle
