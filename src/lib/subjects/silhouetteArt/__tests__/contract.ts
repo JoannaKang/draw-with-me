@@ -85,6 +85,22 @@ export function itKeepsTheSilhouetteContract(art: SilhouetteArt, theme: ThemeSlu
   })
 
   /**
+   * **렌더 힌트 `minorOutlines`** — 번호가 outlines 안에 있고, 경계([0])는 절대 들지 않는다.
+   *
+   * 경계가 빠지면 작은 카드에서 형상 자체가 사라진다. 힌트가 없는 자산(옛 그림체 전부)은
+   * 아무 요구도 받지 않는다 — 전부 그린다.
+   */
+  it('keeps every minor outline index inside outlines, never the boundary', () => {
+    const minor = art.minorOutlines ?? []
+    expect(new Set(minor).size).toBe(minor.length)
+    for (const index of minor) {
+      expect(Number.isInteger(index)).toBe(true)
+      expect(index).toBeGreaterThanOrEqual(1)
+      expect(index).toBeLessThan(art.outlines.length)
+    }
+  })
+
+  /**
    * 채운 점의 계약 (결정 067) — 점이 없는 자산에는 아무 요구도 하지 않는다.
    *
    * 여덟 중 둘만 점을 가진 지금도 이 검사를 공통 계약에 두는 이유는, 점이 획과 달리

@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest'
 
-import { areaOf, boxOf, heroPolygon, inkOf, openSpace, polylinesOf } from './raster'
-import { SCENES, SCENE_WIDTHS, hasScene, sceneArtOf, type SceneArt } from '..'
+import {
+  areaOf,
+  boxOf,
+  heroPolygon,
+  inkOf,
+  openSpace,
+  polylinesOf,
+  type Pt,
+} from './raster'
+import {
+  SCENES,
+  SCENE_WIDTHS,
+  hasScene,
+  sceneArtOf,
+  type SceneArt,
+  type SceneElement,
+} from '..'
+import { isSceneHeroArt } from '@/lib/subjects/silhouetteArt/__tests__/sceneHeroes'
+import { silhouetteArtOf } from '@/lib/subjects/silhouette'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
- * 장면 선화 여섯의 자산 계약 (scene-reveal §6.2 · §6.3 · §6.9).
+ * 장면 선화 아홉의 자산 계약 (scene-reveal §6.2 · §6.3 · §6.9 · 결정 076).
  *
  * §6.9가 이미 사람과 기계의 몫을 갈라 놓았다 — N1(알아보임)·N1b(우세)·V1~V7(무서움)은
  * `/dev/art/scene`에서 눈으로 보고, 여기서는 **화면이 없으면 조용히 깨지는 치수**만
@@ -23,15 +40,85 @@ const NAME_BAND = 250
 
 const layersOf = (scene: SceneArt) => scene.background.map((one) => one.layer)
 
+/** 결정 076으로 다시 그린 주인공의 장면인가 — F4·I1을 거는 자리 (`sceneHeroes.ts`). */
+const isSceneHero = (scene: SceneArt) =>
+  isSceneHeroArt(silhouetteArtOf(scene.theme, scene.variationKey))
+
+/** 짝수-홀수 안쪽 판정. */
+const isInsidePolygon = (point: Pt, polygon: readonly Pt[]) => {
+  let inside = false
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i]
+    const b = polygon[j]
+    if (a.y > point.y !== b.y > point.y) {
+      const crossing = a.x + ((point.y - a.y) * (b.x - a.x)) / (b.y - a.y)
+      if (point.x < crossing) inside = !inside
+    }
+  }
+  return inside
+}
+
+/** 처음과 끝이 만나는 획 — 그 요소의 외곽이 될 수 있는 닫힌 모양. */
+const isClosedLine = (line: readonly Pt[]) => {
+  const first = line[0]
+  const last = line[line.length - 1]
+  return line.length > 2 && Math.hypot(first.x - last.x, first.y - last.y) <= 1
+}
+
+/**
+ * 한 배경 요소의 **내부 표식** 수 (I1) — 같은 요소의 다른 닫힌 획 안에 통째로 든 획.
+ */
+const innerMarksOf = (one: SceneElement): number => {
+  const lines = one.strokes.flatMap((stroke) => polylinesOf(stroke.d))
+  const shapes = lines.filter(isClosedLine)
+  return lines.filter((line) =>
+    shapes.some(
+      (shape) => shape !== line && line.every((point) => isInsidePolygon(point, shape)),
+    ),
+  ).length
+}
+
 /** 반복 무리의 낱개 수 — 이름 끝의 `×3`이 적어 둔다. 표기가 없으면 하나다 (N7). */
 const itemsOf = (name: string): number => {
   const marked = /×(\d+)$/.exec(name)
   return marked === null ? 1 : Number(marked[1])
 }
 
-describe('SCENES — 여섯 장면 (scene-reveal §6)', () => {
-  it('여섯 카테고리에 한 장씩, 카탈로그 순서 그대로', () => {
+/**
+ * **굵기 표 — 결정 076 · scene-hero-art F절.**
+ *
+ * 주인공은 **한 굵기**(F1 18)이고 배경은 근·중경·지평선 16(F2) · 원경 14(F3)다. 두 hero
+ * 값이 같아졌어도 필드는 둘 다 남는다 — 렌더 규약(`outlines[0]`은 heroEdge, 나머지는
+ * heroDetail)이 그대로라서, 한 값만 바꾸면 경계만 굵어지는 그림이 돌아온다.
+ */
+describe('SCENE_WIDTHS — 결정 076의 한 굵기 체계 (F1~F3)', () => {
+  it('주인공 18 한 굵기 · 근중경과 지평선 16 · 원경 14', () => {
+    expect(SCENE_WIDTHS).toEqual({
+      heroEdge: 18,
+      heroDetail: 18,
+      nearMid: 16,
+      far: 14,
+      horizon: 16,
+    })
+  })
+
+  it('위계는 한 단씩 — 주인공 ≥ 근경 > 원경, 어떤 선도 14 아래로 내려가지 않는다 (F5 · F6)', () => {
+    expect(SCENE_WIDTHS.heroEdge).toBeGreaterThanOrEqual(SCENE_WIDTHS.nearMid)
+    expect(SCENE_WIDTHS.nearMid).toBeGreaterThan(SCENE_WIDTHS.far)
+    expect(Math.min(...Object.values(SCENE_WIDTHS))).toBeGreaterThanOrEqual(14)
+  })
+})
+
+describe('SCENES — 아홉 장면 (scene-reveal §6 · 결정 076)', () => {
+  /**
+   * 카탈로그 순서 그대로이고, **공룡만 넉 장**이다 — 대표(브라키오)와 종 셋. 결정 076이
+   * 종 셋을 장면 주인공으로 다시 그리면서 공룡 블록 전체가 긁기 종이가 됐다.
+   */
+  it('카테고리 순서 그대로, 공룡 카테고리만 넉 장', () => {
     expect(SCENES.map((scene) => scene.theme)).toEqual([
+      'dinosaur',
+      'dinosaur',
+      'dinosaur',
       'dinosaur',
       'cat',
       'car',
@@ -41,30 +128,45 @@ describe('SCENES — 여섯 장면 (scene-reveal §6)', () => {
     ])
   })
 
-  it('지금은 전부 테마 자신의 도안이 주인공이다', () => {
-    for (const scene of SCENES) expect(scene.variationKey).toBe('plain')
+  /** 종 장면의 변주키는 종 슬러그다 — `silhouetteArtOf`가 그대로 종 실루엣으로 푼다. */
+  it('공룡 넉 장은 대표와 종 셋 — 종 장면의 변주키는 종 슬러그다', () => {
+    expect(
+      SCENES.filter((scene) => scene.theme === 'dinosaur').map((scene) => scene.variationKey),
+    ).toEqual(['plain', 'stegosaurus', 'pteranodon', 'triceratops'])
+  })
+
+  it('공룡 밖의 다섯 장은 테마 자신의 도안이 주인공이다', () => {
+    for (const scene of SCENES.filter((one) => one.theme !== 'dinosaur')) {
+      expect(scene.variationKey).toBe('plain')
+    }
+  })
+
+  it('도안 하나에 장면 하나 — 같은 (테마, 변주키)가 두 번 오지 않는다', () => {
+    const keys = SCENES.map((scene) => `${scene.theme}/${scene.variationKey}`)
+    expect(new Set(keys).size).toBe(keys.length)
   })
 
   /**
    * **없으면 없다고 답한다** — 폴백을 두지 않는 것이 자산 게이트다 (§11 · 결정 059).
    *
-   * 실루엣 쪽은 모르는 도안에 테마 실루엣으로 답하지만, 장면은 여섯 장뿐이라 폴백이
+   * 실루엣 쪽은 모르는 도안에 테마 실루엣으로 답하지만, 장면은 몇 장뿐이라 폴백이
    * 곧 다른 소재의 종이가 된다.
    */
   it('장면 없는 도안에는 null — 그것이 자산 게이트다 (§11)', () => {
     expect(sceneArtOf('dog')).toBeNull()
     expect(hasScene('dog')).toBe(false)
-    expect(sceneArtOf('dinosaur', 'stegosaurus')).toBeNull()
+    expect(sceneArtOf('dinosaur', 'football')).toBeNull()
 
     expect(hasScene('dinosaur')).toBe(true)
     expect(hasScene('dinosaur', null)).toBe(true)
+    expect(sceneArtOf('dinosaur', 'stegosaurus')?.variationKey).toBe('stegosaurus')
     expect(sceneArtOf('rocket', 'plain')?.theme).toBe('rocket')
   })
 })
 
-describe.each(SCENES.map((scene) => [scene.theme, scene] as const))(
+describe.each(SCENES.map((scene) => [`${scene.theme}/${scene.variationKey}`, scene] as const))(
   '%s 장면',
-  (_theme, scene) => {
+  (_design, scene) => {
     const polygon = heroPolygon(scene)
     const box = boxOf(polygon)
     const area = areaOf(polygon)
@@ -98,6 +200,31 @@ describe.each(SCENES.map((scene) => [scene.theme, scene] as const))(
       expect(cy).toBeGreaterThanOrEqual(0.35)
       expect(cy).toBeLessThanOrEqual(0.7)
       expect(box.maxX).toBeLessThanOrEqual(STAGE_VIEWBOX.width - NAME_BAND)
+    })
+
+    /**
+     * **F4 (최소 크기 · 결정 076)** — 장면 주인공은 높이 ≥ 무대의 55% **또는** 폭 ≥ 55%.
+     *
+     * 한 굵기(18)에서 반점·발가락 고리가 뭉치지 않는 하한이다. 076으로 다시 그린 주인공에만
+     * 건다 — 옛 그림체의 주인공은 디테일이 적어 N3의 문턱으로 충분하다.
+     */
+    it.runIf(isSceneHero(scene))('주인공이 무대의 55%를 가로나 세로로 채운다 (F4)', () => {
+      expect(
+        box.height >= 0.55 * STAGE_VIEWBOX.height || box.width >= 0.55 * STAGE_VIEWBOX.width,
+      ).toBe(true)
+    })
+
+    /**
+     * **I1 (디테일 대비 · 결정 076)** — 배경 요소의 내부 표식은 낱개당 셋까지.
+     *
+     * 주인공만 내부가 풍부해야 시선이 주인공에 먼저 간다. **내부 표식**은 같은 요소의 닫힌
+     * 외곽 안에 통째로 들어가는 획이다(구름 안의 결 한 줄, 해 테두리 안의 원) — 외곽 자체와
+     * 외곽 밖으로 뻗는 획(해의 살, 나무 기둥)은 세지 않는다. 반복 무리는 낱개 하나당 센다.
+     */
+    it.runIf(isSceneHero(scene))('배경 요소의 내부 표식이 낱개당 셋까지다 (I1)', () => {
+      for (const one of scene.background) {
+        expect(innerMarksOf(one) / itemsOf(one.name)).toBeLessThanOrEqual(3)
+      }
     })
 
     /**

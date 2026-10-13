@@ -141,6 +141,10 @@ function Outlines({ art, weight }: { art: SilhouetteArt; weight: number }) {
         형상을 얼마나 잡아먹는가"이고, 점은 선이 아니라 자산이 크기를 적어 둔 도형이다.
       */}
       <g fill="var(--color-outline-ink)" stroke="none">
+        {/* 채운 경로 (결정 076) — 점과 같은 이유로 배율을 곱하지 않는다. 반사광 구멍은 짝수-홀수. */}
+        {(art.fills ?? []).map((d, index) => (
+          <path key={`fill-${index}`} d={d} fillRule="evenodd" />
+        ))}
         {(art.dots ?? []).map((dot, index) => (
           <circle key={index} cx={dot.cx} cy={dot.cy} r={dot.r} />
         ))}

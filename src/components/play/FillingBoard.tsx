@@ -392,6 +392,21 @@ function RevealLayer({ art }: { art: SilhouetteArt }) {
         마지막 한 박자가 이 그림에서 가장 반가운 순간이라 앞의 것들과 겹치지 않는 편이
         낫다. 시각은 윤곽 구간이 끝나는 자리(`--play-scratch-recede-at`)다.
       */}
+      {/*
+        채운 경로 (결정 076) — 점과 같은 박자에 같은 몸짓으로 찍힌다. 눈의 반사광이
+        둘째 서브패스의 구멍이라 짝수-홀수 채움이다.
+      */}
+      {(art.fills ?? []).map((d, index) => (
+        <path
+          key={index}
+          data-testid={`scratch-fill-${index}`}
+          data-fill=""
+          className="play-scratch-dot play-scratch-dot-pop"
+          d={d}
+          fillRule="evenodd"
+        />
+      ))}
+
       {(art.dots ?? []).map((dot, index) => (
         <circle
           key={index}

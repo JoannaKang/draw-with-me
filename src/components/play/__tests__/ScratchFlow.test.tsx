@@ -195,10 +195,14 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.getByTestId('paper-arrival').className).toMatch(/play-paper-arrival-covered/)
   })
 
+  /*
+   * 칠하는 종이의 예는 강아지다 — 결정 076 뒤로 공룡 블록의 종이는 넉 장 전부 장면이라
+   * 공룡에는 칠하는 종이가 없다 (`sceneHeroArt.test.ts`).
+   */
   it('칠하는 종이는 빈 종이로 내려온다 — 현행 연출 그대로 (scratch-loop §4.2)', () => {
     mountFlow()
 
-    confirm('dinosaur', 'stegosaurus')
+    confirm('dog')
 
     expect(screen.getByTestId('paper-arrival').className).not.toMatch(
       /play-paper-arrival-covered/,
@@ -219,7 +223,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
   /** 장면이 없는 도안은 현행 채움 루프 그대로다 — 한 줄도 달라지지 않는다 (§11 단계 4). */
   it('장면이 없는 도안은 빈 종이가 된다 (scratch-loop §6.7 blank)', () => {
     mountFlow()
-    confirm('dinosaur', 'stegosaurus')
+    confirm('dog')
 
     tick(ARRIVAL_MS)
 
@@ -251,7 +255,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
 
   it('칠하면 드러나고, 모서리를 톡 치면 그 그림이 살아난다 (scratch-loop §6.6 · §7.1)', () => {
     mountFlow()
-    confirm('dinosaur', 'stegosaurus')
+    confirm('dog')
     tick(ARRIVAL_MS)
 
     untilDoor()
@@ -262,7 +266,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(
       screen.getByTestId('scratch-alive-marks').querySelectorAll('path[data-colour]').length,
     ).toBe(3)
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고사우루스')
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('강아지')
     expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
   })
 
@@ -275,7 +279,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
    */
   it('무대에 오른 윤곽은 공개 때와 같은 굵기다 (결정 058)', () => {
     mountFlow()
-    confirm('dinosaur', 'stegosaurus')
+    confirm('dog')
     tick(ARRIVAL_MS)
     untilDoor()
 
@@ -360,8 +364,11 @@ describe('ScratchFlow — 색 패드는 종이보다 먼저 와 있다 (§4.1 ·
     tick(ARRIVAL_MS)
     band(150)
 
+    /* 다음 장이 긁기든 칠하기든 같다 — 자국은 두 모드가 같은 모양으로 남긴다. */
     expect(
-      screen.getByTestId('fill-marks').querySelector('path[data-colour]'),
+      screen
+        .getByTestId(scratching() ? 'scene-marks' : 'fill-marks')
+        .querySelector('path[data-colour]'),
     ).toHaveAttribute('data-colour', 'red')
   })
 })
@@ -455,13 +462,13 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
   /**
    * **한 세션 안에서 두 모드가 이어진다** (scene-reveal §11 단계 4).
    *
-   * 장면은 아직 카테고리 대표 여섯 장뿐이므로 블록의 첫 장은 긁고 나머지는 칠한다.
+   * 동물 블록은 대표(고양이)만 장면이 있으므로 첫 장은 긁고 다음 장(강아지)은 칠한다.
    * 아이 쪽 경험에 구멍이 생기지 않는 것이 이 게이트의 요구다 — 어느 쪽이든 종이가
    * 오고, 어느 쪽이든 문이 열린다 (R6').
    */
   it('대표 다음 장은 채움 루프로 갈린다 — 게이트가 모드를 정한다', () => {
     mountFlow()
-    playOneRound('dinosaur')
+    playOneRound('cat')
     expect(records()[0]!.mode).toBe('scene')
 
     tick(MIN_WATCH_MS)
@@ -471,6 +478,29 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
     expect(screen.queryByTestId('scene-board')).toBeNull()
     expect(records()[1]!.mode).toBe('silhouette')
     expect(records()[1]!.sceneSlug).toBeNull()
+  })
+
+  /**
+   * **공룡 블록은 다음 장도 긁기다** (결정 076).
+   *
+   * 종 셋이 장면 주인공으로 다시 그려지면서 공룡 블록의 넉 장이 전부 장면이 됐다. 같은
+   * 게이트가 그대로 모드를 정한다 — 화면이 아니라 자산이 바뀌었을 뿐이다.
+   */
+  it('공룡 대표 다음 장(스테고)도 긁는 종이다 — 종 장면의 이름으로 (결정 076)', () => {
+    mountFlow()
+    playOneRound('dinosaur')
+
+    tick(MIN_WATCH_MS)
+    tick(ARRIVAL_MS)
+
+    expect(screen.getByTestId('scene-board')).toBeInTheDocument()
+    expect(screen.queryByTestId('filling-board')).toBeNull()
+    expect(records()[1]).toMatchObject({
+      theme: 'dinosaur',
+      variationKey: 'stegosaurus',
+      mode: 'scene',
+      sceneSlug: 'dinosaur/stegosaurus',
+    })
   })
 
   /**
@@ -495,7 +525,8 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
 
   it('새 종이는 빈 종이다 — 앞 장의 자국을 하나도 물려받지 않는다 (결정 056)', () => {
     mountFlow()
-    playOneRound()
+    /* 다음 장이 칠하는 종이인 블록 — 고양이(긁기) 다음 강아지(칠하기). */
+    playOneRound('cat')
     tick(MIN_WATCH_MS)
     tick(ARRIVAL_MS)
 
@@ -586,6 +617,20 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
 
   it('칠하는 종이에는 장면 이름이 없다 (§2.3)', () => {
     mountFlow()
+    confirm('elephant')
+
+    tick(ARRIVAL_MS)
+
+    expect(records()[0]).toMatchObject({
+      theme: 'elephant',
+      variationKey: 'plain',
+      mode: 'silhouette',
+      sceneSlug: null,
+    })
+  })
+
+  it('종 장면의 종이는 종 장면 이름과 함께 열린다 (결정 076)', () => {
+    mountFlow()
     confirm('dinosaur', 'triceratops')
 
     tick(ARRIVAL_MS)
@@ -593,8 +638,8 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
     expect(records()[0]).toMatchObject({
       theme: 'dinosaur',
       variationKey: 'triceratops',
-      mode: 'silhouette',
-      sceneSlug: null,
+      mode: 'scene',
+      sceneSlug: 'dinosaur/triceratops',
     })
   })
 

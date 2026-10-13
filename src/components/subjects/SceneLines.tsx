@@ -63,6 +63,10 @@ export function SceneHero({ scene }: { scene: SceneArt }) {
         <path key={stroke.d} d={stroke.d} strokeWidth={stroke.width / scale} />
       ))}
       <g fill="var(--color-outline-ink)" stroke="none">
+        {/* 채운 경로가 점보다 먼저 (결정 076) — 자산 로컬 좌표 그대로, 반사광 구멍은 짝수-홀수. */}
+        {(art.fills ?? []).map((d, index) => (
+          <path key={`fill-${index}`} d={d} fillRule="evenodd" />
+        ))}
         {[...(art.dots ?? []), ...(scene.hero.extraDots ?? [])].map((dot, index) => (
           <circle key={index} cx={dot.cx} cy={dot.cy} r={dot.r} />
         ))}

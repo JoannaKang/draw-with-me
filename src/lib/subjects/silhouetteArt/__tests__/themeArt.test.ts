@@ -26,7 +26,7 @@ import type { ThemeSlug } from '@/lib/subjects/themes'
  * 실작 교체 다섯의 자산 계약 (scratch-loop §10.2 R5·R6·R7 · 결정 063).
  *
  * 결정 055가 “임시 5종의 R5·R6 기하 테스트는 실작 교체 라운드에서 붙인다”고 미뤄 둔
- * 그것이다. 자는 공룡 종 셋에 쓴 것과 같다(`dinosaurSpecies.test.ts`) — A4가 사람에게
+ * 그것이다. 자는 옛 공룡 종 셋에 쓰던 것과 같다(결정 076 전의 `dinosaurSpecies.test.ts`) — A4가 사람에게
  * 맡긴 R1(알아보임)·R2(자세)·R10(안전)은 `/dev/art/silhouette`에서 눈으로 보고, 여기서는
  * **화면이 없으면 깨지는 치수**만 붙든다.
  *
@@ -52,7 +52,7 @@ const MIN_STROKE_GAP = IDENTITY_WIDTH
 const MAX_IDENTITY_STROKES = 12
 
 /**
- * 정체성 획 끝이 경계에서 떨어져 있어야 하는 거리 (dinosaurSpecies.test.ts와 같은 값).
+ * 정체성 획 끝이 경계에서 떨어져 있어야 하는 거리 (옛 공룡 종 계약과 같은 값).
  *
  * 경계는 50 굵기라 중심선에서 25가 잉크고, 정체성 획의 반폭 15를 더한 40이 “닿는다”의
  * 물리적 경계선이다. 여유 5를 얹어 45. 이 거리가 지켜지면 그 끝은 경계와 함께 칸을
@@ -70,11 +70,15 @@ const CASES: ReadonlyArray<{ readonly theme: ThemeSlug; readonly name: string }>
   /* 고양이는 그림체 전환 파일럿에서 다시 그려지며 이 자에 합류했다 (결정 067). */
   { theme: 'cat', name: '고양이' },
   /**
-   * 공룡·자동차는 이 자를 지나지 않고 있었다 — 결정 055가 실작 셋으로 남겨 둔 자산이라
-   * "실작 교체 라운드에서 붙인다"의 대상이 아니었기 때문이다. 그림체 일괄 전환에서 둘 다
-   * 다시 그려지므로 여기서 합류시킨다 (결정 067).
+   * 자동차는 이 자를 지나지 않고 있었다 — 결정 055가 실작으로 남겨 둔 자산이라 "실작 교체
+   * 라운드에서 붙인다"의 대상이 아니었기 때문이다. 그림체 일괄 전환에서 다시 그려지므로
+   * 여기서 합류시켰다 (결정 067).
+   *
+   * **공룡(브라키오사우루스)은 결정 076에서 이 자를 떠났다.** 장면 주인공 규칙
+   * (scene-hero-art)으로 다시 그려졌고, 그 자산의 계약은 `sceneHeroArt.test.ts`에 있다 —
+   * R5·R6·결정 058 디테일 5조는 장면 주인공에서 폐지됐다. 공룡 채움 종이가 존재하지
+   * 않는다는 것도 거기서 붙든다.
    */
-  { theme: 'dinosaur', name: '브라키오사우루스' },
   { theme: 'car', name: '자동차' },
   /**
    * 로켓은 장면 스크래치 라운드에서 새로 그려졌다. **장면의 주인공으로 그린 도안이지만
@@ -780,69 +784,6 @@ describe('코끼리 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정
         expect(isInside(point, polygon)).toBe(true)
       }
     }
-  })
-})
-
-/**
- * 브라키오사우루스 — 전신형 카와이 옆모습 (그림체 일괄 전환 · 결정 067).
- *
- * **긴 목이 이 도안의 전부다** (§8.6의 R1 검수 문장). 카와이 비율은 머리를 키우라고
- * 하는데, 목의 굵기가 붓 자(200)에 묶여 있는 이상 머리를 키울수록 목은 짧아 보인다 —
- * 그 둘이 맞부딪히는 자리가 이 도안이다. 답은 목을 **가늘게가 아니라 길게**: 굵기는
- * 200을 겨우 넘기는 곳에 두고, 몸에서 머리까지의 거리를 벌려 등선 위 250 넘게 솟게
- * 했다. 등에 능선 물결은 두지 않았다 — 같은 블록에서 골판(스테고)과 첫인상이 겹친다.
- */
-describe('브라키오사우루스 — 전신형 카와이 옆모습 (§10.2 R1 · R2 · 결정 067)', () => {
-  const art = SILHOUETTES.dinosaur
-  const polygon = closedPolygon(art.silhouette)
-  const box = boundingBox(polygon)
-  const smile = art.outlines[1]
-  const eye = (art.dots ?? [])[0]
-
-  it('faces right (R2)', () => {
-    expect(eye.cx).toBeGreaterThan((box.minX + box.maxX) / 2)
-
-    const front = polygon.reduce((one, other) => (other.x > one.x ? other : one))
-    expect(front.x).toBeGreaterThan(eye.cx)
-    expect(front.y).toBeGreaterThan(eye.cy)
-  })
-
-  /**
-   * **머리가 등선 위로 목 하나만큼 솟는다** (R1 — 긴 목).
-   *
-   * 코끼리에도 같은 자를 대지만(`elephant.ts`) 문턱이 다르다: 코끼리는 100, 여기는
-   * 250이다. 그 차이가 곧 목이다 — 100이면 머리가 어깨 위에 얹힌 것이고, 250이면
-   * 사이에 무언가가 있다는 뜻이다.
-   */
-  it('carries the head a neck above the back — 긴 목이 첫 신호다 (R1)', () => {
-    const back = box.minX + 0.2 * (box.maxX - box.minX)
-    expect(topAt(polygon, eye.cx)).toBeLessThan(topAt(polygon, back) - 250)
-
-    const crown = polygon.reduce((one, other) => (other.y < one.y ? other : one))
-    expect(crown.x).toBeGreaterThan(box.minX + 0.6 * (box.maxX - box.minX))
-  })
-
-  it('stands on two stubby humps (카와이 비율)', () => {
-    expect(crossingsAt(polygon, 760)).toHaveLength(2)
-    expect(crossingsAt(polygon, 870)).toHaveLength(4)
-  })
-
-  it('smiles small on the snout, in front of and below the eye (R10)', () => {
-    const points = samplePath(smile)
-    const middle = points[Math.floor(points.length / 2)]
-
-    expect(middle.y).toBeGreaterThan(points[0].y)
-    expect(middle.y).toBeGreaterThan(points[points.length - 1].y)
-    for (const point of points) {
-      expect(point.x).toBeGreaterThan(eye.cx)
-      expect(point.y).toBeGreaterThan(eye.cy)
-    }
-  })
-
-  it('sets one big filled dot for the eye (결정 067)', () => {
-    expect(art.dots).toHaveLength(1)
-    expect(eye.r).toBeGreaterThanOrEqual(50)
-    expect(eye.r).toBeLessThanOrEqual(60)
   })
 })
 

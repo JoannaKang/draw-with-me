@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { itKeepsTheSilhouetteContract } from './contract'
 import { subpathsOf } from './geometry'
+import { isOldRuleTheme } from './sceneHeroes'
 import { SILHOUETTES } from '..'
 import { silhouetteArtFor } from '@/lib/subjects/silhouette'
 import { THEMES } from '@/lib/subjects/themes'
@@ -40,7 +41,12 @@ describe.each(THEMES.map((theme) => theme.slug))('%s silhouette art', (slug) => 
     expect(art.outlines.length).toBeGreaterThan(DRAWS_ONLY_ITS_BOUNDARY.has(slug) ? 0 : 1)
   })
 
-  it('keeps identity strokes to twelve at most (결정 058 ①)', () => {
+  /**
+   * 옛 상한은 **옛 그림체의 자산에만** 건다 (결정 076). 076으로 다시 그린 장면 주인공은
+   * 표면 표식 15~45획(E2)이 기본이고, 그 상한은 획 수가 아니라 E3·E4가 정한다 —
+   * `sceneHeroArt.test.ts`가 그 자산들의 계약이다.
+   */
+  it.runIf(isOldRuleTheme(slug))('keeps identity strokes to twelve at most (결정 058 ①)', () => {
     const strokes = art.outlines.slice(1).flatMap((outline) => subpathsOf(outline))
     expect(strokes.length).toBeLessThanOrEqual(MAX_IDENTITY_STROKES)
   })

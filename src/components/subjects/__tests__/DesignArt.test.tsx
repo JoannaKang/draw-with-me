@@ -68,4 +68,60 @@ describe('DesignArt — 카드에 서는 것은 종이에 올 그 자산이다 (
       view.unmount()
     }
   })
+
+  /**
+   * **카드는 발가락·손가락 고리를 건너뛴다** (`minorOutlines` · ui 시각 검증).
+   *
+   * 약 144×77 CSS px 카드에서 30단위 선이 고리를 메워 잉크 얼룩이 된다. 경계와 나머지
+   * 획(부위 경계 · 반점 · 입)은 그대로 온다 — 종을 지는 획은 하나도 빠지지 않는다.
+   */
+  it('skips the minor outlines on the card — 공룡 블록 넉 장 (작은 렌더 힌트)', () => {
+    for (const variationKey of ['plain', 'stegosaurus', 'pteranodon', 'triceratops']) {
+      const art = silhouetteArtOf('dinosaur', variationKey)
+      const minor = art.minorOutlines ?? []
+      const view = render(<DesignArt theme="dinosaur" variationKey={variationKey} />)
+
+      const drawn = Array.from(
+        screen
+          .getByTestId(`design-art-dinosaur-${variationKey}`)
+          .querySelectorAll('path[stroke-width]'),
+      ).map((path) => path.getAttribute('d'))
+
+      expect(minor.length).toBeGreaterThan(0)
+      expect(drawn).toEqual(art.outlines.filter((_, index) => !minor.includes(index)))
+      expect(drawn[0]).toBe(art.outlines[0])
+
+      view.unmount()
+    }
+  })
+
+  it('draws every outline of an art without the hint — 옛 도안의 카드는 그대로다', () => {
+    for (const { slug } of THEMES) {
+      const art = silhouetteArtOf(slug, 'plain')
+      if (art.minorOutlines !== undefined) continue
+      const view = render(<DesignArt theme={slug} variationKey="plain" />)
+
+      expect(
+        screen.getByTestId(`design-art-${slug}-plain`).querySelectorAll('path[stroke-width]'),
+      ).toHaveLength(art.outlines.length)
+
+      view.unmount()
+    }
+  })
+
+  /** 결정 076의 공룡 넷은 눈을 채운 경로로 든다 — 카드에도 같은 눈이 와야 한다. */
+  it('draws exactly the fills the asset carries — 공룡 블록 넉 장 (결정 076)', () => {
+    for (const variationKey of ['plain', 'stegosaurus', 'pteranodon', 'triceratops']) {
+      const art = silhouetteArtOf('dinosaur', variationKey)
+      const view = render(<DesignArt theme="dinosaur" variationKey={variationKey} />)
+
+      const drawn = screen
+        .getByTestId(`design-art-dinosaur-${variationKey}`)
+        .querySelectorAll('path[fill-rule="evenodd"]')
+      expect(art.fills?.length ?? 0).toBeGreaterThan(0)
+      expect(drawn).toHaveLength((art.fills ?? []).length)
+
+      view.unmount()
+    }
+  })
 })

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { heroShapeOf, transformPath } from '../heroShape'
-import { sceneArtOf } from '@/lib/subjects/sceneArt'
+import { createFillTally } from '@/lib/fill/coverage'
+import { SCENES, sceneArtOf } from '@/lib/subjects/sceneArt'
 import { regionPolygon, pointInPolygon } from '@/lib/paint/regions'
 import { silhouetteArtOf } from '@/lib/subjects/silhouette'
 
@@ -76,3 +77,58 @@ describe('heroShapeOf — 장면이 놓은 자리의 주인공', () => {
     expect(pointInPolygon(centre, regionPolygon(heroShapeOf(scene)))).toBe(true)
   })
 })
+
+/**
+ * **합집합 실루엣으로도 판정 C와 S5가 선다** (결정 076 · scene-hero-art D4).
+ *
+ * 076의 주인공은 시각 선화(부위 조립)와 판정 형상(부위 합집합)이 갈렸다. 판정 C·주인공
+ * 마무리·S5 오려냄은 전부 `heroShapeOf`의 닫힌 형상 하나를 보므로, 합집합 실루엣이 그
+ * 자리에 그대로 들어가는지 — 읽히고, 옮겨지고, 셀 수 있는지 — 장면 아홉 전부에 묻는다.
+ */
+/** 신발끈 공식 — 되돌아오는 점을 전제하지 않는다. */
+const areaOf = (points: readonly { x: number; y: number }[]) => {
+  let sum = 0
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i]
+    const b = points[(i + 1) % points.length]
+    sum += a.x * b.y - b.x * a.y
+  }
+  return Math.abs(sum) / 2
+}
+
+describe.each(SCENES.map((scene) => [`${scene.theme}/${scene.variationKey}`, scene] as const))(
+  'heroShapeOf — %s',
+  (_design, scene) => {
+    const art = silhouetteArtOf(scene.theme, scene.variationKey)
+    const { scale } = scene.hero
+
+    it('자산 형상을 읽어 장면 자리로 옮긴다 — 넓이가 배율의 제곱만큼 준다', () => {
+      const shape = heroShapeOf(scene)
+      /* 읽지 못한 path는 그대로 돌아온다 — 같으면 변환이 일어나지 않은 것이다. */
+      expect(shape).not.toBe(art.silhouette)
+
+      const moved = regionPolygon(shape)
+      expect(moved.length).toBeGreaterThan(3)
+      for (const point of moved) {
+        expect(point.x).toBeGreaterThanOrEqual(0)
+        expect(point.x).toBeLessThanOrEqual(1900)
+        expect(point.y).toBeGreaterThanOrEqual(0)
+        expect(point.y).toBeLessThanOrEqual(1000)
+      }
+
+      const original = areaOf(regionPolygon(art.silhouette))
+      expect(areaOf(moved) / (original * scale * scale)).toBeCloseTo(1, 2)
+    })
+
+    /** 판정 C의 자 — 주인공 안 셀이 있고, 무대를 다 쓸면 안쪽이 전부 열린다. */
+    it('판정 C가 주인공 안을 센다 — 무대를 다 쓸면 안쪽이 1이 된다', () => {
+      const tally = createFillTally(heroShapeOf(scene))
+      expect(tally.progress().inside).toBe(0)
+
+      for (let y = 0; y <= 1000; y += 50) {
+        tally.extend({ x: 0, y }, { x: 1900, y }, 60)
+      }
+      expect(tally.progress().inside).toBe(1)
+    })
+  },
+)

@@ -7,8 +7,8 @@ import { SCENES, hasScene, sceneArtOf } from '../sceneArt'
  * 종이 한 장의 모드 — 장면 자산이 정한다 (scene-reveal §11 단계 4 · 결정 059).
  *
  * 목록도 판도 바뀌지 않는다. 바뀌는 것은 **그 종이 위에서 손이 하는 일**뿐이고, 장면이
- * 있는 도안은 긁고 없는 도안은 칠한다 — 그래서 블록의 첫 장(대표)은 긁기이고, 그 뒤의
- * 종 도안·소품 변주는 채움 루프로 이어진다.
+ * 있는 도안은 긁고 없는 도안은 칠한다 — 공룡 블록은 넉 장 전부 긁기이고(결정 076), 다른
+ * 블록은 대표만 긁고 그 뒤의 도안은 채움 루프로 이어진다.
  */
 describe('paperModeOf', () => {
   it('장면이 있는 도안은 긁는 종이다', () => {
@@ -18,10 +18,19 @@ describe('paperModeOf', () => {
   })
 
   it('장면이 없는 도안은 칠하는 종이다 — 현행 채움 루프 그대로', () => {
-    expect(paperModeOf('dinosaur', 'stegosaurus')).toBe('silhouette')
     expect(paperModeOf('dog', 'plain')).toBe('silhouette')
     expect(paperModeOf('elephant', 'plain')).toBe('silhouette')
     expect(paperModeOf('cat', 'hat')).toBe('silhouette')
+  })
+
+  /**
+   * **공룡 블록은 넉 장 전부 긁는 종이다** (결정 076). 종 셋이 장면 주인공으로 다시
+   * 그려지면서 종 장면이 생겼고, 소품 변주는 자기 실루엣이 없어 목록에 오르지 않는다.
+   */
+  it('공룡 종 셋은 긁는 종이다 — 종 장면이 있다 (결정 076)', () => {
+    expect(paperModeOf('dinosaur', 'stegosaurus')).toBe('scene')
+    expect(paperModeOf('dinosaur', 'pteranodon')).toBe('scene')
+    expect(paperModeOf('dinosaur', 'triceratops')).toBe('scene')
   })
 
   it('변주키가 없으면 대표 도안을 묻는 것과 같다', () => {
@@ -50,7 +59,11 @@ describe('sceneSlugOf — 서랍에 남는 장면의 이름 (§2.3)', () => {
     expect(sceneSlugOf(sceneArtOf('rocket')!)).toBe('rocket/plain')
   })
 
-  it('여섯 장면의 이름이 서로 다르다 — 갤러리가 같은 장면 둘을 보지 않는다', () => {
+  it('종 장면의 이름은 종 슬러그를 든다 (결정 076)', () => {
+    expect(sceneSlugOf(sceneArtOf('dinosaur', 'pteranodon')!)).toBe('dinosaur/pteranodon')
+  })
+
+  it('아홉 장면의 이름이 서로 다르다 — 갤러리가 같은 장면 둘을 보지 않는다', () => {
     expect(new Set(SCENES.map(sceneSlugOf)).size).toBe(SCENES.length)
   })
 })

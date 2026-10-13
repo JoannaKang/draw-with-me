@@ -114,6 +114,44 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
     expect(drawn[0]).toHaveClass('play-scratch-dot')
   })
 
+  /**
+   * 채운 경로도 같은 겹에 오른다 (결정 076) — 눈이 무대에서 사라지면 얼굴 없는 그림이
+   * 걸어 다닌다. 반사광 구멍이 살도록 짝수-홀수 채움이고, 점보다 먼저 깔린다.
+   */
+  it('채운 경로도 같은 겹에, 짝수-홀수로, 점보다 먼저 오른다 (결정 076)', () => {
+    const eye = 'M 1300 300 C 1400 300 1400 400 1300 400 Z M 1320 320 C 1340 320 1340 340 1320 340 Z'
+    mount({
+      artwork: {
+        ...artwork,
+        silhouette: {
+          ...silhouetteArtFor('cat'),
+          fills: [eye],
+          dots: [{ cx: 1394, cy: 374, r: 50 }],
+        },
+      },
+    })
+
+    const layer = screen.getByTestId('scratch-alive-outline')
+    const drawn = layer.querySelectorAll('path[data-fill]')
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0].getAttribute('d')).toBe(eye)
+    expect(drawn[0]).toHaveAttribute('fill-rule', 'evenodd')
+    expect(drawn[0]).toHaveClass('play-scratch-dot')
+
+    const last = Array.from(layer.children).map((node) => node.tagName)
+    expect(last.slice(-2)).toEqual(['path', 'circle'])
+  })
+
+  /** 생략 힌트(`minorOutlines`)는 카드만의 것이다 — 무대는 자산의 획을 전부 올린다. */
+  it('작은 획 힌트가 있어도 윤곽을 전부 올린다 (카드 전용 힌트)', () => {
+    const cat = silhouetteArtFor('cat')
+    mount({ artwork: { ...artwork, silhouette: { ...cat, minorOutlines: [1] } } })
+
+    expect(
+      screen.getByTestId('scratch-alive-outline').querySelectorAll('path[data-edge]'),
+    ).toHaveLength(cat.outlines.length)
+  })
+
   it('점이 없는 도안에는 아무것도 더 그리지 않는다', () => {
     const cat = silhouetteArtFor('cat')
     mount({
@@ -125,6 +163,9 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
 
     expect(
       screen.getByTestId('scratch-alive-outline').querySelectorAll('circle'),
+    ).toHaveLength(0)
+    expect(
+      screen.getByTestId('scratch-alive-outline').querySelectorAll('path[data-fill]'),
     ).toHaveLength(0)
   })
 

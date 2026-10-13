@@ -250,15 +250,28 @@ export function strokePolyline(mask: Mask, points: readonly Pt[], width: number)
 
 /** 닫힌 폴리곤을 채운다 — 짝수-홀수 규칙의 스캔라인. */
 export function fillPolygon(mask: Mask, points: readonly Pt[]) {
-  if (points.length < 3) return
+  fillEvenOdd(mask, [points])
+}
+
+/**
+ * 여러 서브패스를 **한 도형으로** 짝수-홀수 채움 — `fill-rule: evenodd`와 같은 답 (결정 076).
+ *
+ * 눈의 반사광은 같은 path의 둘째 서브패스가 뚫는 구멍이다. 서브패스마다 따로 채우면 구멍이
+ * 메워지므로, 모든 서브패스의 변을 한 스캔라인에 모아 센다.
+ */
+export function fillEvenOdd(mask: Mask, polygons: readonly (readonly Pt[])[]) {
+  const shapes = polygons.filter((points) => points.length >= 3)
+  if (shapes.length === 0) return
   for (let gy = 0; gy < GRID_HEIGHT; gy += 1) {
     const y = (gy + 0.5) / SCALE
     const crossings: number[] = []
-    for (let i = 0; i < points.length; i += 1) {
-      const a = points[i]
-      const b = points[(i + 1) % points.length]
-      if (a.y > y !== b.y > y) {
-        crossings.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+    for (const points of shapes) {
+      for (let i = 0; i < points.length; i += 1) {
+        const a = points[i]
+        const b = points[(i + 1) % points.length]
+        if (a.y > y !== b.y > y) {
+          crossings.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+        }
       }
     }
     crossings.sort((one, other) => one - other)
@@ -379,6 +392,7 @@ export function inkOf(scene: SceneArt): Mask {
   for (const stroke of scene.hero.extraStrokes ?? []) {
     for (const line of local(stroke.d)) strokePolyline(hero, line, stroke.width)
   }
+  for (const d of art.fills ?? []) fillEvenOdd(hero, local(d))
   for (const dot of [...(art.dots ?? []), ...(scene.hero.extraDots ?? [])]) {
     const [centre] = placed([{ x: dot.cx, y: dot.cy }], scale, tx, ty)
     strokePolyline(hero, [centre], dot.r * 2 * scale)
