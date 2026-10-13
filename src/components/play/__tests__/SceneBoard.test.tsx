@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FINISH_MS, SceneBoard, type SceneArtwork } from '../SceneBoard'
-import { SCENE_QUIET_MS } from '@/lib/fill/reveal'
+import { SCENE_QUIET_MS, SCENE_WAKE_QUIET_MS, SCENE_WAKE_WATCH_MS } from '@/lib/fill/reveal'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { sceneArtOf } from '@/lib/subjects/sceneArt'
@@ -13,22 +13,22 @@ import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
  *
  * `covered`   아이가 덮인 종이를 긁는다. 화면은 아무 말도 하지 않는다
  * `finishing` 임계에 닿았다. 주인공 위 잔여 덮개만 삭고, **긁기는 계속된다**
- * `revealed`  같은 종이·같은 패드. 이름표가 붙고 종이 모서리가 들려 있다
+ * `revealed`  같은 종이·같은 패드. 이름표가 붙고, 손이 멈추면 주인공이 스스로 깨어난다
  *
  * **드러남 자체에는 임계가 없다** (§5.1): 긁는 자리는 긁는 순간 드러나 있다. 임계가
- * 정하는 것은 마무리·이름표·문의 리듬뿐이다.
+ * 정하는 것은 마무리·이름표·깨어남의 리듬뿐이다.
  */
 
 const SCENE = sceneArtOf('dinosaur')!
 
-function mount(
-  props: {
-    paused?: boolean
-    onArtwork?: (artwork: SceneArtwork) => void
-    onComeAlive?: (artwork: SceneArtwork) => void
-  } = {},
-) {
-  const view = render(
+type BoardProps = {
+  paused?: boolean
+  onArtwork?: (artwork: SceneArtwork) => void
+  onComeAlive?: (artwork: SceneArtwork) => void
+}
+
+function board(props: BoardProps = {}) {
+  return (
     <LocaleProvider>
       <SceneBoard
         scene={SCENE}
@@ -38,8 +38,12 @@ function mount(
         onArtwork={props.onArtwork}
         onComeAlive={props.onComeAlive}
       />
-    </LocaleProvider>,
+    </LocaleProvider>
   )
+}
+
+function mount(props: BoardProps = {}) {
+  const view = render(board(props))
 
   measure()
   return view
@@ -219,7 +223,7 @@ describe('SceneBoard — 긁는 손을 끊지 않는다 (§5.2)', () => {
   })
 })
 
-describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
+describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4)', () => {
   it('임계에 닿고 손이 쉬면 주인공 안이 열린다', () => {
     mount()
 
@@ -232,7 +236,7 @@ describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
     expect(screen.getByTestId('scene-hero-finish')).toBeInTheDocument()
   })
 
-  it('마무리가 끝나면 이름표가 붙고 문이 생긴다 (§5.4 · §5.5)', () => {
+  it('마무리가 끝나면 이름표가 붙는다 (§5.4)', () => {
     mount()
 
     scratchUntilFinished()
@@ -242,8 +246,6 @@ describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
     expect(screen.getByTestId('scratch-name')).toHaveTextContent(
       '브라키오사우루스 · Brachiosaurus',
     )
-    expect(screen.getByTestId('paper-corner')).toBeInTheDocument()
-    expect(screen.getByTestId('paper-corner-label')).toHaveTextContent('움직여 봐!')
   })
 
   /** 연출이 입력을 막지 않는다 (§4.5 8행 · 결정 012). */
@@ -300,7 +302,7 @@ describe('SceneBoard — 주인공 마무리 (§5.2 · §5.4 · §5.5)', () => {
   })
 })
 
-describe('SceneBoard — 문 밖으로 나가는 종이 (§2.3 · §8)', () => {
+describe('SceneBoard — 지금 종이를 알린다 (§2.3)', () => {
   it('자국이 늘 때마다 지금 종이를 알린다', () => {
     const onArtwork = vi.fn<(artwork: SceneArtwork) => void>()
     mount({ onArtwork })
@@ -312,15 +314,36 @@ describe('SceneBoard — 문 밖으로 나가는 종이 (§2.3 · §8)', () => {
     expect(paper.scene).toBe(SCENE)
     expect(paper.revealed).toBe(false)
   })
+})
 
-  it('모서리를 톡 치면 그 순간의 종이가 나간다 — 한 번만', () => {
+/**
+ * 다 드러난 주인공이 스스로 깨어난다 (scene-reveal §5.5 개정 · 문 B안, 오너 승인 2026-10-13).
+ *
+ * 실기기에서 아이는 들린 모서리가 문인 줄 몰랐고 보호자가 대신 눌렀다 — 문이 S5로 가는
+ * 유일한 길이라 그 길을 모르는 아이에게는 막다른 관문이었다(§5.3). 이제 긁는 종이에는 문이
+ * 없고, 깨어나는 시각은 `max(드러남 + 6초, 마지막 입력 + 8초)`다. 마지막 입력은 **드러난
+ * 뒤** 무대에 닿은 손이다 — 아이가 계속 긁는 동안에는 절대 넘어가지 않는다.
+ */
+describe('SceneBoard — 다 드러난 주인공이 스스로 깨어난다 (§5.5 개정)', () => {
+  it('긁는 종이에는 문이 없다 — 모서리도, 「움직여 봐!」도', () => {
+    mount()
+    scratchUntilFinished()
+
+    expect(phase()).toBe('revealed')
+    expect(screen.queryByTestId('paper-corner')).toBeNull()
+    expect(screen.queryByTestId('paper-corner-label')).toBeNull()
+    expect(screen.queryByText('움직여 봐!')).toBeNull()
+  })
+
+  it('손이 없으면 드러난 지 6초에 깨어난다 — 그 순간의 종이와 함께', () => {
     const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
     mount({ onComeAlive })
     scratchUntilFinished()
 
-    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
-    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+    tick(SCENE_WAKE_WATCH_MS - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
 
+    tick(1)
     expect(onComeAlive).toHaveBeenCalledTimes(1)
     const paper = onComeAlive.mock.calls[0]![0]
     expect(paper.marks).toHaveLength(3)
@@ -329,15 +352,162 @@ describe('SceneBoard — 문 밖으로 나가는 종이 (§2.3 · §8)', () => {
     /* 획 레코드는 채움 종이와 같은 모양이다 (§2.3) — 주인공 형상이 함께 간다. */
     expect(paper.silhouette.theme).toBe('dinosaur')
   })
+
+  it('드러난 지 5초에 한 번 더 긁으면 그 손에서 8초를 더 기다린다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+    scratchUntilFinished()
+
+    tick(5_000)
+    band(300)
+
+    tick(SCENE_WAKE_QUIET_MS - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    tick(1)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+    /* 드러난 뒤에 긁은 자국도 함께 간다. */
+    expect(onComeAlive.mock.calls[0]![0].marks).toHaveLength(4)
+  })
+
+  it('계속 긁는 아이에게서는 깨어나지 않는다 — 손이 멈춘 뒤에만', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+    scratchUntilFinished()
+
+    /* 첫 손은 지켜보는 6초 안에 온다 — 그 뒤로는 손과 손 사이가 6초보다 길어도 된다. */
+    tick(SCENE_WAKE_WATCH_MS - 500)
+    band(700)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    for (const y of [300, 650, 200, 750, 450, 120]) {
+      tick(SCENE_WAKE_QUIET_MS - 500)
+      band(y)
+      expect(onComeAlive).not.toHaveBeenCalled()
+    }
+
+    tick(SCENE_WAKE_QUIET_MS - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    tick(1)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  it('톡 한 번도 손이다 — 움직이지 않은 탭도 시계를 되감는다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+    scratchUntilFinished()
+
+    tick(4_000)
+    const surface = measure()
+    fireEvent.pointerDown(surface, at(950, 500))
+    fireEvent.pointerUp(surface, at(950, 500))
+
+    tick(SCENE_WAKE_QUIET_MS - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    tick(1)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * 마지막 입력은 **드러난 뒤의** 손이다. 마무리가 삭아 드는 동안 긁은 손은 드러남 + 6초를
+   * 미루지 않는다 — 그 손은 이미 멈춰 있고, 드러난 주인공을 지켜볼 6초가 따로 있다.
+   */
+  it('마무리 중에 긁은 손은 시계를 미루지 않는다 — 드러난 뒤의 손만 센다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+
+    band(150)
+    band(500)
+    band(850)
+    tick(SCENE_QUIET_MS)
+    expect(phase()).toBe('finishing')
+
+    tick(FINISH_MS - 100)
+    band(300)
+    tick(100)
+    expect(phase()).toBe('revealed')
+
+    tick(SCENE_WAKE_WATCH_MS - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    tick(1)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  /** 커버 아래에서 흐른 시간은 지켜본 시간이 아니다 — 시계가 선다 (§9.4). */
+  it('일시정지 중에는 시계가 멈추고, 걷으면 남은 시간부터 간다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    const view = mount({ onComeAlive })
+    scratchUntilFinished()
+
+    tick(4_000)
+    view.rerender(board({ onComeAlive, paused: true }))
+    tick(10 * 60_000)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    view.rerender(board({ onComeAlive }))
+    tick(SCENE_WAKE_WATCH_MS - 4_000 - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    tick(1)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  it('일시정지는 조용한 시계도 세운다 — 손 + 8초는 활동 시간이다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    const view = mount({ onComeAlive })
+    scratchUntilFinished()
+
+    tick(5_000)
+    band(300)
+    tick(3_000)
+
+    view.rerender(board({ onComeAlive, paused: true }))
+    tick(10 * 60_000)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    view.rerender(board({ onComeAlive }))
+    tick(SCENE_WAKE_QUIET_MS - 3_000 - 1)
+    expect(onComeAlive).not.toHaveBeenCalled()
+
+    tick(1)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  /** 막다른 길 없음 (§5.3) — 드러난 종이는 아무것도 하지 않아도 반드시 S5에 닿는다. */
+  it('드러난 종이는 손이 없어도 반드시 깨어난다 — 그리고 한 번뿐이다', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+    scratchUntilFinished()
+
+    tick(10 * 60_000)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+
+    /* 깨어난 뒤의 손과 시간은 다시 깨우지 않는다 — 래치 하나. */
+    band(300)
+    tick(10 * 60_000)
+    expect(onComeAlive).toHaveBeenCalledTimes(1)
+  })
+
+  it('드러나기 전에는 깨어나지 않는다 — 덮인 종이도, 삭아 드는 종이도', () => {
+    const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
+    mount({ onComeAlive })
+
+    band(500)
+    tick(10 * 60_000)
+    expect(onComeAlive).not.toHaveBeenCalled()
+  })
 })
 
 /**
  * 종이 위에 뜬 것들과 긁는 손 (§5.5 · 오너 실기기 관찰 2).
  *
- * "오른쪽 위, 누르면 움직이게 만드는 영역은 긁히지 않는 것 같다." 문의 탭 타깃이 사각형이라
- * 오른쪽 위 한 뭉치를 통째로 삼키고 있었다. **긁을 수 없는 자리는 종이에 없다** (§5.3).
+ * "오른쪽 위, 누르면 움직이게 만드는 영역은 긁히지 않는 것 같다." **긁을 수 없는 자리는
+ * 종이에 없다** (§5.3). 문이 걷힌 지금(§5.5 개정) 종이 위에 뜬 것은 이름표 하나다.
  */
-describe('SceneBoard — 이름표·문 아래에서도 종이가 긁힌다 (§5.5)', () => {
+describe('SceneBoard — 이름표 아래에서도 종이가 긁힌다 (§5.5)', () => {
   it('덮인 종이 위에는 뜬 것이 하나도 없다 — 오른쪽 위 구석까지 종이다', () => {
     mount()
 
@@ -348,12 +518,11 @@ describe('SceneBoard — 이름표·문 아래에서도 종이가 긁힌다 (§5
     expect(screen.queryByTestId('scratch-name')).toBeNull()
   })
 
-  it('마무리 뒤에도 계속 긁힌다 — 문이 열리지도, 국면이 바뀌지도 않는다', () => {
+  it('마무리 뒤에도 계속 긁힌다 — 국면은 그대로다', () => {
     const onComeAlive = vi.fn<(artwork: SceneArtwork) => void>()
     mount({ onComeAlive })
     scratchUntilFinished()
 
-    expect(screen.getByTestId('paper-corner')).toBeInTheDocument()
     band(120)
 
     expect(marks()).toHaveLength(4)
@@ -361,26 +530,9 @@ describe('SceneBoard — 이름표·문 아래에서도 종이가 긁힌다 (§5
     expect(onComeAlive).not.toHaveBeenCalled()
   })
 
-  /**
-   * 탭 타깃은 **들린 모서리 그림 하나**다 (§5.5 타깃).
-   *
-   * 그림(모서리 삼각형)과 글자(이름표·「움직여 봐!」)는 손을 받지 않고, 문은 자기 그림
-   * 밖으로 타깃을 넓히지 않는다 — 그 밖은 전부 아이가 긁을 종이다.
-   */
-  it('뜬 것들은 손을 받지 않는다 — 문은 모서리 그림만큼만 받는다', () => {
+  it('이름표는 손을 받지 않는다 — 종이의 글자다', () => {
     mount()
     scratchUntilFinished()
-
-    const corner = screen.getByTestId('paper-corner')
-    expect(corner).toHaveClass('play-paper-corner-flap')
-    expect(corner.querySelector('svg')).toHaveClass('pointer-events-none')
-    /* 벗겨지는 것은 어두운 덮개의 모서리다 — 뒷면이 크림이다. */
-    expect(corner).toHaveClass('play-paper-corner-on-cover')
-
-    /* 「움직여 봐!」는 문의 이름이지 두 번째 문이 아니다 — 눌리는 자리가 아니다. */
-    const label = screen.getByTestId('paper-corner-label')
-    expect(label.tagName).toBe('P')
-    expect(label).toHaveClass('pointer-events-none')
 
     /* 이름표는 종이의 글자다 (`play-scratch-name`이 손을 받지 않는다). */
     expect(screen.getByTestId('scratch-name').tagName).toBe('P')

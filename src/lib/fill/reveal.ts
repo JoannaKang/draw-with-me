@@ -91,3 +91,41 @@ export function sceneFinishWaitLeft(quietMs: number): number {
   }
   return Math.max(0, SCENE_QUIET_MS - quietMs)
 }
+
+/**
+ * 드러난 주인공이 스스로 깨어나기까지 지켜보는 시간 — 마무리가 끝난 순간부터
+ * (scene-reveal §5.5 개정 · 문 B안, 오너 승인 2026-10-13).
+ *
+ * 긁는 종이에서 S5로 가는 길은 들린 모서리(문) 하나였다. 실기기에서 아이는 그것이 문인 줄
+ * 몰랐고 보호자가 대신 눌렀다 — 길이 하나뿐인 관문은 그 길을 모르는 아이에게 막다른
+ * 길이다(§5.3). 그래서 문을 걷고, 다 드러난 주인공이 **스스로** 깨어난다. S5 → 다음
+ * 종이(`useAutoNextPaper`)와 같은 문법이라 아이에게 새로 배울 것이 없다.
+ */
+export const SCENE_WAKE_WATCH_MS = 6_000
+
+/**
+ * 드러난 뒤 마지막 손으로부터의 조용한 시간 (같은 개정).
+ *
+ * 아이가 계속 긁는 동안에는 주인공이 깨어나지 않는다 — 손이 닿을 때마다 이 시계가
+ * 처음으로 돌아간다. 다음 종이의 조용한 시계(`QUIET_MS`)와 같은 8초다.
+ */
+export const SCENE_WAKE_QUIET_MS = 8_000
+
+/**
+ * 깨어나기까지 남은 활동 시간. 0이면 지금 깨어난다.
+ *
+ * 깨어나는 시각 = `max(드러남 + 6초, 마지막 입력 + 8초)` — 두 값을 따로 재지 않고 늦은
+ * 쪽 하나로 든다. `sinceTouchMs`가 `null`이면 드러난 뒤로 손이 닿지 않았다.
+ *
+ * 시계를 갖지 않는다 — 두 값 모두 호출자의 **활동 시계** 위에서 잰 것이다(일시정지 중에는
+ * 흐르지 않는다). 말이 안 되는 값은 **방금**으로 읽는다: 이 함수가 틀리는 방향은 언제나
+ * 기다리는 쪽이어야 한다 (`sceneFinishWaitLeft`와 같은 규칙 — 손을 뺏지 않는다).
+ */
+export function sceneWakeWaitLeft(sinceRevealedMs: number, sinceTouchMs: number | null): number {
+  const sane = (ms: number) => (typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : 0)
+
+  const watching = SCENE_WAKE_WATCH_MS - sane(sinceRevealedMs)
+  const quiet = sinceTouchMs === null ? 0 : SCENE_WAKE_QUIET_MS - sane(sinceTouchMs)
+
+  return Math.max(0, watching, quiet)
+}
