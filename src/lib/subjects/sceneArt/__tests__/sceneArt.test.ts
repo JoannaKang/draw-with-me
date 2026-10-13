@@ -29,6 +29,31 @@ const itemsOf = (name: string): number => {
   return marked === null ? 1 : Number(marked[1])
 }
 
+/**
+ * **굵기 표 — 결정 076 · scene-hero-art F절.**
+ *
+ * 주인공은 **한 굵기**(F1 18)이고 배경은 근·중경·지평선 16(F2) · 원경 14(F3)다. 두 hero
+ * 값이 같아졌어도 필드는 둘 다 남는다 — 렌더 규약(`outlines[0]`은 heroEdge, 나머지는
+ * heroDetail)이 그대로라서, 한 값만 바꾸면 경계만 굵어지는 그림이 돌아온다.
+ */
+describe('SCENE_WIDTHS — 결정 076의 한 굵기 체계 (F1~F3)', () => {
+  it('주인공 18 한 굵기 · 근중경과 지평선 16 · 원경 14', () => {
+    expect(SCENE_WIDTHS).toEqual({
+      heroEdge: 18,
+      heroDetail: 18,
+      nearMid: 16,
+      far: 14,
+      horizon: 16,
+    })
+  })
+
+  it('위계는 한 단씩 — 주인공 ≥ 근경 > 원경, 어떤 선도 14 아래로 내려가지 않는다 (F5 · F6)', () => {
+    expect(SCENE_WIDTHS.heroEdge).toBeGreaterThanOrEqual(SCENE_WIDTHS.nearMid)
+    expect(SCENE_WIDTHS.nearMid).toBeGreaterThan(SCENE_WIDTHS.far)
+    expect(Math.min(...Object.values(SCENE_WIDTHS))).toBeGreaterThanOrEqual(14)
+  })
+})
+
 describe('SCENES — 여섯 장면 (scene-reveal §6)', () => {
   it('여섯 카테고리에 한 장씩, 카탈로그 순서 그대로', () => {
     expect(SCENES.map((scene) => scene.theme)).toEqual([
