@@ -4,14 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ScratchArtwork } from './FillingBoard'
 import { PadRow } from './PadRow'
-import { CornerLabel, PaperCorner } from './PaperDoor'
 import { PlayStage } from './PlayStage'
 import { SceneSurface, type HeroOpening } from './SceneSurface'
 import { Sparkle } from './Sparkle'
 import { SubjectName } from './SubjectName'
 import { useLocale } from '@/lib/i18n/LocaleProvider'
 import { createFillTally } from '@/lib/fill/coverage'
-import { sceneFinishThreshold, sceneFinishWaitLeft } from '@/lib/fill/reveal'
+import { sceneFinishThreshold, sceneFinishWaitLeft, sceneWakeWaitLeft } from '@/lib/fill/reveal'
 import { heroShapeOf } from '@/lib/scene/heroShape'
 import { DEFAULT_PAD, type PadColour } from '@/lib/paint/palette'
 import type { ScratchMark } from '@/lib/play/useBrushMarks'
@@ -29,10 +28,11 @@ import type { StagePoint } from '@/lib/tracing/centreline'
  *             화면은 아무 말도 하지 않는다 (§4.1 · §10.2)
  * `finishing` 임계에 닿았다. 주인공 위 잔여 덮개만 삭아 들고 — 배경은 한 조각도
  *             건드리지 않는다 — **긁기는 계속된다** (§5.2)
- * `revealed`  같은 종이·같은 패드. 이름표가 붙고 종이 모서리가 들려 있다 (§5.4 · §5.5)
+ * `revealed`  같은 종이·같은 패드. 이름표가 붙고, 손이 멈추면 주인공이 **스스로**
+ *             깨어나 S5로 간다 (§5.4 · §5.5 개정 — 문 B안)
  *
  * **드러남 자체에는 임계가 없다** (§5.1). 오너 지시 1 그대로 긁는 자리는 긁는 순간
- * 드러나 있고, 임계가 정하는 것은 마무리·이름표·문의 **리듬**뿐이다. 그래서 이 보드가
+ * 드러나 있고, 임계가 정하는 것은 마무리·이름표·깨어남의 **리듬**뿐이다. 그래서 이 보드가
  * 하는 일은 표면이 이미 하고 있는 일을 재는 것이지 무엇을 보여 줄지 고르는 것이 아니다.
  *
  * **이 보드가 국면·활동 시계·연출을 소유한다** (`FillingBoard`와 같은 규율 · 결정 053).
@@ -66,14 +66,6 @@ export const isSceneArtwork = (artwork: ScratchArtwork): artwork is SceneArtwork
  * 자리가 자라는 것으로 읽힌다 (§5.2 "속도를 아이의 획보다 느리게").
  */
 export const FINISH_MS = 1500
-
-/**
- * 모서리가 한 단 더 들리는 자리 — **배경이 대부분 열린 순간** (§5.5 강조).
- *
- * 기준이 채움 루프의 "실루엣 안 85%"에서 **장면 전체 D**로 개정됐다. 그뿐이다 — 자동
- * 전이도, 진행 표시도, 몇 %가 남았다는 말도 없다. 실기기 튜닝 항목.
- */
-const CORNER_LIFT_AT = 0.75
 
 type Phase = 'covered' | 'finishing' | 'revealed'
 
@@ -110,7 +102,11 @@ export function SceneBoard({
   paused?: boolean
   /** 지금 종이의 모습 — 자국이 늘어날 때마다, 그리고 국면이 바뀔 때마다 (§2.3). */
   onArtwork?: (artwork: SceneArtwork) => void
-  /** 들린 모서리를 톡 쳤다 — 한 번만, 그 순간의 종이와 함께 (§5.5). */
+  /**
+   * 다 드러난 주인공이 스스로 깨어났다 — 한 번만, 그 순간의 종이와 함께 (§5.5 개정).
+   *
+   * 문을 누르는 손이 아니라 **멈춘 손**이 부른다: `max(드러남 + 6초, 마지막 입력 + 8초)`.
+   */
   onComeAlive?: (artwork: SceneArtwork) => void
 }) {
   const { t } = useLocale()
@@ -121,8 +117,6 @@ export function SceneBoard({
   const [phase, setPhase] = useState<Phase>('covered')
   /** 임계를 넘었다 — 아직 마무리가 시작되지는 않았다 (§5.2 시작 시점의 한 박자). */
   const [armed, setArmed] = useState(false)
-  /** 배경이 대부분 열렸는가 (§5.5 강조). 화면에 나오는 것은 모서리 한 단뿐이다. */
-  const [wideOpen, setWideOpen] = useState(false)
 
   /**
    * 종이 한 장에 집계 하나 — 기준 형상은 **주인공**이다 (§5.1).
@@ -173,8 +167,24 @@ export function SceneBoard({
    */
   const lastStroke = useRef(0)
 
-  /** 종이 위 자국 — 렌더에 쓰이지 않고 문을 나갈 때 읽힌다 (SF와 같은 자리). */
+  /** 종이 위 자국 — 렌더에 쓰이지 않고 주인공이 깨어날 때 읽힌다 (SF와 같은 자리). */
   const marks = useRef<readonly ScratchMark[]>([])
+
+  /**
+   * 주인공이 다 드러난 시각 — 활동 시계 위의 값이다 (§5.5 개정). 아직이면 `null`.
+   *
+   * 렌더가 아니라 마무리 타이머가 끝나는 그 자리에서 적는다: 상태가 그려지기를 기다리면
+   * 그 사이에 닿은 손이 "드러난 뒤의 손"으로 세어지지 않는다.
+   */
+  const revealedAt = useRef<number | null>(null)
+
+  /**
+   * 드러난 뒤 마지막으로 손이 닿은 시각 — 활동 시계 위의 값이다 (§5.5 개정).
+   *
+   * 드러나기 전의 손은 세지 않는다: 그 손이 미루는 것은 마무리(§5.2)이고, 드러난 주인공을
+   * 지켜볼 시간은 그 뒤에 따로 6초가 있다.
+   */
+  const lastTouch = useRef<number | null>(null)
 
   /** 이 종이에서 이미 나갔는가 — 래치 하나 (§5.5 · 다른 화면의 문과 같은 처리). */
   const left = useRef(false)
@@ -184,6 +194,12 @@ export function SceneBoard({
   useEffect(() => {
     hand.current = onArtwork
   }, [onArtwork])
+
+  /** 깨어남을 받는 콜백도 같다 — 타이머가 걸린 렌더의 콜백에 갇히지 않게. */
+  const wake = useRef(onComeAlive)
+  useEffect(() => {
+    wake.current = onComeAlive
+  }, [onComeAlive])
 
   /**
    * 긁개가 지나갔다 (§5.1).
@@ -203,7 +219,8 @@ export function SceneBoard({
     /* 손이 지금 종이 위에 있다 — 조용한 손 시계는 여기서 0으로 돌아간다 (§5.2). */
     lastStroke.current = activeMs()
 
-    if (progress.overall >= CORNER_LIFT_AT) setWideOpen(true)
+    /* 드러난 뒤의 손 — 깨어남을 그만큼 미룬다 (§5.5 개정). */
+    if (revealedAt.current !== null) lastTouch.current = lastStroke.current
 
     if (phase !== 'covered' || armed) return
 
@@ -248,7 +265,10 @@ export function SceneBoard({
     if (phase !== 'finishing' || paused) return
 
     const from = Date.now()
-    const timer = window.setTimeout(() => setPhase('revealed'), showLeft.current)
+    const timer = window.setTimeout(() => {
+      revealedAt.current = activeMs()
+      setPhase('revealed')
+    }, showLeft.current)
 
     return () => {
       window.clearTimeout(timer)
@@ -256,7 +276,6 @@ export function SceneBoard({
     }
   }, [phase, paused])
 
-  const revealed = phase === 'revealed'
   const finishing = phase !== 'covered'
 
   /**
@@ -292,11 +311,45 @@ export function SceneBoard({
   /** 이름표가 읽을 줄기 — 주인공의 이름이다 (§5.4). */
   const stem = subjectNameStem(theme, variationKey)
 
-  const comeAlive = () => {
-    if (left.current) return
-    left.current = true
-    onComeAlive?.(paper(marks.current, revealed))
-  }
+  /**
+   * 다 드러난 주인공이 스스로 깨어난다 (§5.5 개정 — 문 B안, 오너 승인 2026-10-13).
+   *
+   * 긁는 종이의 S5로 가는 길은 들린 모서리 하나였고, 실기기에서 아이는 그것이 문인 줄
+   * 몰랐다 — 보호자가 대신 눌렀다. 길이 하나뿐인 관문은 그 길을 모르는 아이에게 막다른
+   * 길이다 (§5.3). 그래서 문을 걷고, 시각을 S5 → 다음 종이(`useAutoNextPaper`)와 같은
+   * 문법으로 정한다: `max(드러남 + 6초, 마지막 입력 + 8초)`. 손이 닿을 때마다 뒤로 밀리므로
+   * **계속 긁는 아이에게서는 영원히 오지 않고**, 손이 멈춘 아이에게는 반드시 온다.
+   *
+   * 마무리 대기(§5.2)와 같은 수단이다 — 활동 시계 위의 값만 읽고, 깨어난 시점에 한 번
+   * 재어 아직 이르면 남은 만큼 다시 잔다. 커버 아래에서는 시계가 서고 타이머도 걷힌다.
+   * 탭으로 앞당기는 길은 없다.
+   */
+  useEffect(() => {
+    if (phase !== 'revealed' || paused) return
+
+    let timer = 0
+    const look = () => {
+      if (left.current) return
+
+      const now = activeMs()
+      const since = revealedAt.current ?? now
+      const wait = sceneWakeWaitLeft(
+        now - since,
+        lastTouch.current === null ? null : now - lastTouch.current,
+      )
+      if (wait > 0) {
+        timer = window.setTimeout(look, wait)
+        return
+      }
+
+      left.current = true
+      wake.current?.(paper(marks.current, true))
+    }
+
+    look()
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, paused])
 
   const opening: HeroOpening = phase === 'covered' ? 'covered' : phase === 'finishing' ? 'opening' : 'open'
 
@@ -330,24 +383,10 @@ export function SceneBoard({
           />
         ) : null}
 
-        {/* 문은 마무리 직후에 생긴다 (§5.5 나타남). */}
-        {revealed ? (
-          <>
-            {/*
-              문이 뜬 뒤에도 아이는 계속 긁는다 (§5.2 입력 · §5.5) — 그래서 이 화면의 문은
-              **자기 그림만큼만** 손을 받고, 이름은 글자로만 선다. 오른쪽 위도 끝까지
-              긁혀야 한다 (오너 실기기 관찰 2).
-            */}
-            <PaperCorner
-              flapOnly
-              onCover
-              lifted={wideOpen}
-              onTap={comeAlive}
-              label={t('paint.comeAlive')}
-            />
-            <CornerLabel label={t('paint.comeAlive')} />
-          </>
-        ) : null}
+        {/*
+          문이 없다 (§5.5 개정 — 문 B안). 종이 위에 뜬 것은 이름표 하나이고, 오른쪽 위도
+          끝까지 긁힌다 (오너 실기기 관찰 2). 주인공은 손이 멈추면 스스로 깨어난다.
+        */}
       </PlayStage>
     </div>
   )

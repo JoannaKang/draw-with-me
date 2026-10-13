@@ -10,7 +10,7 @@ import { MIN_WATCH_MS, QUIET_MS } from '../ScratchAliveBoard'
 import { ScratchFlow, nextStage, type ScratchStage } from '../ScratchFlow'
 import { POP_MS } from '@/components/subjects/SubjectBoards'
 import { drawingsStore } from '@/lib/drawings/drawingsStore'
-import { SCENE_QUIET_MS } from '@/lib/fill/reveal'
+import { SCENE_QUIET_MS, SCENE_WAKE_WATCH_MS } from '@/lib/fill/reveal'
 import { LocaleProvider } from '@/lib/i18n/LocaleProvider'
 import { localeStore } from '@/lib/i18n/localeStore'
 import { categoryOfTheme } from '@/lib/subjects/categories'
@@ -126,10 +126,10 @@ function band(y: number) {
  * 세 줄이면 두 모드의 임계를 다 넘는다 — 칠하기 40%, 긁기 35% (§6.1 B · §5.1 D).
  *
  * 칠하기는 손을 뗀 순간 공개가 시작되고(1.5초), 긁기는 **손이 쉰 지 1.5초** 뒤에 마무리가
- * 시작해 다시 1.5초를 흐른다 (scene-reveal §5.2 개정). 긴 쪽을 기다리면 두 모드 모두 문이
- * 서 있다.
+ * 시작해 다시 1.5초를 흐른다 (scene-reveal §5.2 개정). 긴 쪽을 기다리면 두 모드 모두
+ * 드러나 있다 — 칠한 종이에는 문이 서 있고, 긁은 종이는 손이 멈추기를 기다린다.
  */
-function untilDoor() {
+function untilRevealed() {
   band(150)
   band(500)
   band(850)
@@ -138,12 +138,23 @@ function untilDoor() {
   tick(FINISH_MS)
 }
 
-/** 확정 → 종이 도착 → 긁기/칠하기 → 문 → 모서리 탭. 한 바퀴가 S5에 닿는다. */
+/**
+ * 드러난 종이가 S5로 간다 — 두 모드가 다른 길로 (scene-reveal §5.5 개정 · 문 B안).
+ *
+ * 칠한 종이(SF)는 들린 모서리를 톡 친다. 긁은 종이(SR)에는 문이 없다 — 손이 없으면 드러난
+ * 지 6초에 주인공이 스스로 깨어난다.
+ */
+function toStage() {
+  if (scratching()) tick(SCENE_WAKE_WATCH_MS)
+  else fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+}
+
+/** 확정 → 종이 도착 → 긁기/칠하기 → 드러남 → S5. 한 바퀴가 S5에 닿는다. */
 function playOneRound(theme: ThemeSlug = 'dinosaur', card = 'plain') {
   confirm(theme, card)
   tick(ARRIVAL_MS)
-  untilDoor()
-  fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+  untilRevealed()
+  toStage()
 }
 
 const records = () => drawingsStore.getSnapshot()
@@ -233,15 +244,27 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.queryByTestId('scene-cover')).toBeNull()
   })
 
-  it('긁으면 주인공이 마무리되고, 모서리를 톡 치면 그 그림이 살아난다 (§5.2 · §8)', () => {
+  /**
+   * 긁은 종이에는 문이 없다 (scene-reveal §5.5 개정 · 문 B안, 오너 승인 2026-10-13).
+   *
+   * 실기기에서 아이는 들린 모서리를 몰랐고 보호자가 대신 눌렀다 — 문이 유일한 길이라
+   * 막다른 관문이었다. 이제 손이 멈추면 주인공이 스스로 깨어난다.
+   */
+  it('긁으면 주인공이 마무리되고, 손이 멈추면 그 그림이 스스로 살아난다 (§5.2 · §5.5 · §8)', () => {
     mountFlow()
     confirm('dinosaur')
     tick(ARRIVAL_MS)
 
-    untilDoor()
+    untilRevealed()
     expect(screen.getByTestId('scene-board')).toHaveAttribute('data-phase', 'revealed')
+    expect(screen.queryByTestId('paper-corner')).toBeNull()
+    expect(screen.queryByTestId('paper-corner-label')).toBeNull()
 
-    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+    tick(SCENE_WAKE_WATCH_MS - 1)
+    expect(screen.getByTestId('scene-board')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-alive-hero')).toBeNull()
+
+    tick(1)
 
     /* 주인공은 아이의 색과 함께 일어나고, 배경은 무대에 남는다 (§8). */
     expect(
@@ -253,13 +276,45 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
   })
 
+  /** 커버 아래에서는 깨어남의 시계도 선다 — 걷었을 때 화면이 이미 넘어가 있지 않다 (§9.4). */
+  it('긁은 종이는 커버 아래에서 깨어나지 않는다 — 걷으면 남은 시간부터 (§5.5 · §9.4)', () => {
+    const { rerender } = mountFlow()
+    confirm('dinosaur')
+    tick(ARRIVAL_MS)
+    untilRevealed()
+
+    tick(2_000)
+    rerender(
+      <LocaleProvider>
+        <Harness paused />
+      </LocaleProvider>,
+    )
+    tick(10 * MIN_WATCH_MS)
+    expect(screen.getByTestId('scene-board')).toHaveAttribute('data-phase', 'revealed')
+
+    rerender(
+      <LocaleProvider>
+        <Harness />
+      </LocaleProvider>,
+    )
+    tick(SCENE_WAKE_WATCH_MS - 2_000 - 1)
+    expect(screen.getByTestId('scene-board')).toBeInTheDocument()
+
+    tick(1)
+    expect(screen.queryByTestId('scene-board')).toBeNull()
+    expect(screen.getByTestId('scene-alive-hero')).toBeInTheDocument()
+  })
+
   it('칠하면 드러나고, 모서리를 톡 치면 그 그림이 살아난다 (scratch-loop §6.6 · §7.1)', () => {
     mountFlow()
     confirm('dog')
     tick(ARRIVAL_MS)
 
-    untilDoor()
+    untilRevealed()
     expect(screen.getByTestId('filling-board')).toHaveAttribute('data-phase', 'revealed')
+    /* 칠한 종이의 문은 그대로다 — 모서리와 「움직여 봐!」 (play-loop §6.7 · 결정 074). */
+    expect(screen.getByTestId('paper-corner')).toBeInTheDocument()
+    expect(screen.getByTestId('paper-corner-label')).toHaveTextContent('움직여 봐!')
 
     fireEvent.pointerDown(screen.getByTestId('paper-corner'))
 
@@ -281,7 +336,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     mountFlow()
     confirm('dog')
     tick(ARRIVAL_MS)
-    untilDoor()
+    untilRevealed()
 
     const widths = (testId: string) =>
       Array.from(screen.getByTestId(testId).querySelectorAll('path[data-edge]')).map(
@@ -353,8 +408,8 @@ describe('ScratchFlow — 색 패드는 종이보다 먼저 와 있다 (§4.1 ·
     fireEvent.pointerDown(screen.getByTestId('pad-blue'))
     tick(ARRIVAL_MS)
 
-    untilDoor()
-    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+    untilRevealed()
+    toStage()
     tick(MIN_WATCH_MS)
 
     expect(screen.getByTestId('paper-arrival')).toBeInTheDocument()
@@ -515,7 +570,7 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
 
     tick(MIN_WATCH_MS)
     tick(ARRIVAL_MS)
-    untilDoor()
+    untilRevealed()
 
     expect(screen.getByTestId('scratch-name')).toHaveTextContent('스테고사우루스 · Stegosaurus')
     expect(records()[1]!.scratch?.silhouette).toBe(
@@ -548,10 +603,10 @@ describe('ScratchFlow — 보호자의 「고르는 판」 (§7.4 · §8.2)', ()
     tick(ARRIVAL_MS)
     expect(screen.queryByTestId('pick-board')).toBeNull()
 
-    untilDoor()
+    untilRevealed()
     expect(screen.queryByTestId('pick-board')).toBeNull()
 
-    fireEvent.pointerDown(screen.getByTestId('paper-corner'))
+    toStage()
 
     const door = screen.getByTestId('pick-board')
     expect(door).toHaveTextContent('고르는 판')
@@ -672,7 +727,7 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
     confirm('dinosaur')
 
     tick(ARRIVAL_MS)
-    untilDoor()
+    untilRevealed()
 
     expect(records()[0]).toMatchObject({
       theme: 'dinosaur',
@@ -689,7 +744,7 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
     confirm('dinosaur')
     tick(ARRIVAL_MS)
 
-    untilDoor()
+    untilRevealed()
 
     const record = records()[0]!
     expect(record.scratch?.revealed).toBe(true)

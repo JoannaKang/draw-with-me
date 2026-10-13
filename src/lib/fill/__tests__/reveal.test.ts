@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import {
   SCENE_QUIET_MS,
+  SCENE_WAKE_QUIET_MS,
+  SCENE_WAKE_WATCH_MS,
   revealThreshold,
   sceneFinishThreshold,
   sceneFinishWaitLeft,
+  sceneWakeWaitLeft,
 } from '../reveal'
 
 /**
@@ -124,5 +127,52 @@ describe('sceneFinishWaitLeft', () => {
 
   it('1.5초다 — 한 획과 다음 획 사이보다 길다 (§5.2)', () => {
     expect(SCENE_QUIET_MS).toBe(1500)
+  })
+})
+
+/**
+ * 주인공이 스스로 깨어나는 시각 (scene-reveal §5.5 개정 — 문 B안, 오너 승인 2026-10-13).
+ *
+ * 깨어나는 시각 = `max(드러남 + 6초, 마지막 입력 + 8초)`. 마지막 입력은 **드러난 뒤의**
+ * 손이다 — 아이가 계속 칠하는 동안에는 오지 않고, 손이 멈춘 뒤에만 온다. S5 → 다음 종이의
+ * 자동 진행(`useAutoNextPaper`)과 같은 문법이라 아이에게 새로 배울 것이 없다.
+ */
+describe('sceneWakeWaitLeft', () => {
+  it('드러난 순간에는 지켜보는 시간이 전부 남아 있다', () => {
+    expect(sceneWakeWaitLeft(0, null)).toBe(SCENE_WAKE_WATCH_MS)
+  })
+
+  it('손이 없으면 드러난 지 6초에 깨어난다', () => {
+    expect(sceneWakeWaitLeft(SCENE_WAKE_WATCH_MS - 1, null)).toBe(1)
+    expect(sceneWakeWaitLeft(SCENE_WAKE_WATCH_MS, null)).toBe(0)
+    expect(sceneWakeWaitLeft(60_000, null)).toBe(0)
+  })
+
+  it('드러난 뒤에 긁으면 그 손에서 8초를 더 기다린다 — 늦은 쪽 하나', () => {
+    /* 드러남 5초에 한 번 — 그 손 + 8초 = 드러남 13초. */
+    expect(sceneWakeWaitLeft(5_000, 0)).toBe(SCENE_WAKE_QUIET_MS)
+    expect(sceneWakeWaitLeft(12_999, 7_999)).toBe(1)
+    expect(sceneWakeWaitLeft(13_000, 8_000)).toBe(0)
+  })
+
+  it('일찍 멈춘 손은 6초를 앞당기지 않는다', () => {
+    /* 드러남 직후 한 번 긁고 멈췄다 — 손 + 8초가 드러남 + 6초보다 늦다. */
+    expect(sceneWakeWaitLeft(1_000, 1_000)).toBe(SCENE_WAKE_QUIET_MS - 1_000)
+    /* 손이 오래전에 멈췄어도 6초 전에는 오지 않는다. */
+    expect(sceneWakeWaitLeft(3_000, 3_000 + SCENE_WAKE_QUIET_MS)).toBe(
+      SCENE_WAKE_WATCH_MS - 3_000,
+    )
+  })
+
+  it('말이 안 되는 시계는 방금으로 읽는다 — 손을 뺏는 쪽으로 기울지 않는다', () => {
+    expect(sceneWakeWaitLeft(Number.NaN, null)).toBe(SCENE_WAKE_WATCH_MS)
+    expect(sceneWakeWaitLeft(-500, null)).toBe(SCENE_WAKE_WATCH_MS)
+    expect(sceneWakeWaitLeft(60_000, Number.NaN)).toBe(SCENE_WAKE_QUIET_MS)
+    expect(sceneWakeWaitLeft(60_000, -500)).toBe(SCENE_WAKE_QUIET_MS)
+  })
+
+  it('6초와 8초다 — 다음 종이의 조용한 시계(8초)와 같은 손 박자', () => {
+    expect(SCENE_WAKE_WATCH_MS).toBe(6_000)
+    expect(SCENE_WAKE_QUIET_MS).toBe(8_000)
   })
 })
