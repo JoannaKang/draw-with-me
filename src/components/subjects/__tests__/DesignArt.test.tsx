@@ -68,4 +68,20 @@ describe('DesignArt — 카드에 서는 것은 종이에 올 그 자산이다 (
       view.unmount()
     }
   })
+
+  /** 결정 076의 공룡 넷은 눈을 채운 경로로 든다 — 카드에도 같은 눈이 와야 한다. */
+  it('draws exactly the fills the asset carries — 공룡 블록 넉 장 (결정 076)', () => {
+    for (const variationKey of ['plain', 'stegosaurus', 'pteranodon', 'triceratops']) {
+      const art = silhouetteArtOf('dinosaur', variationKey)
+      const view = render(<DesignArt theme="dinosaur" variationKey={variationKey} />)
+
+      const drawn = screen
+        .getByTestId(`design-art-dinosaur-${variationKey}`)
+        .querySelectorAll('path[fill-rule="evenodd"]')
+      expect(art.fills?.length ?? 0).toBeGreaterThan(0)
+      expect(drawn).toHaveLength((art.fills ?? []).length)
+
+      view.unmount()
+    }
+  })
 })
