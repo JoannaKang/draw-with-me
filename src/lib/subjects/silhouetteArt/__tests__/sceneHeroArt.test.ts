@@ -55,22 +55,41 @@ describe('장면 주인공 명단 — 결정 076으로 다시 그린 자산', ()
   )
 
   /**
-   * **공룡 채움 종이는 존재하지 않는다** (Q1 — 그 자리에서 교체한 근거).
+   * **076 주인공의 채움 종이는 존재하지 않는다** (Q1 — 그 자리에서 교체한 근거).
    *
-   * 공룡 블록의 종이는 대표(브라키오)와 종 셋뿐이고 넷 다 장면 종이다. 소품 변주(축구·
-   * 수영·불·케이크)는 자기 실루엣이 없어 자산 게이트(`hasOwnSilhouette`)가 목록에 올리지
-   * 않는다. 그래서 076 아트가 실루엣 채움(R6 · 붓 폭 200)을 지날 길이 없다 — 이 테스트가
-   * 깨지는 날이 그 길이 생기는 날이다.
+   * 공룡 블록은 대표(브라키오)와 종 셋, 동물 블록은 고양이·강아지·코끼리, 바다 블록은
+   * 물고기뿐이고 전부 장면 종이다. 소품 변주는 자기 실루엣이 없어 자산 게이트
+   * (`hasOwnSilhouette`)가 목록에 올리지 않는다. 그래서 076 아트가 실루엣 채움(R6 · 붓 폭
+   * 200)을 지날 길이 없다 — 이 테스트가 깨지는 날이 그 길이 생기는 날이다.
    */
-  it('공룡 블록의 모든 종이는 장면 종이다 — 회전 어느 쪽에서도', () => {
-    const dinosaur = CATEGORIES.find((category) => category.slug === 'dinosaur')!
+  it.each(['dinosaur', 'animal', 'sea'] as const)(
+    '%s 블록의 모든 종이는 장면 종이다 — 회전 어느 쪽에서도',
+    (slug) => {
+      const category = CATEGORIES.find((one) => one.slug === slug)!
 
-    for (let rotation = 0; rotation < dinosaur.pool.length + 1; rotation += 1) {
-      const block = categoryBlock(dinosaur, rotation)
-      expect(block.papers.length).toBeGreaterThan(0)
-      for (const paper of block.papers) {
-        expect(hasScene(paper.theme, paper.variationKey)).toBe(true)
+      for (let rotation = 0; rotation < category.pool.length + 1; rotation += 1) {
+        const block = categoryBlock(category, rotation)
+        expect(block.papers.length).toBeGreaterThan(0)
+        for (const paper of block.papers) {
+          expect(hasScene(paper.theme, paper.variationKey)).toBe(true)
+        }
       }
+    },
+  )
+
+  /** 명단의 테마 실루엣은 그 블록 안에서만 쓰인다 — 076 주인공이 칠하는 종이로 새지 않는다. */
+  it('076 주인공은 전부 장면 종이 블록 안에 있다', () => {
+    const scratchOnly = new Set(['dinosaur', 'animal', 'sea'])
+    for (const hero of SCENE_HEROES) {
+      const category = CATEGORIES.find((one) =>
+        [one.lead, ...one.pool].some(
+          (design) =>
+            design !== null &&
+            design.theme === hero.theme &&
+            design.variationKey === hero.variationKey,
+        ),
+      )
+      expect(scratchOnly.has(category?.slug ?? '')).toBe(true)
     }
   })
 })
@@ -131,10 +150,15 @@ describe.each(SCENE_HEROES.map((hero) => [hero.name, hero] as const))(
      * 된다(ui 시각 검증). 다리 표식(발가락 고리) 역할은 빠짐없이 들어가고, 든 것은 전부
      * 작은 고리이며, 종을 지는 몸통 반점은 들지 않는다.
      */
-    it('발가락·손가락 고리를 작은 렌더 생략 힌트로 든다 (minorOutlines)', () => {
+    it('발가락·손가락 고리·발톱을 작은 렌더 생략 힌트로 든다 (minorOutlines)', () => {
       const minor = art.minorOutlines ?? []
-      /* 발가락 고리 3/2 · 손가락 3 — 어느 종이든 다섯은 넘는다. */
-      expect(minor.length).toBeGreaterThanOrEqual(5)
+      if (hero.hasMinorMarks) {
+        /* 발가락 고리 3/2 · 손가락 3 · 발톱 2씩 — 어느 자산이든 다섯은 넘는다. */
+        expect(minor.length).toBeGreaterThanOrEqual(5)
+      } else {
+        /* 표식이 전부 열린 획(수염·줄무늬·띠)인 자산은 카드에서 하나도 빠지지 않는다. */
+        expect(minor).toHaveLength(0)
+      }
 
       hero.roles.forEach((role, index) => {
         if (role.startsWith('mark:leg-')) expect(minor).toContain(index)
@@ -142,6 +166,7 @@ describe.each(SCENE_HEROES.map((hero) => [hero.name, hero] as const))(
 
       for (const index of minor) {
         expect(hero.roles[index]).not.toBe('mark:torso')
+        expect(hero.roles[index]).not.toBe('mark:body')
         expect(hero.roles[index].startsWith('mark:')).toBe(true)
 
         const box = boundingBox(samplePath(art.outlines[index].replace(/Z/g, '')))

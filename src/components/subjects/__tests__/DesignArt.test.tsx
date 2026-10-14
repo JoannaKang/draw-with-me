@@ -20,11 +20,12 @@ import { THEMES } from '@/lib/subjects/themes'
 
 describe('DesignArt — 카드에 서는 것은 종이에 올 그 자산이다 (§8.4)', () => {
   it('draws the boundary and the identity strokes at their own widths (결정 058)', () => {
-    const art = silhouetteArtOf('elephant', 'plain')
-    render(<DesignArt theme="elephant" variationKey="plain" />)
+    /* 생략 힌트(minorOutlines)가 없는 옛 도안으로 잰다 — 획이 하나도 빠지지 않는다. */
+    const art = silhouetteArtOf('car', 'plain')
+    render(<DesignArt theme="car" variationKey="plain" />)
 
     const paths = screen
-      .getByTestId('design-art-elephant-plain')
+      .getByTestId('design-art-car-plain')
       .querySelectorAll('path[stroke-width]')
 
     expect(paths).toHaveLength(art.outlines.length)
@@ -38,10 +39,11 @@ describe('DesignArt — 카드에 서는 것은 종이에 올 그 자산이다 (
    * 점이 빠지면 카드의 얼굴만 눈이 없다 — 아이가 고른 그림과 오는 그림이 갈라진다.
    */
   it('brings the filled dots along (결정 067)', () => {
-    const art = silhouetteArtOf('cat', 'plain')
-    render(<DesignArt theme="cat" variationKey="plain" />)
+    /* 점은 이제 옛 도안의 문법이다 — 자동차 바퀴 축 (076 주인공의 눈은 fills). */
+    const art = silhouetteArtOf('car', 'plain')
+    render(<DesignArt theme="car" variationKey="plain" />)
 
-    const dots = screen.getByTestId('design-art-cat-plain').querySelectorAll('circle')
+    const dots = screen.getByTestId('design-art-car-plain').querySelectorAll('circle')
 
     expect(art.dots).toBeDefined()
     expect(dots).toHaveLength((art.dots ?? []).length)
@@ -91,6 +93,31 @@ describe('DesignArt — 카드에 서는 것은 종이에 올 그 자산이다 (
       expect(drawn).toEqual(art.outlines.filter((_, index) => !minor.includes(index)))
       expect(drawn[0]).toBe(art.outlines[0])
 
+      view.unmount()
+    }
+  })
+
+  /**
+   * 동물 넷의 카드 (동물 라운드) — **코끼리만 발톱 여덟을 건너뛴다.** 발톱은 다리 표식
+   * (`mark:leg-*`)이고, 고양이·강아지·물고기의 표식(수염·줄무늬·띠)은 열린 획이라 하나도
+   * 빠지지 않는다.
+   */
+  it('skips the eight elephant toenails, and nothing on cat · dog · fish', () => {
+    const elephant = silhouetteArtOf('elephant', 'plain')
+    expect(elephant.minorOutlines).toHaveLength(8)
+    expect(elephant.minorOutlines).toEqual([6, 7, 8, 9, 10, 11, 12, 13])
+
+    for (const theme of ['cat', 'dog', 'elephant', 'fish'] as const) {
+      const art = silhouetteArtOf(theme, 'plain')
+      const minor = art.minorOutlines ?? []
+      if (theme !== 'elephant') expect(minor).toHaveLength(0)
+
+      const view = render(<DesignArt theme={theme} variationKey="plain" />)
+      const drawn = Array.from(
+        screen.getByTestId(`design-art-${theme}-plain`).querySelectorAll('path[stroke-width]'),
+      ).map((path) => path.getAttribute('d'))
+
+      expect(drawn).toEqual(art.outlines.filter((_, index) => !minor.includes(index)))
       view.unmount()
     }
   })

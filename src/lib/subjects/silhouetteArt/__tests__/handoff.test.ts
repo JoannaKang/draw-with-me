@@ -33,6 +33,8 @@ describe('isMinorRole — 작은 렌더에서 생략할 획의 역할 규칙', (
 
   it('몸통 반점·입선·버팀선·부위 경계·외곽은 작은 획이 아니다 — 종 식별을 진다', () => {
     expect(isMinorRole('mark:torso', closedLoop)).toBe(false)
+    /* 동물 데이터는 몸통 부위를 `body`라 부른다 — 같은 몸통이다. */
+    expect(isMinorRole('mark:body', closedLoop)).toBe(false)
     expect(isMinorRole('mark:head-body', openMark)).toBe(false)
     expect(isMinorRole('mark:wing-upper', openMark)).toBe(false)
     expect(isMinorRole('part-edge:leg-near-hind', openMark)).toBe(false)
