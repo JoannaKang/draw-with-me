@@ -207,13 +207,13 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
   })
 
   /*
-   * 칠하는 종이의 예는 강아지다 — 결정 076 뒤로 공룡 블록의 종이는 넉 장 전부 장면이라
-   * 공룡에는 칠하는 종이가 없다 (`sceneHeroArt.test.ts`).
+   * 칠하는 종이의 예는 나비다 — 결정 076 뒤로 공룡·동물·바다 블록의 종이는 전부 장면이라
+   * 그 세 블록에는 칠하는 종이가 없다 (`sceneHeroArt.test.ts`). 자연 블록의 나비·사과가 남는다.
    */
   it('칠하는 종이는 빈 종이로 내려온다 — 현행 연출 그대로 (scratch-loop §4.2)', () => {
     mountFlow()
 
-    confirm('dog')
+    confirm('butterfly')
 
     expect(screen.getByTestId('paper-arrival').className).not.toMatch(
       /play-paper-arrival-covered/,
@@ -234,7 +234,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
   /** 장면이 없는 도안은 현행 채움 루프 그대로다 — 한 줄도 달라지지 않는다 (§11 단계 4). */
   it('장면이 없는 도안은 빈 종이가 된다 (scratch-loop §6.7 blank)', () => {
     mountFlow()
-    confirm('dog')
+    confirm('butterfly')
 
     tick(ARRIVAL_MS)
 
@@ -307,7 +307,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
 
   it('칠하면 드러나고, 모서리를 톡 치면 그 그림이 살아난다 (scratch-loop §6.6 · §7.1)', () => {
     mountFlow()
-    confirm('dog')
+    confirm('butterfly')
     tick(ARRIVAL_MS)
 
     untilRevealed()
@@ -321,7 +321,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
     expect(
       screen.getByTestId('scratch-alive-marks').querySelectorAll('path[data-colour]').length,
     ).toBe(3)
-    expect(screen.getByTestId('scratch-name')).toHaveTextContent('강아지')
+    expect(screen.getByTestId('scratch-name')).toHaveTextContent('나비')
     expect(screen.getByTestId('alive-badge')).toBeInTheDocument()
   })
 
@@ -334,7 +334,7 @@ describe('ScratchFlow — 세션 첫 종이 (§2.1 · §8.1)', () => {
    */
   it('무대에 오른 윤곽은 공개 때와 같은 굵기다 (결정 058)', () => {
     mountFlow()
-    confirm('dog')
+    confirm('butterfly')
     tick(ARRIVAL_MS)
     untilRevealed()
 
@@ -517,13 +517,13 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
   /**
    * **한 세션 안에서 두 모드가 이어진다** (scene-reveal §11 단계 4).
    *
-   * 동물 블록은 대표(고양이)만 장면이 있으므로 첫 장은 긁고 다음 장(강아지)은 칠한다.
+   * 자연 블록은 대표(꽃)만 장면이 있으므로 첫 장은 긁고 다음 장(나비)은 칠한다.
    * 아이 쪽 경험에 구멍이 생기지 않는 것이 이 게이트의 요구다 — 어느 쪽이든 종이가
    * 오고, 어느 쪽이든 문이 열린다 (R6').
    */
   it('대표 다음 장은 채움 루프로 갈린다 — 게이트가 모드를 정한다', () => {
     mountFlow()
-    playOneRound('cat')
+    playOneRound('flower')
     expect(records()[0]!.mode).toBe('scene')
 
     tick(MIN_WATCH_MS)
@@ -559,6 +559,29 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
   })
 
   /**
+   * **동물 블록도 다음 장이 긁기다** (동물 라운드 · 결정 076 계승).
+   *
+   * 강아지·코끼리가 장면 주인공으로 다시 그려지면서 동물 블록 석 장이 전부 장면이 됐다.
+   * 화면은 바뀌지 않았다 — 같은 게이트(`paperModeOf`)가 자산을 보고 모드를 정한다.
+   */
+  it('고양이 다음 장(강아지)도 긁는 종이다 — 동물 블록은 전부 긁기', () => {
+    mountFlow()
+    playOneRound('cat')
+
+    tick(MIN_WATCH_MS)
+    tick(ARRIVAL_MS)
+
+    expect(screen.getByTestId('scene-board')).toBeInTheDocument()
+    expect(screen.queryByTestId('filling-board')).toBeNull()
+    expect(records()[1]).toMatchObject({
+      theme: 'dog',
+      variationKey: 'plain',
+      mode: 'scene',
+      sceneSlug: 'dog/plain',
+    })
+  })
+
+  /**
    * 스테고 종이는 **스테고 실루엣**으로 오려진다 (§10.1 · 결정 061).
    *
    * 종 도안이 대표의 실루엣을 빌리면 그림이 보증하지 못하는 이름이 이름표에 선다 —
@@ -580,8 +603,8 @@ describe('ScratchFlow — 다음 종이가 저절로 온다 (§7.2 · §7.3)', (
 
   it('새 종이는 빈 종이다 — 앞 장의 자국을 하나도 물려받지 않는다 (결정 056)', () => {
     mountFlow()
-    /* 다음 장이 칠하는 종이인 블록 — 고양이(긁기) 다음 강아지(칠하기). */
-    playOneRound('cat')
+    /* 다음 장이 칠하는 종이인 블록 — 꽃(긁기) 다음 나비(칠하기). */
+    playOneRound('flower')
     tick(MIN_WATCH_MS)
     tick(ARRIVAL_MS)
 
@@ -672,12 +695,12 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
 
   it('칠하는 종이에는 장면 이름이 없다 (§2.3)', () => {
     mountFlow()
-    confirm('elephant')
+    confirm('apple')
 
     tick(ARRIVAL_MS)
 
     expect(records()[0]).toMatchObject({
-      theme: 'elephant',
+      theme: 'apple',
       variationKey: 'plain',
       mode: 'silhouette',
       sceneSlug: null,
@@ -708,15 +731,15 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
    */
   it('도안 판이 내놓은 카드는 그대로 그 종이가 된다 (§7.3 자산 게이트)', () => {
     mountFlow()
-    confirm('dog')
+    confirm('butterfly')
 
     tick(ARRIVAL_MS)
 
     expect(records()).toHaveLength(1)
     expect(records()[0]).toMatchObject({
-      theme: 'dog',
+      theme: 'butterfly',
       variationKey: 'plain',
-      motion: 'walk',
+      motion: 'fly',
     })
     /* 거절도, 흔들림도, 빈 화면도 없다 — 종이는 그대로 아이 앞에 있다. */
     expect(screen.getByTestId('fill-surface')).toBeInTheDocument()
@@ -767,12 +790,12 @@ describe('ScratchFlow — 작품 레코드 (§11.2 · §11.3 · scene-reveal §2
 
   it('칠한 종이는 두 겹이 함께 담긴다 (scratch-loop §11.1)', () => {
     mountFlow()
-    playOneRound('dog')
+    playOneRound('apple')
 
     const record = records()[0]!
     expect(record.stage).toBe('alive')
     expect(record.mode).toBe('silhouette')
-    expect(record.scratch?.silhouette).toBe(silhouetteArtFor('dog'))
+    expect(record.scratch?.silhouette).toBe(silhouetteArtFor('apple'))
     expect(record.scratch?.marks.length).toBe(3)
   })
 

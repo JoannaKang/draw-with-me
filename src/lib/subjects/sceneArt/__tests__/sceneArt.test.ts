@@ -22,7 +22,7 @@ import { silhouetteArtOf } from '@/lib/subjects/silhouette'
 import { STAGE_VIEWBOX } from '@/lib/subjects/tracing'
 
 /**
- * 장면 선화 아홉의 자산 계약 (scene-reveal §6.2 · §6.3 · §6.9 · 결정 076).
+ * 장면 선화 열한 장의 자산 계약 (scene-reveal §6.2 · §6.3 · §6.9 · 결정 076).
  *
  * §6.9가 이미 사람과 기계의 몫을 갈라 놓았다 — N1(알아보임)·N1b(우세)·V1~V7(무서움)은
  * `/dev/art/scene`에서 눈으로 보고, 여기서는 **화면이 없으면 조용히 깨지는 치수**만
@@ -67,13 +67,22 @@ const isClosedLine = (line: readonly Pt[]) => {
 
 /**
  * 한 배경 요소의 **내부 표식** 수 (I1) — 같은 요소의 다른 닫힌 획 안에 통째로 든 획.
+ *
+ * **획 하나 = `SceneStroke` 하나**다 — N13(요소당 획 ≤ 8)과 같은 셈이다. 창살 십자처럼 한
+ * 획이 서브패스 둘로 그어져도 표식은 하나이고, 그 서브패스가 전부 닫힌 외곽 안에 들어야
+ * 내부 표식이다. 외곽 후보(닫힌 모양)는 서브패스 단위로 본다.
  */
 const innerMarksOf = (one: SceneElement): number => {
-  const lines = one.strokes.flatMap((stroke) => polylinesOf(stroke.d))
-  const shapes = lines.filter(isClosedLine)
-  return lines.filter((line) =>
-    shapes.some(
-      (shape) => shape !== line && line.every((point) => isInsidePolygon(point, shape)),
+  const strokes = one.strokes.map((stroke) => polylinesOf(stroke.d))
+  const shapes = strokes.flatMap((lines, owner) =>
+    lines.filter(isClosedLine).map((shape) => ({ shape, owner })),
+  )
+  return strokes.filter((lines, index) =>
+    lines.every((line) =>
+      shapes.some(
+        ({ shape, owner }) =>
+          owner !== index && line.every((point) => isInsidePolygon(point, shape)),
+      ),
     ),
   ).length
 }
@@ -109,18 +118,51 @@ describe('SCENE_WIDTHS — 결정 076의 한 굵기 체계 (F1~F3)', () => {
   })
 })
 
-describe('SCENES — 아홉 장면 (scene-reveal §6 · 결정 076)', () => {
+/** I1 셈의 자 — 결정 077이 승인한 정의를 획(`SceneStroke`) 단위로 (N13과 같은 셈). */
+describe('innerMarksOf — I1 내부 표식 셈', () => {
+  const frame = 'M 0 0 L 300 0 L 300 300 L 0 300 Z'
+
+  it('닫힌 외곽 안에 통째로 든 획만 센다 — 외곽 자체와 밖으로 뻗는 획은 세지 않는다', () => {
+    const one: SceneElement = {
+      name: '창',
+      layer: 'mid',
+      strokes: [
+        { d: frame, width: 16 },
+        { d: 'M 100 100 L 200 100', width: 16 },
+        { d: 'M 150 150 L 150 450', width: 16 },
+      ],
+    }
+    expect(innerMarksOf(one)).toBe(1)
+  })
+
+  it('서브패스 둘로 그은 십자도 한 획이다 — N13의 획 셈과 같다', () => {
+    const one: SceneElement = {
+      name: '창',
+      layer: 'mid',
+      strokes: [
+        { d: frame, width: 16 },
+        { d: 'M 150 50 L 150 250 M 50 150 L 250 150', width: 16 },
+      ],
+    }
+    expect(innerMarksOf(one)).toBe(1)
+  })
+})
+
+describe('SCENES — 열한 장면 (scene-reveal §6 · 결정 076)', () => {
   /**
-   * 카탈로그 순서 그대로이고, **공룡만 넉 장**이다 — 대표(브라키오)와 종 셋. 결정 076이
-   * 종 셋을 장면 주인공으로 다시 그리면서 공룡 블록 전체가 긁기 종이가 됐다.
+   * 카탈로그 순서 그대로이고, **공룡은 넉 장 · 동물은 석 장**이다. 결정 076이 공룡 종 셋을,
+   * 동물 라운드가 강아지·코끼리를 장면 주인공으로 다시 그리면서 두 블록 전체가 긁기 종이가
+   * 됐다. 카테고리 안에서는 대표 다음 풀 순서다.
    */
-  it('카테고리 순서 그대로, 공룡 카테고리만 넉 장', () => {
+  it('카테고리 순서 그대로 — 공룡 넉 장, 동물 석 장', () => {
     expect(SCENES.map((scene) => scene.theme)).toEqual([
       'dinosaur',
       'dinosaur',
       'dinosaur',
       'dinosaur',
       'cat',
+      'dog',
+      'elephant',
       'car',
       'flower',
       'fish',
@@ -135,7 +177,7 @@ describe('SCENES — 아홉 장면 (scene-reveal §6 · 결정 076)', () => {
     ).toEqual(['plain', 'stegosaurus', 'pteranodon', 'triceratops'])
   })
 
-  it('공룡 밖의 다섯 장은 테마 자신의 도안이 주인공이다', () => {
+  it('공룡 밖의 일곱 장은 테마 자신의 도안이 주인공이다 — 동물 석 장도 plain', () => {
     for (const scene of SCENES.filter((one) => one.theme !== 'dinosaur')) {
       expect(scene.variationKey).toBe('plain')
     }
@@ -153,8 +195,9 @@ describe('SCENES — 아홉 장면 (scene-reveal §6 · 결정 076)', () => {
    * 곧 다른 소재의 종이가 된다.
    */
   it('장면 없는 도안에는 null — 그것이 자산 게이트다 (§11)', () => {
-    expect(sceneArtOf('dog')).toBeNull()
-    expect(hasScene('dog')).toBe(false)
+    expect(sceneArtOf('butterfly')).toBeNull()
+    expect(hasScene('butterfly')).toBe(false)
+    expect(sceneArtOf('apple')).toBeNull()
     expect(sceneArtOf('dinosaur', 'football')).toBeNull()
 
     expect(hasScene('dinosaur')).toBe(true)

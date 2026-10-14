@@ -27,21 +27,25 @@ const MARK = 'mark:'
 /** 다리 부위의 머리 — `mark:leg-near-hind` 등. 다리의 표식은 발가락 고리뿐이다. */
 const LEG_PART = 'leg-'
 
-/** 종을 지는 몸통 표식(반점)의 부위 — 작아도 생략하지 않는다. */
-const TORSO_PART = 'torso'
+/**
+ * 종을 지는 몸통 표식(반점·줄무늬)의 부위 — 작아도 생략하지 않는다. 공룡 데이터는 `torso`,
+ * 동물 데이터는 `body`라 부른다.
+ */
+const TORSO_PARTS: ReadonlySet<string> = new Set(['torso', 'body'])
 
 /**
  * **작은 렌더에서 생략할 획의 역할 규칙** — 발가락·손가락 고리 (`minorOutlines`).
  *
- * 데이터 파일의 역할 문자열에는 "발가락"·"손가락"이라는 이름이 따로 없다 — 네 종의 역할은
+ * 데이터 파일의 역할 문자열에는 "발가락"·"손가락"이라는 이름이 따로 없다 — 자산들의 역할은
  * `boundary` · `part-edge:<부위>` · `mark:<부위>`뿐이다. 그래서 규칙을 부위와 모양으로 적는다:
  *
- *   ① **`mark:leg-*`** — 다리의 표식. 세 지상종에서 이 역할의 획은 전부 발가락 고리다
- *      (먼 다리의 고리는 겹침으로 잘려 열린 획일 수 있어 닫힘은 묻지 않는다).
+ *   ① **`mark:leg-*`** — 다리의 표식. 세 지상종에서 이 역할의 획은 전부 발가락 고리이고,
+ *      코끼리에서는 발톱 여덟이다 (먼 다리의 고리는 겹침으로 잘려 열린 획일 수 있어 닫힘은
+ *      묻지 않는다).
  *   ② **다리·몸통이 아닌 부위의 닫힌 `mark:`** — 프테라노돈의 손가락(`mark:wing-upper`)과
  *      발가락(`mark:head-body`). 같은 부위의 열린 표식(날개 버팀선 · 입선)은 들지 않는다.
  *
- * 몸통 반점(`mark:torso`)은 닫힌 고리라도 종 식별자라 들지 않는다(B4 반점 수). 부위 경계
+ * 몸통 반점(`mark:torso` · 동물은 `mark:body`)은 닫힌 고리라도 종 식별자라 들지 않는다(B4 반점 수). 부위 경계
  * (`part-edge:*`)와 외곽(`boundary`)은 표식이 아니라 형상이다.
  */
 export function isMinorRole(role: string, outline: string): boolean {
@@ -49,7 +53,7 @@ export function isMinorRole(role: string, outline: string): boolean {
 
   const part = role.slice(MARK.length)
   if (part.startsWith(LEG_PART)) return true
-  if (part === TORSO_PART) return false
+  if (TORSO_PARTS.has(part)) return false
 
   return outline.trim().endsWith('Z')
 }

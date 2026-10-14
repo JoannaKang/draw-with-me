@@ -85,8 +85,9 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
   it('윤곽 한 겹이 함께 오른다 — 그림을 성립시키는 선 (§10.1 ②)', () => {
     mount()
 
+    /* 획만 센다 — 채운 경로(`data-fill`, 결정 076)는 같은 겹의 다른 문법이다. */
     const outline = screen.getByTestId('scratch-alive-outline')
-    expect(outline.querySelectorAll('path').length).toBe(
+    expect(outline.querySelectorAll('path[data-edge]').length).toBe(
       silhouetteArtFor('cat').outlines.length,
     )
   })
@@ -177,9 +178,10 @@ describe('ScratchAliveBoard — 무대에 오르는 두 겹 (§7.1 · §11.1)', 
     mount()
 
     const drawn = Array.from(
-      screen.getByTestId('scratch-alive-outline').querySelectorAll('path'),
+      screen.getByTestId('scratch-alive-outline').querySelectorAll('path[data-edge]'),
     )
 
+    expect(drawn).toHaveLength(silhouetteArtFor('cat').outlines.length)
     expect(drawn[0]).toHaveAttribute('data-edge', 'boundary')
     expect(Number(drawn[0].getAttribute('stroke-width'))).toBe(OUTLINE_WIDTH)
 
