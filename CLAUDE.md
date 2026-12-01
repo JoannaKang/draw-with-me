@@ -27,7 +27,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Vitest + 
 
 ## 협업 구조 (멀티 에이전트)
 
-작업은 CTO(Fable급 모델)가 오케스트레이션한다 — 워크플로는 `.claude/skills/cto/SKILL.md`,
+작업은 CTO(오너 플랜의 최상급 모델 — 결정 080)가 오케스트레이션한다 — 워크플로는 `.claude/skills/cto/SKILL.md`,
 팀 정의는 `.claude/agents/`:
 
 - `ux` — 플로우·인터랙션 설계 (산출물: `Docs/design/` 문서)
